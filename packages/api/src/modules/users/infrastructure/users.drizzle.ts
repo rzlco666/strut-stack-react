@@ -1,0 +1,183 @@
+import type {
+  CreateUserInput,
+  UpdateUserInput,
+  UserStatus,
+  UserSummary,
+  UsersQuery,
+} from "@strut/core";
+import type { StrutDb } from "@strut/db";
+import {
+  account,
+  groups,
+  roles,
+  userGroups,
+  userRoles,
+  user as userTable,
+} from "@strut/db/schema";
+import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import type { UsersRepository } from "../domain/users.port";
+
+export class DrizzleUsersRepository implements UsersRepository {
+  constructor(private readonly db: StrutDb) {}
+
+  private async hydrate(
+    rows: (typeof userTable.$inferSelect)[],
+  ): Promise<UserSummary[]> {
+    if (rows.length === 0) return [];
+    const ids = rows.map((r) => r.id);
+    const uRoles = await this.db
+      .select({
+        userId: userRoles.userId,
+        id: roles.id,
+        slug: roles.slug,
+        name: roles.name,
+      })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(inArray(userRoles.userId, ids));
+    const uGroups = await this.db
+      .select({ userId: userGroups.userId, id: groups.id, name: groups.name })
+      .from(userGroups)
+      .innerJoin(groups, eq(userGroups.groupId, groups.id))
+      .where(inArray(userGroups.userId, ids));
+    return rows.map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      status: (u.status === "suspended" ? "suspended" : "active") as UserStatus,
+      roles: uRoles
+        .filter((r) => r.userId === u.id)
+        .map(({ id, slug, name }) => ({ id, slug, name })),
+      groups: uGroups
+        .filter((g) => g.userId === u.id)
+        .map(({ id, name }) => ({ id, name })),
+      createdAt: u.createdAt.toISOString(),
+    }));
+  }
+
+  async list(query: UsersQuery) {
+    const conds = [];
+    if (query.status) conds.push(eq(userTable.status, query.status));
+    if (query.search) {
+      const p = `%${query.search}%`;
+      const s = or(ilike(userTable.name, p), ilike(userTable.email, p));
+      if (s) conds.push(s);
+    }
+    const where = conds.length > 0 ? and(...conds) : undefined;
+    const rows = await this.db
+      .select()
+      .from(userTable)
+      .where(where)
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize);
+    const [cnt] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(userTable)
+      .where(where);
+    return { items: await this.hydrate(rows), total: cnt?.count ?? 0 };
+  }
+
+  async findById(id: string) {
+    const rows = await this.db
+      .select()
+      .from(userTable)
+      .where(eq(userTable.id, id));
+    return (await this.hydrate(rows))[0] ?? null;
+  }
+
+  async countActiveSuperAdmins() {
+    const [cnt] = await this.db
+      .select({ count: sql<number>`count(distinct ${userTable.id})::int` })
+      .from(userTable)
+      .innerJoin(userRoles, eq(userTable.id, userRoles.userId))
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(
+        and(eq(userTable.status, "active"), eq(roles.slug, "super_admin")),
+      );
+    return cnt?.count ?? 0;
+  }
+
+  async create(input: CreateUserInput) {
+    const id = `usr_${crypto.randomUUID().slice(0, 8)}`;
+    const hash = await Bun.password.hash(input.password, {
+      algorithm: "bcrypt",
+      cost: 10,
+    });
+    await this.db.insert(userTable).values({
+      id,
+      name: input.name,
+      email: input.email.toLowerCase(),
+      emailVerified: true,
+      status: "active",
+    });
+    await this.db.insert(account).values({
+      id: `acc_${crypto.randomUUID().slice(0, 8)}`,
+      accountId: id,
+      providerId: "credential",
+      userId: id,
+      password: hash,
+    });
+    if (input.roleIds.length > 0) {
+      await this.db
+        .insert(userRoles)
+        .values(input.roleIds.map((roleId) => ({ userId: id, roleId })));
+    }
+    if (input.groupIds.length > 0) {
+      await this.db
+        .insert(userGroups)
+        .values(input.groupIds.map((groupId) => ({ userId: id, groupId })));
+    }
+    const created = await this.findById(id);
+    if (!created) throw new Error("Failed to load created user");
+    return created;
+  }
+
+  async update(id: string, input: UpdateUserInput) {
+    await this.db
+      .update(userTable)
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq(userTable.id, id));
+    return this.findById(id);
+  }
+
+  async setStatus(id: string, status: UserStatus) {
+    await this.db
+      .update(userTable)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(userTable.id, id));
+    return this.findById(id);
+  }
+
+  async assignRoles(id: string, roleIds: string[]) {
+    await this.db.delete(userRoles).where(eq(userRoles.userId, id));
+    if (roleIds.length > 0) {
+      await this.db
+        .insert(userRoles)
+        .values(roleIds.map((roleId) => ({ userId: id, roleId })));
+    }
+    return this.findById(id);
+  }
+
+  async assignGroups(id: string, groupIds: string[]) {
+    await this.db.delete(userGroups).where(eq(userGroups.userId, id));
+    if (groupIds.length > 0) {
+      await this.db
+        .insert(userGroups)
+        .values(groupIds.map((groupId) => ({ userId: id, groupId })));
+    }
+    return this.findById(id);
+  }
+
+  async resetPassword(id: string, newPassword: string) {
+    const hash = await Bun.password.hash(newPassword, {
+      algorithm: "bcrypt",
+      cost: 10,
+    });
+    const res = await this.db
+      .update(account)
+      .set({ password: hash, updatedAt: new Date() })
+      .where(and(eq(account.userId, id), eq(account.providerId, "credential")))
+      .returning({ id: account.id });
+    return res.length > 0;
+  }
+}

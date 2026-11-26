@@ -1,0 +1,84 @@
+import type { CreateGroupInput, GroupDto } from "@strut/core";
+import type { StrutDb } from "@strut/db";
+import { groupRoles, groups, userGroups } from "@strut/db/schema";
+import { eq } from "drizzle-orm";
+import type { GroupsRepository } from "./groups.memory";
+
+export class DrizzleGroupsRepository implements GroupsRepository {
+  constructor(private readonly db: StrutDb) {}
+
+  private async hydrate(
+    rows: (typeof groups.$inferSelect)[],
+  ): Promise<GroupDto[]> {
+    const members = await this.db.select().from(userGroups);
+    const gRoles = await this.db.select().from(groupRoles);
+    return rows.map((g) => ({
+      id: g.id,
+      name: g.name,
+      description: g.description,
+      memberIds: members.filter((m) => m.groupId === g.id).map((m) => m.userId),
+      roleIds: gRoles.filter((r) => r.groupId === g.id).map((r) => r.roleId),
+      createdAt: g.createdAt.toISOString(),
+    }));
+  }
+
+  async list() {
+    const rows = await this.db.select().from(groups);
+    return this.hydrate(rows);
+  }
+
+  async create(input: CreateGroupInput) {
+    const id = `grp_${crypto.randomUUID().slice(0, 8)}`;
+    const [row] = await this.db
+      .insert(groups)
+      .values({ id, name: input.name, description: input.description ?? null })
+      .returning();
+    if (!row) throw new Error("Failed to create group");
+    const hydrated = await this.hydrate([row]);
+    const dto = hydrated[0];
+    if (!dto) throw new Error("Failed to hydrate group");
+    return dto;
+  }
+
+  async update(id: string, input: Partial<CreateGroupInput>) {
+    const [row] = await this.db
+      .update(groups)
+      .set({ ...input })
+      .where(eq(groups.id, id))
+      .returning();
+    if (!row) return null;
+    return (await this.hydrate([row]))[0] ?? null;
+  }
+
+  async remove(id: string) {
+    const del = await this.db
+      .delete(groups)
+      .where(eq(groups.id, id))
+      .returning({ id: groups.id });
+    return del.length > 0;
+  }
+
+  async setMembers(id: string, userIds: string[]) {
+    const [row] = await this.db.select().from(groups).where(eq(groups.id, id));
+    if (!row) return null;
+    await this.db.delete(userGroups).where(eq(userGroups.groupId, id));
+    if (userIds.length > 0) {
+      await this.db
+        .insert(userGroups)
+        .values(userIds.map((userId) => ({ groupId: id, userId })));
+    }
+    return (await this.hydrate([row]))[0] ?? null;
+  }
+
+  async setRoles(id: string, roleIds: string[]) {
+    const [row] = await this.db.select().from(groups).where(eq(groups.id, id));
+    if (!row) return null;
+    await this.db.delete(groupRoles).where(eq(groupRoles.groupId, id));
+    if (roleIds.length > 0) {
+      await this.db
+        .insert(groupRoles)
+        .values(roleIds.map((roleId) => ({ groupId: id, roleId })));
+    }
+    return (await this.hydrate([row]))[0] ?? null;
+  }
+}

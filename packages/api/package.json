@@ -1,0 +1,24 @@
+{
+  "name": "@strut/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts"
+  },
+  "dependencies": {
+    "@hono/zod-validator": "^0.9.0",
+    "@strut/core": "workspace:*",
+    "@strut/db": "workspace:*",
+    "better-auth": "^1.7.0",
+    "drizzle-orm": "^0.45.0",
+    "hono": "^4.13.0",
+    "zod": "^4.6.0"
+  },
+  "scripts": {
+    "dev": "bun --watch src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  }
+}

@@ -1,0 +1,45 @@
+import { z } from "zod";
+
+export const PermissionDtoSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  resource: z.string(),
+  action: z.string(),
+  description: z.string(),
+});
+
+export type PermissionDto = z.infer<typeof PermissionDtoSchema>;
+
+export const RoleDtoSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  isSystem: z.boolean(),
+  permissions: z.array(z.string()),
+});
+
+export type RoleDto = z.infer<typeof RoleDtoSchema>;
+
+export const CreateRoleInputSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(50)
+    .regex(/^[a-z0-9_]+$/),
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(300).nullable().optional(),
+  permissions: z.array(z.string()).default([]),
+});
+
+export type CreateRoleInput = z.infer<typeof CreateRoleInputSchema>;
+
+export const UpdateRoleInputSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  description: z.string().trim().max(300).nullable().optional(),
+});
+
+export const UpdateRolePermissionsInputSchema = z.object({
+  permissions: z.array(z.string()),
+});

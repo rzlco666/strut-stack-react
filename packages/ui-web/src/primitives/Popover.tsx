@@ -1,0 +1,41 @@
+import { Popover as BasePopover } from "@base-ui/react/popover";
+import type { ReactNode } from "react";
+import { cn } from "../foundation/cn";
+
+export interface PopoverProps {
+  trigger: ReactNode;
+  children: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  align?: "start" | "center" | "end";
+  className?: string;
+}
+
+export function Popover({
+  trigger,
+  children,
+  open,
+  onOpenChange,
+  align = "start",
+  className,
+}: PopoverProps) {
+  return (
+    <BasePopover.Root open={open} onOpenChange={onOpenChange}>
+      <BasePopover.Trigger
+        render={<span className="inline-flex">{trigger}</span>}
+      />
+      <BasePopover.Portal>
+        <BasePopover.Positioner align={align} sideOffset={6} className="z-50">
+          <BasePopover.Popup
+            className={cn(
+              "strut-glass rounded-2xl border border-black/8 dark:border-white/10 p-3 shadow-xl text-text-primary",
+              className,
+            )}
+          >
+            {children}
+          </BasePopover.Popup>
+        </BasePopover.Positioner>
+      </BasePopover.Portal>
+    </BasePopover.Root>
+  );
+}

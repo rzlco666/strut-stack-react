@@ -1,0 +1,64 @@
+import type { AuditLogEntry, AuditQuery } from "@strut/core";
+import type { StrutDb } from "@strut/db";
+import { auditLogs } from "@strut/db/schema";
+import { and, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
+import type { AuditRepository } from "../domain/audit.port";
+
+export class DrizzleAuditRepository implements AuditRepository {
+  constructor(private readonly db: StrutDb) {}
+
+  async list(
+    query: AuditQuery,
+  ): Promise<{ items: AuditLogEntry[]; total: number }> {
+    const conds = [];
+    if (query.resource) conds.push(eq(auditLogs.resource, query.resource));
+    if (query.action) conds.push(eq(auditLogs.action, query.action));
+    if (query.actorId) conds.push(eq(auditLogs.actorId, query.actorId));
+    if (query.dateFrom) {
+      conds.push(
+        gte(auditLogs.createdAt, new Date(`${query.dateFrom}T00:00:00.000Z`)),
+      );
+    }
+    if (query.dateTo) {
+      conds.push(
+        lte(auditLogs.createdAt, new Date(`${query.dateTo}T23:59:59.999Z`)),
+      );
+    }
+    if (query.search) {
+      const pattern = `%${query.search}%`;
+      conds.push(
+        or(
+          ilike(auditLogs.actorEmail, pattern),
+          ilike(auditLogs.action, pattern),
+          ilike(auditLogs.resource, pattern),
+        ),
+      );
+    }
+    const where = conds.length > 0 ? and(...conds) : undefined;
+    const rows = await this.db
+      .select()
+      .from(auditLogs)
+      .where(where)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize);
+    const [cnt] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(auditLogs)
+      .where(where);
+    return {
+      items: rows.map((r) => ({
+        ...r,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      total: cnt?.count ?? 0,
+    };
+  }
+
+  async append(entry: Omit<AuditLogEntry, "id" | "createdAt">): Promise<void> {
+    await this.db.insert(auditLogs).values({
+      id: `aud_${crypto.randomUUID().slice(0, 8)}`,
+      ...entry,
+    });
+  }
+}

@@ -1,0 +1,141 @@
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter",
+    system-ui, sans-serif;
+  --font-mono:
+    "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --tracking-display: -0.02em;
+
+  --radius-outer: 16px;
+  --radius-padding: 6px;
+  --radius-inner: calc(var(--radius-outer) - var(--radius-padding));
+
+  --color-surface: var(--strut-surface);
+  --color-surface-elevated: var(--strut-surface-elevated);
+  --color-surface-glass: var(--strut-surface-glass);
+  --color-border-hairline: var(--strut-border-hairline);
+  --color-text-primary: var(--strut-text-primary);
+  --color-text-muted: var(--strut-text-muted);
+  --color-accent: var(--strut-accent);
+  --color-accent-hover: var(--strut-accent-hover);
+  --color-accent-soft: var(--strut-accent-soft);
+  --color-accent-foreground: var(--strut-accent-foreground);
+  --color-destructive: var(--strut-destructive);
+  --color-destructive-soft: var(--strut-destructive-soft);
+  --color-success: var(--strut-success);
+  --color-success-soft: var(--strut-success-soft);
+  --color-warning: var(--strut-warning);
+  --color-warning-soft: var(--strut-warning-soft);
+}
+
+:root,
+[data-theme="light"] {
+  --strut-surface: #f5f5f7;
+  --strut-surface-elevated: #ffffff;
+  --strut-surface-glass: rgba(255, 255, 255, 0.72);
+  --strut-border-hairline: rgba(0, 0, 0, 0.08);
+  --strut-text-primary: #1d1d1f;
+  --strut-text-muted: #6e6e73;
+  --strut-accent: #0071e3;
+  --strut-accent-hover: #0077ed;
+  --strut-accent-soft: rgba(0, 113, 227, 0.12);
+  --strut-accent-foreground: #ffffff;
+  --strut-destructive: #dc2626;
+  --strut-destructive-soft: rgba(220, 38, 38, 0.1);
+  --strut-success: #16a34a;
+  --strut-success-soft: rgba(22, 163, 74, 0.1);
+  --strut-warning: #d97706;
+  --strut-warning-soft: rgba(217, 119, 6, 0.1);
+}
+
+[data-theme="dark"] {
+  --strut-surface: #0b0b0e;
+  --strut-surface-elevated: #16161a;
+  --strut-surface-glass: rgba(22, 22, 26, 0.72);
+  --strut-border-hairline: rgba(255, 255, 255, 0.1);
+  --strut-text-primary: #f5f5f7;
+  --strut-text-muted: #98989d;
+  --strut-accent: #0a84ff;
+  --strut-accent-hover: #409cff;
+  --strut-accent-soft: rgba(10, 132, 255, 0.18);
+  --strut-accent-foreground: #ffffff;
+  --strut-destructive: #f87171;
+  --strut-destructive-soft: rgba(248, 113, 113, 0.16);
+  --strut-success: #4ade80;
+  --strut-success-soft: rgba(74, 222, 128, 0.16);
+  --strut-warning: #fbbf24;
+  --strut-warning-soft: rgba(251, 191, 36, 0.16);
+}
+
+[data-accent="blue"] {
+  --strut-accent: #0071e3;
+  --strut-accent-hover: #0077ed;
+  --strut-accent-soft: rgba(0, 113, 227, 0.12);
+}
+[data-theme="dark"][data-accent="blue"] {
+  --strut-accent: #0a84ff;
+  --strut-accent-hover: #409cff;
+  --strut-accent-soft: rgba(10, 132, 255, 0.18);
+}
+
+[data-accent="graphite"] {
+  --strut-accent: #4b5563;
+  --strut-accent-hover: #374151;
+  --strut-accent-soft: rgba(75, 85, 99, 0.12);
+}
+[data-theme="dark"][data-accent="graphite"] {
+  --strut-accent: #9ca3af;
+  --strut-accent-hover: #d1d5db;
+  --strut-accent-soft: rgba(156, 163, 175, 0.18);
+  --strut-accent-foreground: #0b0b0e;
+}
+
+[data-accent="indigo"] {
+  --strut-accent: #4f46e5;
+  --strut-accent-hover: #4338ca;
+  --strut-accent-soft: rgba(79, 70, 229, 0.12);
+}
+[data-theme="dark"][data-accent="indigo"] {
+  --strut-accent: #6366f1;
+  --strut-accent-hover: #818cf8;
+  --strut-accent-soft: rgba(99, 102, 241, 0.18);
+}
+
+[data-accent="emerald"] {
+  --strut-accent: #059669;
+  --strut-accent-hover: #047857;
+  --strut-accent-soft: rgba(5, 150, 105, 0.12);
+}
+[data-theme="dark"][data-accent="emerald"] {
+  --strut-accent: #10b981;
+  --strut-accent-hover: #34d399;
+  --strut-accent-soft: rgba(16, 185, 129, 0.18);
+}
+
+[data-accent="orange"] {
+  --strut-accent: #ea580c;
+  --strut-accent-hover: #c2410c;
+  --strut-accent-soft: rgba(234, 88, 12, 0.12);
+}
+[data-theme="dark"][data-accent="orange"] {
+  --strut-accent: #f97316;
+  --strut-accent-hover: #fb923c;
+  --strut-accent-soft: rgba(249, 115, 22, 0.18);
+}
+
+.strut-concentric {
+  border-radius: var(--radius-outer);
+  padding: var(--radius-padding);
+}
+
+.strut-concentric-inner {
+  border-radius: var(--radius-inner);
+}
+
+.strut-glass {
+  background-color: var(--strut-surface-glass);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}

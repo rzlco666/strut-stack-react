@@ -1,0 +1,248 @@
+{
+  "version": "0.1.0",
+  "components": [
+    {
+      "name": "StrutLogo",
+      "category": "foundation",
+      "summary": "Architectural beam SVG brand mark",
+      "keyProps": ["size", "className"],
+      "filePath": "src/foundation/StrutLogo.tsx",
+      "usage": "<StrutLogo size={24} />",
+      "rules": ["Uses currentColor only"]
+    },
+    {
+      "name": "MotionProvider",
+      "category": "foundation",
+      "summary": "Strict LazyMotion + reducedMotion wrapper",
+      "keyProps": ["children"],
+      "filePath": "src/foundation/MotionProvider.tsx",
+      "usage": "<MotionProvider><App /></MotionProvider>",
+      "rules": ["Wrap app root once"]
+    },
+    {
+      "name": "Button",
+      "category": "primitive",
+      "summary": "Apple-grade button with 5 semantic variants",
+      "keyProps": ["variant", "size", "disabled"],
+      "filePath": "src/primitives/Button.tsx",
+      "usage": "<Button variant=\"primary\">Save</Button>",
+      "rules": ["Use Sentence case labels"]
+    },
+    {
+      "name": "Input",
+      "category": "primitive",
+      "summary": "Semantic text input field",
+      "keyProps": ["value", "onChange", "placeholder"],
+      "filePath": "src/primitives/Input.tsx",
+      "usage": "<Input placeholder=\"Name\" />",
+      "rules": ["Pair with accessible label"]
+    },
+    {
+      "name": "SearchInput",
+      "category": "primitive",
+      "summary": "Search input with clear button and OS shortcut badge",
+      "keyProps": ["value", "onChange", "showShortcut"],
+      "filePath": "src/primitives/SearchInput.tsx",
+      "usage": "<SearchInput value={q} onChange={setQ} showShortcut />",
+      "rules": ["Prefer over raw Input for search"]
+    },
+    {
+      "name": "Card",
+      "category": "primitive",
+      "summary": "Concentric Apple glass surface card",
+      "keyProps": ["className", "children"],
+      "filePath": "src/primitives/Card.tsx",
+      "usage": "<Card><CardContent>...</CardContent></Card>",
+      "rules": ["Nest CardInner inside Card"]
+    },
+    {
+      "name": "Badge",
+      "category": "primitive",
+      "summary": "Semantic status badge and StatusPill",
+      "keyProps": ["tone", "children"],
+      "filePath": "src/primitives/Badge.tsx",
+      "usage": "<StatusPill status=\"active\" />",
+      "rules": ["Use semantic tones"]
+    },
+    {
+      "name": "Dialog",
+      "category": "primitive",
+      "summary": "Base UI modal dialog with vibrancy backdrop",
+      "keyProps": ["open", "onOpenChange", "title"],
+      "filePath": "src/primitives/Dialog.tsx",
+      "usage": "<Dialog open={open} onOpenChange={setOpen} title=\"Edit\" />",
+      "rules": ["Use for focused confirmations"]
+    },
+    {
+      "name": "Sheet",
+      "category": "primitive",
+      "summary": "Slide-over drawer built on Base UI Dialog",
+      "keyProps": ["open", "onOpenChange", "title"],
+      "filePath": "src/primitives/Sheet.tsx",
+      "usage": "<Sheet open={open} onOpenChange={setOpen} title=\"Create\" />",
+      "rules": ["Use for CRUD forms"]
+    },
+    {
+      "name": "Popover",
+      "category": "primitive",
+      "summary": "Floating glass popover",
+      "keyProps": ["trigger", "children", "align"],
+      "filePath": "src/primitives/Popover.tsx",
+      "usage": "<Popover trigger={<Button>Open</Button>}>...</Popover>",
+      "rules": ["Keep content concise"]
+    },
+    {
+      "name": "DropdownMenu",
+      "category": "primitive",
+      "summary": "Base UI action menu",
+      "keyProps": ["trigger", "items", "align"],
+      "filePath": "src/primitives/DropdownMenu.tsx",
+      "usage": "<DropdownMenu trigger={...} items={items} />",
+      "rules": ["Mark destructive items"]
+    },
+    {
+      "name": "Select",
+      "category": "primitive",
+      "summary": "Base UI select dropdown",
+      "keyProps": ["value", "onValueChange", "options"],
+      "filePath": "src/primitives/Select.tsx",
+      "usage": "<Select value={v} onValueChange={setV} options={opts} />",
+      "rules": ["Pass string values"]
+    },
+    {
+      "name": "Tooltip",
+      "category": "primitive",
+      "summary": "Accessible hover tooltip",
+      "keyProps": ["content", "children"],
+      "filePath": "src/primitives/Tooltip.tsx",
+      "usage": "<Tooltip content=\"Info\"><Button>?</Button></Tooltip>",
+      "rules": ["Keep text short"]
+    },
+    {
+      "name": "Switch",
+      "category": "primitive",
+      "summary": "Base UI toggle switch",
+      "keyProps": ["checked", "onCheckedChange", "label"],
+      "filePath": "src/primitives/Switch.tsx",
+      "usage": "<Switch checked={on} onCheckedChange={setOn} />",
+      "rules": ["Use for boolean settings"]
+    },
+    {
+      "name": "Checkbox",
+      "category": "primitive",
+      "summary": "Base UI checkbox with indeterminate support",
+      "keyProps": ["checked", "onCheckedChange", "indeterminate"],
+      "filePath": "src/primitives/Checkbox.tsx",
+      "usage": "<Checkbox checked={c} onCheckedChange={setC} />",
+      "rules": ["Use in tables and filters"]
+    },
+    {
+      "name": "SegmentedControl",
+      "category": "primitive",
+      "summary": "Spring-animated segmented tab control",
+      "keyProps": ["value", "onChange", "options"],
+      "filePath": "src/primitives/SegmentedControl.tsx",
+      "usage": "<SegmentedControl value={tab} onChange={setTab} options={opts} />",
+      "rules": ["2 to 5 options max"]
+    },
+    {
+      "name": "CommandPalette",
+      "category": "primitive",
+      "summary": "Cmd/Ctrl+K command palette",
+      "keyProps": ["items", "open", "onOpenChange"],
+      "filePath": "src/primitives/CommandPalette.tsx",
+      "usage": "<CommandPalette items={commands} />",
+      "rules": ["Mount once in shell"]
+    },
+    {
+      "name": "ThemeSwitcher",
+      "category": "primitive",
+      "summary": "Light/Dark/System theme switcher with View Transitions",
+      "keyProps": ["value", "onChange"],
+      "filePath": "src/primitives/ThemeSwitcher.tsx",
+      "usage": "<ThemeSwitcher value={theme} onChange={setTheme} />",
+      "rules": ["Supports system matchMedia"]
+    },
+    {
+      "name": "AccentPicker",
+      "category": "primitive",
+      "summary": "5 macOS accent color swatches",
+      "keyProps": ["value", "onChange"],
+      "filePath": "src/primitives/ThemeSwitcher.tsx",
+      "usage": "<AccentPicker value={accent} onChange={setAccent} />",
+      "rules": ["Syncs data-accent attribute"]
+    },
+    {
+      "name": "LocaleSwitcher",
+      "category": "primitive",
+      "summary": "EN/ID locale toggle button",
+      "keyProps": ["value", "onChange"],
+      "filePath": "src/primitives/ThemeSwitcher.tsx",
+      "usage": "<LocaleSwitcher value={locale} onChange={setLocale} />",
+      "rules": ["Toggles en and id"]
+    },
+    {
+      "name": "ToastProvider",
+      "category": "primitive",
+      "summary": "Base UI toast provider and useToast hook",
+      "keyProps": ["children"],
+      "filePath": "src/primitives/Toast.tsx",
+      "usage": "<ToastProvider>{children}</ToastProvider>",
+      "rules": ["Mount at app root"]
+    },
+    {
+      "name": "SpotlightCard",
+      "category": "motion",
+      "summary": "Pointer-tracked semantic radial spotlight card",
+      "keyProps": ["children", "className"],
+      "filePath": "src/motion/SpotlightCard.tsx",
+      "usage": "<SpotlightCard>...</SpotlightCard>",
+      "rules": ["Uses var(--strut-accent-soft)"]
+    },
+    {
+      "name": "BentoGrid",
+      "category": "motion",
+      "summary": "3-column responsive bento grid",
+      "keyProps": ["children", "className"],
+      "filePath": "src/motion/BentoGrid.tsx",
+      "usage": "<BentoGrid><BentoCard title=\"Fast\" /></BentoGrid>",
+      "rules": ["Pair with BentoCard"]
+    },
+    {
+      "name": "BentoCard",
+      "category": "motion",
+      "summary": "Bento grid item with optional col-span",
+      "keyProps": ["title", "description", "span"],
+      "filePath": "src/motion/BentoGrid.tsx",
+      "usage": "<BentoCard title=\"Core\" span={2} />",
+      "rules": ["Span 1, 2, or 3"]
+    },
+    {
+      "name": "TextReveal",
+      "category": "motion",
+      "summary": "Staggered word-by-word spring reveal",
+      "keyProps": ["text", "className"],
+      "filePath": "src/motion/TextReveal.tsx",
+      "usage": "<TextReveal text=\"Structural precision.\" />",
+      "rules": ["Use for hero headlines"]
+    },
+    {
+      "name": "AmbientAura",
+      "category": "motion",
+      "summary": "Semantic ambient radial glow background",
+      "keyProps": ["className"],
+      "filePath": "src/motion/AmbientAura.tsx",
+      "usage": "<AmbientAura />",
+      "rules": ["Zero hardcoded hex"]
+    },
+    {
+      "name": "DataTable",
+      "category": "data-table",
+      "summary": "Full-featured TanStack Table v8 with facets, date range, and bulk bar",
+      "keyProps": ["data", "columns", "total", "page", "pageSize", "pageCount"],
+      "filePath": "src/data-table/DataTable.tsx",
+      "usage": "<DataTable data={items} columns={cols} total={60} page={1} pageSize={15} pageCount={4} />",
+      "rules": ["Pass optional labels for i18n"]
+    }
+  ]
+}
