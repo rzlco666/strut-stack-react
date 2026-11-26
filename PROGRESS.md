@@ -9,10 +9,10 @@
 
 ## Milestone 2: Web SPA (`@strut/web`)
 
-- [ ] Phase 4: Landing, Login, Dashboard Shell, 8 Modules UI, Design System Playground, Bundle Audit
+- [x] Phase 4: Landing, Login, Dashboard Shell, 8 Modules UI, Design System Playground, Bundle Audit (PASS: `lint` 0 warnings, `typecheck` 6/6, `check:hex` 0, `bun test` 21/21, `vite build` entry chunk `26.51 KB gzip`, live API+Web 200)
 
 ## Milestone 3: Generator, MCP & Docs
 
-- [ ] Phase 5: Full-Stack CRUD Generator CLI
-- [ ] Phase 6: `@strut/mcp-server` (`strut-mcp`) & Anti-Drift Verification
-- [ ] Phase 7: `AGENTS.md`, `docs/MOBILE_EXPANSION.md`, `README.md`, Final Audit
+- [x] Phase 5: Full-Stack CRUD Generator CLI (PASS: real-gen `invoices` + `--remove invoices` clean, `typecheck` 6/6, `lint` 0 warnings, `check:hex` 0, `bun test` 27/27)
+- [x] Phase 6: `@strut/mcp-server` (`strut-mcp`) & Anti-Drift Verification (PASS: `bun run mcp:test` 6 tools + stdio clean + traversal blocked, `@strut/mcp-server` typecheck exit 0)
+- [x] Phase 7: `AGENTS.md`, `docs/MOBILE_EXPANSION.md`, `README.md`, Final Audit (PASS: `lint` 0 warnings, `typecheck` 7/7 + `scripts/`, `check:hex` 0, `bun test` 28/28, `vite build` entry `26.61 kB` gzip, `mcp:test` PASS, live Memory + PostgreSQL `db:push`/`db:seed`/Better Auth/Drizzle PG CRUD+RBAC 200)

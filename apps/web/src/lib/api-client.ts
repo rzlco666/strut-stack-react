@@ -1,0 +1,159 @@
+import type { AppType } from "@strut/api/rpc";
+import {
+  type ApiError,
+  type AppSettings,
+  type AuditQuery,
+  createStrutHooks,
+  type RecordsQuery,
+  type StrutApiClient,
+  type TranslationKey,
+  type UsersQuery,
+} from "@strut/core";
+import { QueryClient } from "@tanstack/react-query";
+import type { hc } from "hono/client";
+
+// Verified type-only RPC binding against @strut/api AppType (0 bytes runtime)
+export type StrutRpcClient = ReturnType<typeof hc<AppType>>;
+
+export class StrutApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly fieldErrors?: Record<string, string[]>,
+  ) {
+    super(message);
+  }
+}
+
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
+
+export function toQueryString(params: Record<string, unknown>): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null || v === "") continue;
+    sp.set(k, Array.isArray(v) ? v.join(",") : String(v));
+  }
+  const s = sp.toString();
+  return s ? `?${s}` : "";
+}
+
+export async function apiRequest<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: {
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...init?.headers,
+    },
+  });
+  if (!res.ok) {
+    let payload: ApiError["error"] | undefined;
+    try {
+      const json = (await res.json()) as Partial<ApiError>;
+      payload = json?.error;
+    } catch {
+      // non-JSON error body
+    }
+    throw new StrutApiError(
+      res.status,
+      payload?.code ?? (res.status === 401 ? "UNAUTHORIZED" : "INTERNAL_ERROR"),
+      payload?.message ?? res.statusText,
+      payload?.fieldErrors,
+    );
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+const jsonInit = (method: string, body?: unknown): RequestInit => ({
+  method,
+  ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+});
+
+export const strutApiClient: StrutApiClient = {
+  getMe: () => apiRequest("/api/auth/me"),
+  listRecords: (q: Partial<RecordsQuery>) =>
+    apiRequest(`/api/records${toQueryString(q)}`),
+  createRecord: (input) => apiRequest("/api/records", jsonInit("POST", input)),
+  updateRecord: (id, input) =>
+    apiRequest(`/api/records/${id}`, jsonInit("PATCH", input)),
+  bulkRecords: (input) =>
+    apiRequest("/api/records/bulk", jsonInit("POST", input)),
+  listUsers: (q: Partial<UsersQuery>) =>
+    apiRequest(`/api/users${toQueryString(q)}`),
+  createUser: (input) => apiRequest("/api/users", jsonInit("POST", input)),
+  updateUser: (id, input) =>
+    apiRequest(`/api/users/${id}`, jsonInit("PATCH", input)),
+  updateUserStatus: (id, status) =>
+    apiRequest(`/api/users/${id}/status`, jsonInit("PATCH", { status })),
+  assignUserRoles: (id, roleIds) =>
+    apiRequest(`/api/users/${id}/roles`, jsonInit("PUT", { roleIds })),
+  assignUserGroups: (id, groupIds) =>
+    apiRequest(`/api/users/${id}/groups`, jsonInit("PUT", { groupIds })),
+  resetUserPassword: (id, newPassword) =>
+    apiRequest(
+      `/api/users/${id}/reset-password`,
+      jsonInit("POST", { newPassword }),
+    ),
+  listGroups: () => apiRequest("/api/groups"),
+  createGroup: (input) => apiRequest("/api/groups", jsonInit("POST", input)),
+  updateGroup: (id, input) =>
+    apiRequest(`/api/groups/${id}`, jsonInit("PATCH", input)),
+  deleteGroup: (id) => apiRequest(`/api/groups/${id}`, { method: "DELETE" }),
+  setGroupMembers: (id, userIds) =>
+    apiRequest(`/api/groups/${id}/members`, jsonInit("PUT", { userIds })),
+  setGroupRoles: (id, roleIds) =>
+    apiRequest(`/api/groups/${id}/roles`, jsonInit("PUT", { roleIds })),
+  listRbac: () => apiRequest("/api/rbac"),
+  createRole: (input) => apiRequest("/api/rbac/roles", jsonInit("POST", input)),
+  updateRole: (id, input) =>
+    apiRequest(`/api/rbac/roles/${id}`, jsonInit("PATCH", input)),
+  updateRolePermissions: (id, permissions) =>
+    apiRequest(
+      `/api/rbac/roles/${id}/permissions`,
+      jsonInit("PUT", { permissions }),
+    ),
+  deleteRole: (id) => apiRequest(`/api/rbac/roles/${id}`, { method: "DELETE" }),
+  updateProfile: (input) =>
+    apiRequest("/api/profile", jsonInit("PATCH", input)),
+  changePassword: (input) =>
+    apiRequest("/api/profile/password", jsonInit("POST", input)),
+  listSessions: () => apiRequest("/api/profile/sessions"),
+  revokeSession: (id) =>
+    apiRequest(`/api/profile/sessions/${id}`, { method: "DELETE" }),
+  listAudit: (q: Partial<AuditQuery>) =>
+    apiRequest(`/api/audit${toQueryString(q)}`),
+  getPublicSettings: () => apiRequest("/api/settings/public"),
+  getSettings: (): Promise<AppSettings> => apiRequest("/api/settings"),
+  updateSettings: (input) =>
+    apiRequest("/api/settings", jsonInit("PATCH", input)),
+  listNotifications: () => apiRequest("/api/notifications"),
+  markNotificationRead: (id) =>
+    apiRequest(`/api/notifications/${id}/read`, { method: "POST" }),
+  markAllNotificationsRead: () =>
+    apiRequest("/api/notifications/read-all", { method: "POST" }),
+};
+
+export const strutHooks = createStrutHooks(strutApiClient);
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: 1, staleTime: 15_000 },
+  },
+});
+
+export function resolveErrorMessage(
+  err: unknown,
+  t: (key: TranslationKey) => string,
+): string {
+  if (err instanceof StrutApiError) {
+    const key = `error.${err.code}` as TranslationKey;
+    const translated = t(key);
+    return translated !== key ? translated : err.message;
+  }
+  return err instanceof Error ? err.message : t("error.INTERNAL_ERROR");
+}

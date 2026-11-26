@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@import "@strut/tokens/tokens.css";
+@source "../../../packages/ui-web/src";
+
+@layer base {
+  body {
+    background-color: var(--strut-surface);
+    color: var(--strut-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}

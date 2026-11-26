@@ -39,7 +39,7 @@ export interface DataTableProps<TData> {
   dateTo?: string;
   onDateRangeChange?: (range: { dateFrom?: string; dateTo?: string }) => void;
   onResetFilters?: () => void;
-  onExportCsv?: () => void;
+  onExportCsv?: (selectedRows: TData[]) => void;
   bulkActions?: (selectedRows: TData[], clear: () => void) => ReactNode;
   locale?: "en" | "id";
   labels?: Partial<DataTableLabels>;
@@ -106,7 +106,9 @@ export function DataTable<TData>({
           dateTo={dateTo}
           onDateRangeChange={onDateRangeChange}
           onResetFilters={onResetFilters}
-          onExportCsv={onExportCsv}
+          onExportCsv={
+            onExportCsv ? () => onExportCsv(selectedRows) : undefined
+          }
           locale={locale}
           labels={labels}
         />

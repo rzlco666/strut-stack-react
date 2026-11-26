@@ -11,49 +11,75 @@ export const strutKeys = {
   sessions: ["strut", "sessions"] as const,
   audit: (q: Partial<AuditQuery>) => ["strut", "audit", q] as const,
   settings: ["strut", "settings"] as const,
+  publicSettings: ["strut", "settings", "public"] as const,
   notifications: ["strut", "notifications"] as const,
 };
 
+export interface QueryOpts {
+  enabled?: boolean;
+}
+
 export function createQueryHooks(client: StrutApiClient) {
   return {
-    useMe: () =>
-      useQuery({ queryKey: strutKeys.me, queryFn: () => client.getMe() }),
-    useRecords: (query: Partial<RecordsQuery>) =>
+    useMe: (opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.me,
+        queryFn: () => client.getMe(),
+        enabled: opts?.enabled,
+      }),
+    useRecords: (query: Partial<RecordsQuery>, opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.records(query),
         queryFn: () => client.listRecords(query),
+        enabled: opts?.enabled,
       }),
-    useUsers: (query: Partial<UsersQuery>) =>
+    useUsers: (query: Partial<UsersQuery>, opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.users(query),
         queryFn: () => client.listUsers(query),
+        enabled: opts?.enabled,
       }),
-    useGroups: () =>
+    useGroups: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.groups,
         queryFn: () => client.listGroups(),
+        enabled: opts?.enabled,
       }),
-    useRbac: () =>
-      useQuery({ queryKey: strutKeys.rbac, queryFn: () => client.listRbac() }),
-    useSessions: () =>
+    useRbac: (opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.rbac,
+        queryFn: () => client.listRbac(),
+        enabled: opts?.enabled,
+      }),
+    useSessions: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.sessions,
         queryFn: () => client.listSessions(),
+        enabled: opts?.enabled,
       }),
-    useAudit: (query: Partial<AuditQuery>) =>
+    useAudit: (query: Partial<AuditQuery>, opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.audit(query),
         queryFn: () => client.listAudit(query),
+        enabled: opts?.enabled,
       }),
-    useSettings: () =>
+    useSettings: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.settings,
         queryFn: () => client.getSettings(),
+        enabled: opts?.enabled,
       }),
-    useNotifications: () =>
+    usePublicSettings: (opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.publicSettings,
+        queryFn: () => client.getPublicSettings(),
+        enabled: opts?.enabled,
+      }),
+    useNotifications: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.notifications,
         queryFn: () => client.listNotifications(),
+        enabled: opts?.enabled,
       }),
   };
 }

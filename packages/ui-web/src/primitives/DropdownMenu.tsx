@@ -24,6 +24,7 @@ export function DropdownMenu({
   return (
     <BaseMenu.Root>
       <BaseMenu.Trigger
+        nativeButton={false}
         render={<span className="inline-flex">{trigger}</span>}
       />
       <BaseMenu.Portal>

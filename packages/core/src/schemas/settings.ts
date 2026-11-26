@@ -10,6 +10,13 @@ export const AppSettingsSchema = z.object({
 
 export type AppSettings = z.infer<typeof AppSettingsSchema>;
 
+export const PublicAppSettingsSchema = AppSettingsSchema.pick({
+  appName: true,
+  tagline: true,
+  allowPublicSignUp: true,
+});
+export type PublicAppSettings = z.infer<typeof PublicAppSettingsSchema>;
+
 export const UpdateAppSettingsInputSchema = z.object({
   appName: z.string().trim().min(2).max(80).optional(),
   tagline: z.string().trim().min(2).max(160).optional(),

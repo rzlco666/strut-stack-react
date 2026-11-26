@@ -19,6 +19,7 @@ export const CreateGroupInputSchema = z.object({
 export type CreateGroupInput = z.infer<typeof CreateGroupInputSchema>;
 
 export const UpdateGroupInputSchema = CreateGroupInputSchema.partial();
+export type UpdateGroupInput = z.infer<typeof UpdateGroupInputSchema>;
 
 export const SetGroupMembersInputSchema = z.object({
   userIds: z.array(z.string()),

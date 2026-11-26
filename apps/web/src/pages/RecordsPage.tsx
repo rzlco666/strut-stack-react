@@ -1,0 +1,341 @@
+import {
+  RECORD_CATEGORIES,
+  RECORD_PRIORITIES,
+  RECORD_STATUSES,
+  type RecordsQuery,
+  type StrutRecord,
+} from "@strut/core";
+import {
+  Button,
+  DataTable,
+  Dialog,
+  exportToCsv,
+  useToast,
+} from "@strut/ui-web";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
+import { useMemo, useState } from "react";
+import { StateCard } from "../components/common/RouteFallbacks";
+import { RecordFormSheet } from "../components/records/RecordFormSheet";
+import { buildRecordColumns } from "../components/records/records-columns";
+import { resolveErrorMessage, strutHooks } from "../lib/api-client";
+import { ForbiddenView, useHasPermission } from "../lib/permissions";
+import { useT } from "../lib/preferences";
+import { apiToSorting, sortingToApi } from "../lib/records-search";
+
+export function RecordsPage() {
+  const { t, locale, formatCurrencyUSD, formatDate } = useT();
+  const { toast } = useToast();
+  const canRead = useHasPermission("records:read");
+  const canCreate = useHasPermission("records:create");
+  const canUpdate = useHasPermission("records:update");
+  const canDelete = useHasPermission("records:delete");
+
+  const search = useSearch({ from: "/dashboard/data" });
+  const navigate = useNavigate({ from: "/dashboard/data" });
+  const query = strutHooks.useRecords(search, { enabled: canRead });
+  const updateMut = strutHooks.useUpdateRecord();
+  const bulkMut = strutHooks.useBulkRecords();
+
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<StrutRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    ids: string[];
+    clear?: () => void;
+  } | null>(null);
+
+  const setSearch = (patch: Partial<RecordsQuery>, resetPage = false) => {
+    navigate({
+      search: (prev: Partial<RecordsQuery>) => ({
+        ...prev,
+        ...patch,
+        ...(resetPage ? { page: 1 } : {}),
+      }),
+    });
+  };
+
+  const columns = useMemo(
+    () =>
+      buildRecordColumns({
+        t,
+        formatCurrencyUSD,
+        formatDate,
+        canUpdate,
+        canDelete,
+        onEdit: (r) => {
+          setEditing(r);
+          setSheetOpen(true);
+        },
+        onArchive: (r) => {
+          updateMut.mutate(
+            { id: r.id, input: { status: "archived" } },
+            {
+              onSuccess: () => toast({ title: t("common.updated") }),
+              onError: (err) =>
+                toast({
+                  title: t("common.errorTitle"),
+                  description: resolveErrorMessage(err, t),
+                }),
+            },
+          );
+        },
+        onDelete: (r) => setDeleteTarget({ ids: [r.id] }),
+      }),
+    [t, formatCurrencyUSD, formatDate, canUpdate, canDelete, updateMut, toast],
+  );
+
+  if (!canRead) return <ForbiddenView />;
+  if (query.isError) {
+    return (
+      <StateCard
+        title={t("common.errorTitle")}
+        description={resolveErrorMessage(query.error, t)}
+        onRetry={() => query.refetch()}
+        retryLabel={t("common.retry")}
+      />
+    );
+  }
+
+  const data = query.data;
+  const facets = [
+    {
+      id: "status",
+      title: t("records.colStatus"),
+      options: RECORD_STATUSES.map((v) => ({
+        value: v,
+        label: v,
+        count: data?.facets.status[v] ?? 0,
+      })),
+    },
+    {
+      id: "priority",
+      title: t("records.colPriority"),
+      options: RECORD_PRIORITIES.map((v) => ({
+        value: v,
+        label: v,
+        count: data?.facets.priority[v] ?? 0,
+      })),
+    },
+    {
+      id: "category",
+      title: t("records.colCategory"),
+      options: RECORD_CATEGORIES.map((v) => ({
+        value: v,
+        label: v,
+        count: data?.facets.category[v] ?? 0,
+      })),
+    },
+  ];
+
+  const handleBulk = (
+    ids: string[],
+    action: "archive" | "delete" | "setStatus",
+    clear?: () => void,
+    status?: "active",
+  ) => {
+    bulkMut.mutate(
+      { ids, action, status },
+      {
+        onSuccess: () => {
+          clear?.();
+          setDeleteTarget(null);
+          toast({ title: t("common.updated") });
+        },
+        onError: (err) =>
+          toast({
+            title: t("common.errorTitle"),
+            description: resolveErrorMessage(err, t),
+          }),
+      },
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {t("records.title")}
+          </h1>
+          <p className="text-xs text-text-muted">{t("records.subtitle")}</p>
+        </div>
+        {canCreate ? (
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setSheetOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            {t("records.newRecord")}
+          </Button>
+        ) : null}
+      </div>
+
+      <DataTable
+        data={data?.items ?? []}
+        columns={columns}
+        total={data?.total ?? 0}
+        page={data?.page ?? search.page ?? 1}
+        pageSize={data?.pageSize ?? search.pageSize ?? 15}
+        pageCount={data?.pageCount ?? 1}
+        isLoading={query.isLoading}
+        locale={locale}
+        search={search.search ?? ""}
+        onSearchChange={(v) => setSearch({ search: v || undefined }, true)}
+        sorting={apiToSorting(search.sort ?? ["createdAt.desc"])}
+        onSortingChange={(s) => setSearch({ sort: sortingToApi(s) })}
+        onPageChange={(page) => setSearch({ page })}
+        onPageSizeChange={(pageSize) =>
+          setSearch({ pageSize: pageSize as 10 | 15 | 25 | 50 }, true)
+        }
+        facets={facets}
+        facetValues={{
+          status: search.status ?? [],
+          priority: search.priority ?? [],
+          category: search.category ?? [],
+        }}
+        onFacetChange={(id, vals) =>
+          setSearch(
+            {
+              [id]: vals.length > 0 ? vals : undefined,
+            } as Partial<RecordsQuery>,
+            true,
+          )
+        }
+        dateFrom={search.dateFrom}
+        dateTo={search.dateTo}
+        onDateRangeChange={(r) =>
+          setSearch({ dateFrom: r.dateFrom, dateTo: r.dateTo }, true)
+        }
+        onResetFilters={() =>
+          navigate({
+            search: {
+              page: 1,
+              pageSize: search.pageSize,
+              sort: ["createdAt.desc"],
+            },
+          })
+        }
+        onExportCsv={(selected) => {
+          const rows = (
+            selected.length > 0 ? selected : (data?.items ?? [])
+          ).map((r) => [
+            r.code,
+            r.title,
+            r.status,
+            r.priority,
+            r.category,
+            (r.amountCents / 100).toFixed(2),
+            r.ownerName,
+            r.createdAt,
+          ]);
+          exportToCsv(
+            "records.csv",
+            [
+              "Code",
+              "Title",
+              "Status",
+              "Priority",
+              "Category",
+              "USD",
+              "Owner",
+              "Created",
+            ],
+            rows,
+          );
+        }}
+        labels={{
+          searchPlaceholder: t("table.searchPlaceholder"),
+          clearFilters: t("table.clearFilters"),
+          columns: t("table.columns"),
+          exportCsv: t("table.exportCsv"),
+          noResults: t("common.noResults"),
+          rowsPerPage: t("table.rowsPerPage"),
+          selected: t("table.selected"),
+        }}
+        bulkActions={(selected, clear) => (
+          <>
+            {canUpdate ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    handleBulk(
+                      selected.map((r) => r.id),
+                      "setStatus",
+                      clear,
+                      "active",
+                    )
+                  }
+                >
+                  {t("common.activate")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    handleBulk(
+                      selected.map((r) => r.id),
+                      "archive",
+                      clear,
+                    )
+                  }
+                >
+                  {t("common.archive")}
+                </Button>
+              </>
+            ) : null}
+            {canDelete ? (
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() =>
+                  setDeleteTarget({
+                    ids: selected.map((r) => r.id),
+                    clear,
+                  })
+                }
+              >
+                {t("common.delete")}
+              </Button>
+            ) : null}
+          </>
+        )}
+      />
+
+      <RecordFormSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        editing={editing}
+      />
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => {
+          if (!o) setDeleteTarget(null);
+        }}
+        title={t("common.confirmDeleteTitle")}
+        description={t("common.confirmDeleteDesc")}
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={bulkMut.isPending}
+            onClick={() => {
+              if (deleteTarget) {
+                handleBulk(deleteTarget.ids, "delete", deleteTarget.clear);
+              }
+            }}
+          >
+            {t("common.delete")}
+          </Button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}

@@ -39,6 +39,7 @@ export const UpdateRoleInputSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   description: z.string().trim().max(300).nullable().optional(),
 });
+export type UpdateRoleInput = z.infer<typeof UpdateRoleInputSchema>;
 
 export const UpdateRolePermissionsInputSchema = z.object({
   permissions: z.array(z.string()),

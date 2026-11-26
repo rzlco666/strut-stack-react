@@ -11,14 +11,21 @@ function applyThemeToDom(theme: ThemeMode) {
         ? "dark"
         : "light"
       : theme;
+  if (document.documentElement.getAttribute("data-theme") === resolved) return;
   const run = () => {
     document.documentElement.setAttribute("data-theme", resolved);
   };
   const doc = document as Document & {
-    startViewTransition?: (cb: () => void) => void;
+    startViewTransition?: (cb: () => void) => {
+      ready?: Promise<void>;
+      finished?: Promise<void>;
+    };
   };
-  if (doc.startViewTransition) doc.startViewTransition(run);
-  else run();
+  if (doc.startViewTransition) {
+    const vt = doc.startViewTransition(run);
+    vt?.ready?.catch(() => {});
+    vt?.finished?.catch(() => {});
+  } else run();
 }
 
 export interface ThemeSwitcherProps {

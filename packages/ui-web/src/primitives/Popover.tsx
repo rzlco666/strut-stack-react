@@ -22,6 +22,7 @@ export function Popover({
   return (
     <BasePopover.Root open={open} onOpenChange={onOpenChange}>
       <BasePopover.Trigger
+        nativeButton={false}
         render={<span className="inline-flex">{trigger}</span>}
       />
       <BasePopover.Portal>

@@ -64,9 +64,9 @@ export const RecordsQuerySchema = z.object({
     .default(15),
   search: z.string().trim().max(120).optional().catch(undefined),
   sort: z
-    .string()
+    .union([z.string(), z.array(z.string())])
     .optional()
-    .transform((v) => parseSort(v))
+    .transform((v) => parseSort(Array.isArray(v) ? v.join(",") : v))
     .catch(["createdAt.desc"]),
   status: parseCsvEnum(RECORD_STATUSES),
   priority: parseCsvEnum(RECORD_PRIORITIES),

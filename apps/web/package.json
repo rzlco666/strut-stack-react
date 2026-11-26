@@ -1,0 +1,39 @@
+{
+  "name": "@strut/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@strut/api": "workspace:*",
+    "@strut/core": "workspace:*",
+    "@strut/tokens": "workspace:*",
+    "@strut/ui-web": "workspace:*",
+    "@tanstack/react-query": "^5.108.0",
+    "@tanstack/react-router": "^1.170.0",
+    "@tanstack/react-table": "^8.21.0",
+    "better-auth": "^1.7.0",
+    "date-fns": "^4.1.0",
+    "hono": "^4.13.0",
+    "lucide-react": "^1.80.0",
+    "motion": "^14.14.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "zod": "^4.6.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "tailwindcss": "^4.3.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0"
+  }
+}

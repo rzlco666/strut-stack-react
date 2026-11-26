@@ -9,11 +9,13 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck && tsc -p scripts/tsconfig.json --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "bun test",
     "check:hex": "bun run scripts/check-hex.ts",
+    "gen:crud": "bun run scripts/gen-crud.ts",
+    "mcp:test": "bun run --filter @strut/mcp-server test",
     "db:push": "bun --filter @strut/db db:push",
     "db:seed": "bun --filter @strut/db db:seed"
   },

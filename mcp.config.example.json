@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "strut-mcp": {
+      "command": "bun",
+      "args": [
+        "run",
+        "D:/project/strut-stack-react/packages/mcp-server/src/index.ts"
+      ],
+      "env": {
+        "STRUT_ROOT": "D:/project/strut-stack-react"
+      }
+    }
+  }
+}

@@ -53,6 +53,11 @@ describe("@strut/core", () => {
     expect(parsed.sort).toEqual(["title.asc"]);
     expect(parsed.status).toEqual(["active"]);
     expect(parsed.dateFrom).toBeUndefined();
+
+    const arrSort = RecordsQuerySchema.parse({
+      sort: ["code.asc", "title.desc"],
+    });
+    expect(arrSort.sort).toEqual(["code.asc", "title.desc"]);
   });
 
   test("createPreferencesStore uses injected storage adapter", () => {

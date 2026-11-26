@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-accent="blue">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Strut Stack</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M4 6.5L12 3L20 6.5V10L12 6.5L4 10V6.5Z' fill='currentColor'/%3E%3Cpath d='M4 14L12 10.5L20 14V17.5L12 21L4 17.5V14Z' fill='currentColor' fill-opacity='.65'/%3E%3C/svg%3E"
+    />
+    <script>
+      try {
+        const r = document.documentElement;
+        const t = localStorage.getItem("strut-theme");
+        const d = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme:dark)").matches);
+        r.setAttribute("data-theme", d ? "dark" : "light");
+        const a = localStorage.getItem("strut-accent");
+        if (a === "blue" || a === "graphite" || a === "indigo" || a === "emerald" || a === "orange") r.setAttribute("data-accent", a);
+        const l = localStorage.getItem("strut-locale");
+        if (l === "id" || l === "en") r.lang = l;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
