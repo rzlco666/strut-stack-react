@@ -1,9 +1,7 @@
+import { Eye, EyeSlash } from "@gravity-ui/icons";
 import { strutKeys } from "@strut/core";
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
   Input,
   LocaleSwitcher,
   SegmentedControl,
@@ -14,6 +12,8 @@ import {
 } from "@strut/ui-web";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
+import { LoginShowcasePanel } from "../components/auth/LoginShowcasePanel";
+import { LoginSocialRow } from "../components/auth/LoginSocialRow";
 import { queryClient, strutHooks } from "../lib/api-client";
 import { authClient, extractAuthErrorCode } from "../lib/auth-client";
 import { usePreferences, useT } from "../lib/preferences";
@@ -38,6 +38,7 @@ function LoginForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -94,45 +95,74 @@ function LoginForm() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-surface p-4">
-      <div className="mb-6 flex w-full max-w-[400px] items-center justify-between">
-        <Link to="/" className="flex items-center gap-2">
-          <StrutLogo size={20} className="text-text-primary" />
-          <span className="text-sm font-semibold tracking-tight text-text-primary">
-            {settings?.appName ?? t("app.name")}
-          </span>
-        </Link>
-        <div className="flex items-center gap-2">
-          <ThemeSwitcher value={theme} onChange={setTheme} />
-          <LocaleSwitcher value={locale} onChange={setLocale} />
-        </div>
-      </div>
+    <div className="grid min-h-screen bg-surface text-text-primary lg:grid-cols-2">
+      <div className="flex flex-col justify-between p-6 sm:p-10">
+        <header className="flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-control bg-primary-bg text-primary-fg">
+              <StrutLogo size={15} />
+            </span>
+            <span className="text-body font-semibold tracking-tight text-text-primary">
+              {settings?.appName ?? t("app.name")}
+            </span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeSwitcher value={theme} onChange={setTheme} />
+            <LocaleSwitcher value={locale} onChange={setLocale} />
+          </div>
+        </header>
 
-      <Card className="w-full max-w-[400px]">
-        <CardHeader className="space-y-3">
+        <main className="mx-auto w-full max-w-[390px] py-8">
+          <div className="mb-6 space-y-1.5">
+            <h1 className="font-display text-[36px] leading-[1.06] tracking-[-0.02em] text-text-primary">
+              {activeTab === "signin"
+                ? t("auth.heroTitle")
+                : t("auth.signUpTitle")}
+            </h1>
+            <p className="text-body text-text-secondary">
+              {activeTab === "signin"
+                ? t("auth.heroSubtitle")
+                : t("auth.signUpSubtitle")}
+            </p>
+          </div>
+
           {allowSignUp ? (
-            <SegmentedControl
-              value={activeTab}
-              onChange={(v) => {
-                setTab(v);
-                setError(null);
-              }}
-              options={[
-                { value: "signin", label: t("auth.signIn") },
-                { value: "signup", label: t("auth.signUp") },
-              ]}
-            />
-          ) : (
-            <h1 className="text-lg font-semibold">{t("auth.signIn")}</h1>
-          )}
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="mb-5">
+              <SegmentedControl
+                value={activeTab}
+                onChange={(v) => {
+                  setTab(v);
+                  setError(null);
+                }}
+                options={[
+                  { value: "signin", label: t("auth.signIn") },
+                  { value: "signup", label: t("auth.signUp") },
+                ]}
+              />
+            </div>
+          ) : null}
+
+          <LoginSocialRow
+            disabled={pending}
+            onProviderClick={(provider) =>
+              toast({ title: provider, description: t("auth.ssoDevNote") })
+            }
+          />
+
+          <div className="my-5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-border-hairline" />
+            <span className="text-meta text-text-muted">
+              {t("auth.orEmail")}
+            </span>
+            <span className="h-px flex-1 bg-border-hairline" />
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3.5">
             {activeTab === "signup" ? (
               <div>
                 <label
                   htmlFor="auth-name"
-                  className="mb-1 block text-xs font-medium text-text-muted"
+                  className="mb-1.5 block text-meta font-medium text-text-secondary"
                 >
                   {t("auth.name")}
                 </label>
@@ -145,10 +175,11 @@ function LoginForm() {
                 />
               </div>
             ) : null}
+
             <div>
               <label
                 htmlFor="auth-email"
-                className="mb-1 block text-xs font-medium text-text-muted"
+                className="mb-1.5 block text-meta font-medium text-text-secondary"
               >
                 {t("auth.email")}
               </label>
@@ -160,28 +191,55 @@ function LoginForm() {
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
+
             <div>
               <label
                 htmlFor="auth-password"
-                className="mb-1 block text-xs font-medium text-text-muted"
+                className="mb-1.5 block text-meta font-medium text-text-secondary"
               >
                 {t("auth.password")}
               </label>
-              <Input
-                id="auth-password"
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <div className="relative">
+                <Input
+                  id="auth-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={
+                    showPassword
+                      ? t("auth.hidePassword")
+                      : t("auth.showPassword")
+                  }
+                  className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-text-muted transition-colors hover:text-text-primary"
+                >
+                  {showPassword ? (
+                    <EyeSlash className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
+
             {error ? (
-              <p className="rounded-xl bg-destructive-soft px-3 py-2 text-xs text-destructive">
+              <p className="rounded-control bg-destructive-soft px-3 py-2 text-meta text-destructive">
                 {error}
               </p>
             ) : null}
-            <Button type="submit" pill disabled={pending} className="w-full">
+
+            <Button
+              type="submit"
+              size="lg"
+              disabled={pending}
+              className="w-full"
+            >
               {pending
                 ? activeTab === "signin"
                   ? t("auth.signingIn")
@@ -192,8 +250,8 @@ function LoginForm() {
             </Button>
           </form>
 
-          <div className="mt-5 border-t border-border-hairline pt-4">
-            <p className="mb-2 text-xs font-medium text-text-muted">
+          <div className="mt-6 rounded-card border border-border-hairline bg-surface-secondary/50 p-3">
+            <p className="mb-2 text-meta font-medium text-text-muted">
               {t("auth.quickDev")}
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -215,8 +273,14 @@ function LoginForm() {
               </Button>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </main>
+
+        <footer className="text-meta text-text-muted">
+          Protected by Better Auth · Session cookies + CSRF origin guard
+        </footer>
+      </div>
+
+      <LoginShowcasePanel />
     </div>
   );
 }

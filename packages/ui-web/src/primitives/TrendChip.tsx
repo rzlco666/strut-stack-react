@@ -22,7 +22,7 @@ export function TrendChip({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums",
+        "inline-flex h-5 items-center gap-1 rounded-full px-2 text-meta font-medium tabular-nums",
         toneClass,
         className,
       )}

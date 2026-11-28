@@ -25,7 +25,7 @@ const preferencesStore = createPreferencesStore(
       }
     },
   },
-  { theme: "dark" },
+  { theme: "dark", accent: "indigo" },
 );
 
 function resolveTheme(mode: ThemeMode): "light" | "dark" {

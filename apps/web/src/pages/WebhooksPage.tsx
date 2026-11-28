@@ -4,6 +4,7 @@ import {
   Card,
   CopyButton,
   Dialog,
+  FormField,
   Input,
   InspectorSection,
   PageHeader,
@@ -254,32 +255,9 @@ export function WebhooksPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title={t("webhooks.create")}
-      >
-        <form onSubmit={handleCreate} className="space-y-4">
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              Name
-            </span>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Audit SIEM Sink"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              Endpoint URL
-            </span>
-            <Input
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://hooks.example.com/strut"
-              required
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
+        description="Register an HMAC-signed outbound webhook endpoint."
+        footer={
+          <>
             <Button
               type="button"
               variant="secondary"
@@ -287,10 +265,36 @@ export function WebhooksPage() {
             >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={createMut.isPending}>
+            <Button
+              type="submit"
+              form="webhook-form"
+              disabled={createMut.isPending}
+            >
               {t("common.save")}
             </Button>
-          </div>
+          </>
+        }
+      >
+        <form id="webhook-form" onSubmit={handleCreate} className="space-y-4">
+          <FormField label="Name" htmlFor="wh-name" required>
+            <Input
+              id="wh-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Audit SIEM Sink"
+              required
+            />
+          </FormField>
+          <FormField label="Endpoint URL" htmlFor="wh-url" required>
+            <Input
+              id="wh-url"
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://hooks.example.com/strut"
+              required
+            />
+          </FormField>
         </form>
       </Dialog>
     </div>

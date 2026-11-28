@@ -33,7 +33,7 @@ export function Popover({
         <BasePopover.Positioner align={align} sideOffset={6} className="z-50">
           <BasePopover.Popup
             className={cn(
-              "glass-overlay rounded-2xl p-3 text-text-primary",
+              "strut-overlay rounded-card p-3 text-text-primary",
               className,
             )}
           >

@@ -2,7 +2,7 @@ import type { TranslationKey } from "./en";
 
 export const id: Record<TranslationKey, string> = {
   "app.name": "Strut Stack",
-  "app.tagline": "Presisi struktural. Nol bloat.",
+  "app.tagline": "Aplikasi admin siap pakai sejak hari pertama",
   "common.save": "Simpan",
   "common.cancel": "Batal",
   "common.delete": "Hapus",
@@ -99,6 +99,22 @@ export const id: Record<TranslationKey, string> = {
   "auth.creatingAccount": "Membuat akun...",
   "auth.welcomeBack": "Selamat datang kembali",
   "auth.accountCreated": "Akun berhasil dibuat",
+  "auth.heroTitle": "Selamat datang kembali",
+  "auth.heroSubtitle": "Masuk ke ruang kerja Strut Stack Anda.",
+  "auth.signUpTitle": "Buat akun baru",
+  "auth.signUpSubtitle": "Siapkan kursi ruang kerja dalam hitungan detik.",
+  "auth.continueGoogle": "Google",
+  "auth.continueGithub": "GitHub",
+  "auth.continueSso": "Lanjutkan dengan Enterprise SAML SSO",
+  "auth.orEmail": "atau lanjutkan dengan email",
+  "auth.ssoDevNote":
+    "OAuth & SAML SSO dinonaktifkan di mode dev lokal. Gunakan email atau sandbox pengembang di bawah.",
+  "auth.manifestoLead": "Dirancang untuk tim yang merilis",
+  "auth.manifestoAccent": "perangkat lunak serius.",
+  "auth.manifestoBody":
+    "Setiap rute dilindungi RBAC granular, setiap tabel tersinkron ke URL, dan setiap mutasi tercatat di buku besar audit.",
+  "auth.showPassword": "Tampilkan kata sandi",
+  "auth.hidePassword": "Sembunyikan kata sandi",
   "notifications.welcome": "Selamat datang di {appName}",
   "notifications.recordsBulk": "Aksi massal {action} selesai ({count} rekaman)",
   "notifications.rolesUpdated": "Peran Anda diperbarui ({count} ditetapkan)",
@@ -107,9 +123,31 @@ export const id: Record<TranslationKey, string> = {
   "landing.openDashboard": "Buka dasbor",
   "landing.exploreData": "Jelajahi tabel data",
   "landing.designSystem": "Sistem desain",
-  "landing.heroTitle": "Presisi struktural. Nol bloat.",
+  "landing.heroTitle": "Aplikasi admin siap pakai sejak hari pertama",
   "landing.heroSubtitle":
-    "Ruang kerja modular React, TanStack, dan Hono dengan token semantik dan gerak taktil.",
+    "Autentikasi, RBAC granular, tabel data tersinkron URL, dan generator CRUD penuh dalam React 19 dan Hono.",
+  "landing.navWorkspace": "Ruang kerja",
+  "landing.navRbac": "Akses",
+  "landing.navGenerator": "Generator",
+  "landing.navComponents": "Komponen",
+  "landing.pillar1Title": "Tabel data tersinkron langsung ke URL",
+  "landing.pillar1Body":
+    "Pencarian, filter facet, urutan, paginasi, dan aksi massal tersimpan di query string lewat TanStack Router dan Table v8, sehingga setiap tampilan bisa dibagikan.",
+  "landing.pillar2Title": "Akses berbasis peran yang bisa diuji langsung",
+  "landing.pillar2Body":
+    "Setiap rute Hono memeriksa izin sumber daya secara granular, lengkap dengan perlindungan anti-kunci-diri dan super-admin.",
+  "landing.pillar3Title": "Buat modul CRUD penuh dalam satu perintah",
+  "landing.pillar3Body":
+    "Jalankan bun run gen:crud untuk membuat 11 file bertipe dari core, Drizzle PG, Hono API, test, dan UI React yang terpasang otomatis ke 8 marker proyek.",
+  "landing.componentsTitle": "Komponen siap pakai untuk kerja produk padat",
+  "landing.componentsBody":
+    "Semua kontrol berbagi satu tangga tinggi, satu skala radius, dan elevasi taktil di mode terang, gelap, serta lima aksen.",
+  "overview.portfolioValue": "Nilai portofolio",
+  "overview.velocity": "Kecepatan",
+  "overview.statusMix": "Per status",
+  "overview.recentOperations": "Operasi terbaru",
+  "overview.viewAll": "Lihat semua",
+  "overview.activeCount": "aktif",
   "records.title": "Rekaman",
   "records.subtitle":
     "Kelola rekaman operasional dengan filter tersinkron URL.",

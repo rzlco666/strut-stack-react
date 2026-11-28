@@ -11,10 +11,7 @@ export function CardInner({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn(
-        "rounded-xl bg-surface-secondary/70 border border-border-hairline p-4",
-        className,
-      )}
+      className={cn("rounded-control bg-surface-secondary/70 p-4", className)}
       {...props}
     />
   );
@@ -24,15 +21,7 @@ export function ConcentricFrame({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        "rounded-3xl bg-surface-elevated border border-border-hairline p-1 strut-surface-card",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <div className={cn("tactile-card p-1", className)} {...props} />;
 }
 
 export function ConcentricInner({
@@ -41,10 +30,7 @@ export function ConcentricInner({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn(
-        "rounded-[20px] bg-surface border border-border-hairline/70 overflow-hidden",
-        className,
-      )}
+      className={cn("rounded-control bg-surface overflow-hidden", className)}
       {...props}
     />
   );

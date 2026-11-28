@@ -7,7 +7,7 @@ import { cn } from "../foundation/cn";
 
 const SHEET_SIZES = {
   sm: "max-w-sm",
-  md: "max-w-md",
+  md: "max-w-[440px]",
   lg: "max-w-lg",
   xl: "max-w-2xl",
 } as const;
@@ -18,6 +18,7 @@ export interface SheetProps {
   title?: string;
   description?: string;
   size?: keyof typeof SHEET_SIZES;
+  footer?: ReactNode;
   children: ReactNode;
   className?: string;
 }
@@ -28,13 +29,14 @@ export function Sheet({
   title,
   description,
   size = "md",
+  footer,
   children,
   className,
 }: SheetProps) {
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
+        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
         <BaseDialog.Popup
           render={
             <m.div
@@ -44,32 +46,39 @@ export function Sheet({
             />
           }
           className={cn(
-            "fixed inset-y-0 right-0 z-50 flex w-full flex-col glass-overlay border-y-0 border-r-0 p-6",
+            "fixed inset-y-3 right-3 z-50 flex w-[calc(100vw-1.5rem)] flex-col overflow-hidden strut-overlay",
             SHEET_SIZES[size],
             className,
           )}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-border-hairline pb-4">
-            <div>
+          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-hairline px-6 py-4">
+            <div className="min-w-0">
               {title ? (
-                <BaseDialog.Title className="text-base font-semibold text-text-primary">
+                <BaseDialog.Title className="text-title font-semibold text-text-primary">
                   {title}
                 </BaseDialog.Title>
               ) : null}
               {description ? (
-                <BaseDialog.Description className="mt-0.5 text-xs text-text-muted">
+                <BaseDialog.Description className="mt-0.5 text-meta text-text-muted">
                   {description}
                 </BaseDialog.Description>
               ) : null}
             </div>
             <BaseDialog.Close
               aria-label="Close"
-              className="rounded-lg p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary transition-colors"
+              className="rounded-control p-1.5 text-text-muted transition-colors duration-150 hover:bg-surface-secondary hover:text-text-primary"
             >
               <Xmark className="h-4 w-4" />
             </BaseDialog.Close>
           </div>
-          <div className="mt-4 flex-1 overflow-y-auto">{children}</div>
+          <div className="flex-1 overflow-y-auto px-6 py-5 strut-scrollbar">
+            {children}
+          </div>
+          {footer ? (
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border-hairline bg-surface-secondary/40 px-6 py-3.5">
+              {footer}
+            </div>
+          ) : null}
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>

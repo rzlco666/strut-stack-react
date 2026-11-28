@@ -200,15 +200,6 @@
       "rules": ["Mount at app root"]
     },
     {
-      "name": "SpotlightCard",
-      "category": "motion",
-      "summary": "Pointer-tracked semantic radial spotlight card",
-      "keyProps": ["children", "className"],
-      "filePath": "src/motion/SpotlightCard.tsx",
-      "usage": "<SpotlightCard>...</SpotlightCard>",
-      "rules": ["Uses var(--strut-accent-soft)"]
-    },
-    {
       "name": "BentoGrid",
       "category": "motion",
       "summary": "3-column responsive bento grid",
@@ -234,15 +225,6 @@
       "filePath": "src/motion/TextReveal.tsx",
       "usage": "<TextReveal text=\"Structural precision.\" />",
       "rules": ["Use for hero headlines"]
-    },
-    {
-      "name": "AmbientAura",
-      "category": "motion",
-      "summary": "Semantic ambient radial glow background",
-      "keyProps": ["className"],
-      "filePath": "src/motion/AmbientAura.tsx",
-      "usage": "<AmbientAura />",
-      "rules": ["Zero hardcoded hex"]
     },
     {
       "name": "DataTable",
@@ -432,6 +414,156 @@
       "filePath": "src/pro/DiffViewer.tsx",
       "usage": "<DiffViewer before={b} after={a} />",
       "rules": ["Use in audit detail inspectors"]
+    },
+    {
+      "name": "ScrollArea",
+      "category": "primitive",
+      "summary": "Base UI custom scroll area with thin auto-styled thumb",
+      "keyProps": ["orientation", "viewportClassName"],
+      "filePath": "src/primitives/ScrollArea.tsx",
+      "usage": "<ScrollArea className=\"h-48\">...</ScrollArea>",
+      "rules": ["Use for scrollable lists instead of native scrollbars"]
+    },
+    {
+      "name": "FormField",
+      "category": "primitive",
+      "summary": "Standardized form label, required indicator, description, and error wrapper",
+      "keyProps": ["label", "htmlFor", "required", "error"],
+      "filePath": "src/primitives/FormField.tsx",
+      "usage": "<FormField label=\"Title\" htmlFor=\"title\" required><Input id=\"title\" /></FormField>",
+      "rules": ["Wrap every form control in FormField"]
+    },
+    {
+      "name": "NumberInput",
+      "category": "primitive",
+      "summary": "Base UI numeric field with optional prefix/suffix and stepper controls",
+      "keyProps": [
+        "value",
+        "onValueChange",
+        "prefix",
+        "suffix",
+        "min",
+        "max",
+        "step"
+      ],
+      "filePath": "src/primitives/NumberInput.tsx",
+      "usage": "<NumberInput prefix=\"$\" value={amount} onValueChange={setAmount} />",
+      "rules": ["Use instead of raw <input type='number'>"]
+    },
+    {
+      "name": "Combobox",
+      "category": "primitive",
+      "summary": "Searchable single-select dropdown with keyboard navigation",
+      "keyProps": ["options", "value", "onValueChange"],
+      "filePath": "src/primitives/Combobox.tsx",
+      "usage": "<Combobox options={opts} value={val} onValueChange={setVal} />",
+      "rules": ["Use for searchable option lists"]
+    },
+    {
+      "name": "MultiSelect",
+      "category": "primitive",
+      "summary": "Searchable multi-value tag selector with removable chips",
+      "keyProps": ["options", "values", "onValuesChange"],
+      "filePath": "src/primitives/MultiSelect.tsx",
+      "usage": "<MultiSelect options={opts} values={vals} onValuesChange={setVals} />",
+      "rules": ["Use for multi-role or multi-tag assignment"]
+    },
+    {
+      "name": "RadioGroup",
+      "category": "primitive",
+      "summary": "Base UI radio group supporting list and selectable card variants",
+      "keyProps": ["value", "onValueChange", "options", "variant", "columns"],
+      "filePath": "src/primitives/RadioGroup.tsx",
+      "usage": "<RadioGroup variant=\"cards\" value={plan} onValueChange={setPlan} options={opts} />",
+      "rules": ["Use cards variant for plan or tier selection"]
+    },
+    {
+      "name": "Slider",
+      "category": "primitive",
+      "summary": "Base UI range slider with live tabular value display",
+      "keyProps": ["value", "onValueChange", "min", "max", "step", "label"],
+      "filePath": "src/primitives/Slider.tsx",
+      "usage": "<Slider label=\"Limit\" value={val} onValueChange={setVal} />",
+      "rules": ["Use for threshold or quota controls"]
+    },
+    {
+      "name": "DatePicker",
+      "category": "primitive",
+      "summary": "Single-date calendar popover built with date-fns",
+      "keyProps": ["value", "onChange", "locale"],
+      "filePath": "src/primitives/DatePicker.tsx",
+      "usage": "<DatePicker value={date} onChange={setDate} />",
+      "rules": ["Use instead of native <input type='date'>"]
+    },
+    {
+      "name": "OtpInput",
+      "category": "primitive",
+      "summary": "Monospace segmented verification code input with paste support",
+      "keyProps": ["value", "onChange", "length"],
+      "filePath": "src/primitives/OtpInput.tsx",
+      "usage": "<OtpInput value={code} onChange={setCode} />",
+      "rules": ["Use for 2FA and verification challenges"]
+    },
+    {
+      "name": "FileDropzone",
+      "category": "primitive",
+      "summary": "Drag-and-drop file upload zone with file list and size formatting",
+      "keyProps": ["files", "onFilesChange", "accept", "multiple"],
+      "filePath": "src/primitives/FileDropzone.tsx",
+      "usage": "<FileDropzone files={files} onFilesChange={setFiles} />",
+      "rules": ["Use instead of raw <input type='file'>"]
+    },
+    {
+      "name": "AlertDialog",
+      "category": "primitive",
+      "summary": "Base UI confirmation modal with semantic tone and optional phrase guard",
+      "keyProps": [
+        "open",
+        "onOpenChange",
+        "title",
+        "tone",
+        "confirmPhrase",
+        "onConfirm"
+      ],
+      "filePath": "src/primitives/AlertDialog.tsx",
+      "usage": "<AlertDialog open={open} onOpenChange={setOpen} title=\"Delete\" onConfirm={fn} />",
+      "rules": ["Use for destructive confirmations"]
+    },
+    {
+      "name": "ContextMenu",
+      "category": "primitive",
+      "summary": "Base UI right-click context menu on solid architectural surface",
+      "keyProps": ["items", "children"],
+      "filePath": "src/primitives/ContextMenu.tsx",
+      "usage": "<ContextMenu items={items}><Card /></ContextMenu>",
+      "rules": ["Use for secondary card or row actions"]
+    },
+    {
+      "name": "HoverCard",
+      "category": "primitive",
+      "summary": "Base UI preview card triggered on hover or focus",
+      "keyProps": ["trigger", "children", "align"],
+      "filePath": "src/primitives/HoverCard.tsx",
+      "usage": "<HoverCard trigger={<Avatar />}>...</HoverCard>",
+      "rules": ["Use for user or entity quick previews"]
+    },
+    {
+      "name": "Breadcrumb",
+      "category": "primitive",
+      "summary": "Hierarchical navigation breadcrumb trail",
+      "keyProps": ["items"],
+      "filePath": "src/primitives/Breadcrumb.tsx",
+      "usage": "<Breadcrumb items={[{ label: 'Workspace' }, { label: 'Records', current: true }]} />",
+      "rules": ["Use in DashboardShell topbar"]
+    },
+    {
+      "name": "Separator",
+      "category": "primitive",
+      "summary": "Base UI hairline divider with optional centered label",
+      "keyProps": ["orientation", "label"],
+      "filePath": "src/primitives/Separator.tsx",
+      "usage": "<Separator label=\"or\" />",
+      "rules": ["Use to separate logical sections"]
     }
   ]
 }

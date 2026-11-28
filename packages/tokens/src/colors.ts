@@ -1,5 +1,5 @@
 export const STORAGE_KEYS = {
-  theme: "strut-theme",
+  theme: "strut-theme-v2",
   accent: "strut-accent",
   locale: "strut-locale",
   glass: "strut-glass",

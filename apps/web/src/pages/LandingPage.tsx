@@ -2,11 +2,11 @@ import type { CommandItem } from "@strut/ui-web";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { LazyCommandPalette } from "../components/common/LazyCommandPalette";
+import { BentoFeatures } from "../components/landing/BentoFeatures";
 import { ComponentShowcaseGrid } from "../components/landing/ComponentShowcaseGrid";
 import { LandingFooter } from "../components/landing/LandingFooter";
 import { LandingHero } from "../components/landing/LandingHero";
 import { LandingNavbar } from "../components/landing/LandingNavbar";
-import { WorkspaceShowcase } from "../components/landing/WorkspaceShowcase";
 import { strutHooks } from "../lib/api-client";
 import { useT } from "../lib/preferences";
 
@@ -43,14 +43,14 @@ export function LandingPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-surface text-text-primary">
+    <div className="min-h-screen overflow-x-clip bg-surface text-text-primary">
       <LandingNavbar
         appName={appName}
         onOpenPalette={() => setPaletteOpen(true)}
       />
       <main>
         <LandingHero title={heroTitle} />
-        <WorkspaceShowcase />
+        <BentoFeatures />
         <ComponentShowcaseGrid />
       </main>
       <LandingFooter appName={appName} />

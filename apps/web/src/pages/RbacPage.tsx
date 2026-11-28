@@ -7,7 +7,7 @@ import {
   CardContent,
   cn,
   Dialog,
-  KpiCard,
+  MetricStrip,
   PageHeader,
   useToast,
 } from "@strut/ui-web";
@@ -64,7 +64,6 @@ export function RbacPage() {
           canManage ? (
             <Button
               size="sm"
-              pill
               onClick={() => {
                 setEditingRole(null);
                 setSheetOpen(true);
@@ -77,15 +76,17 @@ export function RbacPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <KpiCard title={t("rbac.title")} value={roles.length} tone="accent" />
-        <KpiCard
-          title={t("rbac.systemRole")}
-          value={roles.filter((r) => r.isSystem).length}
-          tone="success"
-        />
-        <KpiCard title={t("rbac.matrix")} value={allPerms.length} />
-      </div>
+      <MetricStrip
+        items={[
+          { label: t("rbac.title"), value: roles.length },
+          {
+            label: t("rbac.systemRole"),
+            value: roles.filter((r) => r.isSystem).length,
+          },
+          { label: t("rbac.matrix"), value: allPerms.length },
+          { label: "Lockout guard", value: "Active" },
+        ]}
+      />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card>

@@ -10,6 +10,7 @@ import { hasPermission } from "@strut/core";
 import {
   AccentPicker,
   AlertBanner,
+  Breadcrumb,
   Button,
   type CommandItem,
   CommandPalette,
@@ -103,12 +104,16 @@ function DashboardShellInner() {
   })).filter((sec) => sec.items.length > 0);
 
   const commandItems: CommandItem[] = visibleSections.flatMap((sec) =>
-    sec.items.map((item) => ({
-      id: item.to,
-      label: t(item.labelKey),
-      group: t(sec.titleKey),
-      onSelect: () => navigate({ to: item.to }),
-    })),
+    sec.items.map((item) => {
+      const Icon = item.icon;
+      return {
+        id: item.to,
+        label: t(item.labelKey),
+        group: t(sec.titleKey),
+        icon: <Icon className="h-4 w-4" />,
+        onSelect: () => navigate({ to: item.to }),
+      };
+    }),
   );
 
   const activeItem = visibleSections
@@ -139,8 +144,8 @@ function DashboardShellInner() {
       ) : null}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex h-screen shrink-0 flex-col glass-sidebar transition-[width,transform] duration-200 lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:h-[calc(100vh-1.5rem)] lg:rounded-[20px] lg:translate-x-0",
-          collapsed ? "w-64 lg:w-16" : "w-64 lg:w-60",
+          "fixed inset-y-0 left-0 z-50 flex h-screen shrink-0 flex-col glass-sidebar transition-[width,transform] duration-200 ease-out-strong lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:h-[calc(100vh-1.5rem)] lg:rounded-panel lg:translate-x-0",
+          collapsed ? "w-64 lg:w-16" : "w-64 lg:w-[248px]",
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         )}
       >
@@ -156,8 +161,8 @@ function DashboardShellInner() {
                 )}
               >
                 <span className="flex items-center gap-2.5 overflow-hidden">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-surface-tertiary">
-                    <StrutLogo size={14} className="text-text-primary" />
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary-bg text-primary-fg">
+                    <StrutLogo size={13} />
                   </span>
                   {!collapsed ? (
                     <span className="truncate text-[13px] font-medium text-text-primary">
@@ -193,13 +198,31 @@ function DashboardShellInner() {
               },
             ]}
           />
+          {!collapsed ? (
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="mt-2 flex h-9 w-full items-center justify-between rounded-control bg-field px-2.5 text-body text-text-muted transition-colors duration-150 ease-out-strong hover:bg-surface-secondary hover:text-text-primary"
+            >
+              <span className="flex items-center gap-2">
+                <Magnifier className="h-3.5 w-3.5" />
+                <span>{t("common.search")}</span>
+              </span>
+              <Kbd>
+                {typeof navigator !== "undefined" &&
+                /Mac|iPhone|iPad/i.test(navigator.platform)
+                  ? "⌘K"
+                  : "Ctrl K"}
+              </Kbd>
+            </button>
+          ) : null}
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-1">
+        <nav className="flex-1 space-y-6 overflow-y-auto px-2.5 py-1">
           {visibleSections.map((sec) => (
             <div key={sec.titleKey} className="space-y-0.5">
               {!collapsed ? (
-                <p className="px-2.5 pb-1 text-[11px] font-medium text-text-muted">
+                <p className="px-2.5 pb-2 text-meta font-medium text-text-muted">
                   {t(sec.titleKey)}
                 </p>
               ) : null}
@@ -221,21 +244,26 @@ function DashboardShellInner() {
                     to={item.to}
                     onClick={() => setMobileOpen(false)}
                     className={cn(
-                      "flex h-9 items-center justify-between rounded-xl px-2.5 text-[13px] font-medium transition-colors",
+                      "flex h-9 items-center justify-between rounded-control px-2.5 text-body font-medium transition-[background-color,color,box-shadow] duration-150 ease-out-strong",
                       collapsed && "justify-center px-0",
                       active
-                        ? "bg-surface-secondary text-text-primary"
+                        ? "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)]"
                         : "text-text-muted hover:bg-surface-elevated/70 hover:text-text-primary",
                     )}
                   >
                     <span className="flex items-center gap-2.5 overflow-hidden">
-                      <Icon className="h-4 w-4 shrink-0" />
+                      <Icon
+                        className={cn(
+                          "h-4 w-4 shrink-0",
+                          active && "text-accent",
+                        )}
+                      />
                       {!collapsed ? (
                         <span className="truncate">{t(item.labelKey)}</span>
                       ) : null}
                     </span>
                     {!collapsed && count !== undefined ? (
-                      <span className="text-xs tabular-nums text-text-muted">
+                      <span className="text-meta tabular-nums text-text-muted">
                         {count}
                       </span>
                     ) : null}
@@ -291,7 +319,7 @@ function DashboardShellInner() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-3 z-30 mx-4 mt-3 flex h-12 items-center justify-between gap-3 rounded-2xl glass-toolbar px-4 md:mx-6">
+        <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-3 border-b border-border-hairline bg-surface/85 px-4 backdrop-blur-md md:px-6">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -303,7 +331,7 @@ function DashboardShellInner() {
                   setCollapsed(!collapsed);
                 }
               }}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-secondary hover:text-text-primary"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-secondary hover:text-text-primary"
             >
               {collapsed ? (
                 <ChevronRight className="h-4 w-4" />
@@ -311,21 +339,20 @@ function DashboardShellInner() {
                 <ChevronLeft className="h-4 w-4" />
               )}
             </button>
-            <span className="text-[13px] font-medium text-text-primary">
-              {activeItem ? t(activeItem.labelKey) : t("nav.overview")}
-            </span>
+            <Breadcrumb
+              items={[
+                { label: activeWorkspaceName },
+                {
+                  label: activeItem
+                    ? t(activeItem.labelKey)
+                    : t("nav.overview"),
+                  current: true,
+                },
+              ]}
+            />
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="inline-flex h-8 items-center gap-2 rounded-lg border border-border-hairline bg-surface-elevated px-2.5 text-xs text-text-muted transition-colors hover:bg-surface-secondary hover:text-text-primary"
-            >
-              <Magnifier className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t("common.search")}</span>
-              <Kbd className="hidden sm:inline-flex">⌘K</Kbd>
-            </button>
             <NotificationBell />
             <Popover
               align="end"
@@ -367,7 +394,7 @@ function DashboardShellInner() {
             </Popover>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1280px] flex-1 space-y-4 px-4 py-6 md:px-6 md:py-6">
+        <main className="mx-auto w-full max-w-[1200px] flex-1 space-y-6 px-4 py-6 md:px-6 md:py-6">
           {publicSettings?.maintenanceMode ? (
             <AlertBanner
               tone="warning"

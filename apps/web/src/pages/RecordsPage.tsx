@@ -7,9 +7,9 @@ import {
   type StrutRecord,
 } from "@strut/core";
 import {
+  AlertDialog,
   Button,
   DataTable,
-  Dialog,
   exportToCsv,
   KpiCard,
   PageHeader,
@@ -182,7 +182,6 @@ export function RecordsPage() {
             {canCreate ? (
               <Button
                 size="sm"
-                pill
                 onClick={() => {
                   setEditing(null);
                   setSheetOpen(true);
@@ -433,31 +432,23 @@ export function RecordsPage() {
         editing={editing}
       />
 
-      <Dialog
+      <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(o) => {
           if (!o) setDeleteTarget(null);
         }}
         title={t("common.confirmDeleteTitle")}
         description={t("common.confirmDeleteDesc")}
-      >
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={bulkMut.isPending}
-            onClick={() => {
-              if (deleteTarget) {
-                handleBulk(deleteTarget.ids, "delete", deleteTarget.clear);
-              }
-            }}
-          >
-            {t("common.delete")}
-          </Button>
-        </div>
-      </Dialog>
+        tone="destructive"
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        pending={bulkMut.isPending}
+        onConfirm={() => {
+          if (deleteTarget) {
+            handleBulk(deleteTarget.ids, "delete", deleteTarget.clear);
+          }
+        }}
+      />
     </div>
   );
 }

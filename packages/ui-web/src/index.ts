@@ -28,9 +28,7 @@ export {
   type MotionProviderProps,
 } from "./foundation/MotionProvider";
 export { StrutLogo, type StrutLogoProps } from "./foundation/StrutLogo";
-export { AmbientAura, type AmbientAuraProps } from "./motion/AmbientAura";
 export { BentoCard, type BentoCardProps, BentoGrid } from "./motion/BentoGrid";
-export { SpotlightCard, type SpotlightCardProps } from "./motion/SpotlightCard";
 export { TextReveal, type TextRevealProps } from "./motion/TextReveal";
 export {
   Accordion,
@@ -43,6 +41,10 @@ export {
   type AlertTone,
 } from "./primitives/AlertBanner";
 export {
+  AlertDialog,
+  type AlertDialogProps,
+} from "./primitives/AlertDialog";
+export {
   Avatar,
   AvatarGroup,
   type AvatarGroupProps,
@@ -54,6 +56,11 @@ export {
   type BadgeTone,
   StatusPill,
 } from "./primitives/Badge";
+export {
+  Breadcrumb,
+  type BreadcrumbItem,
+  type BreadcrumbProps,
+} from "./primitives/Breadcrumb";
 export {
   Button,
   type ButtonProps,
@@ -71,11 +78,23 @@ export {
 } from "./primitives/Card";
 export { Checkbox, type CheckboxProps } from "./primitives/Checkbox";
 export {
+  Combobox,
+  type ComboboxProps,
+} from "./primitives/Combobox";
+export {
   type CommandItem,
   CommandPalette,
   type CommandPaletteProps,
 } from "./primitives/CommandPalette";
+export {
+  ContextMenu,
+  type ContextMenuProps,
+} from "./primitives/ContextMenu";
 export { CopyButton, type CopyButtonProps } from "./primitives/CopyButton";
+export {
+  DatePicker,
+  type DatePickerProps,
+} from "./primitives/DatePicker";
 export { Dialog, type DialogProps } from "./primitives/Dialog";
 export {
   DropdownMenu,
@@ -83,14 +102,47 @@ export {
   type DropdownMenuProps,
 } from "./primitives/DropdownMenu";
 export { EmptyState, type EmptyStateProps } from "./primitives/EmptyState";
+export {
+  FileDropzone,
+  type FileDropzoneProps,
+} from "./primitives/FileDropzone";
+export {
+  FormField,
+  type FormFieldProps,
+} from "./primitives/FormField";
+export {
+  HoverCard,
+  type HoverCardProps,
+} from "./primitives/HoverCard";
 export { Input, type InputProps } from "./primitives/Input";
 export { Kbd, type KbdProps } from "./primitives/Kbd";
+export {
+  MultiSelect,
+  type MultiSelectProps,
+} from "./primitives/MultiSelect";
+export {
+  NumberInput,
+  type NumberInputProps,
+} from "./primitives/NumberInput";
+export {
+  OtpInput,
+  type OtpInputProps,
+} from "./primitives/OtpInput";
 export { Popover, type PopoverProps } from "./primitives/Popover";
 export {
   ProgressBar,
   type ProgressBarProps,
   type ProgressTone,
 } from "./primitives/Progress";
+export {
+  RadioGroup,
+  type RadioGroupProps,
+  type RadioOption,
+} from "./primitives/RadioGroup";
+export {
+  ScrollArea,
+  type ScrollAreaProps,
+} from "./primitives/ScrollArea";
 export { SearchInput, type SearchInputProps } from "./primitives/SearchInput";
 export {
   SegmentedControl,
@@ -102,8 +154,16 @@ export {
   type SelectOption,
   type SelectProps,
 } from "./primitives/Select";
+export {
+  Separator,
+  type SeparatorProps,
+} from "./primitives/Separator";
 export { Sheet, type SheetProps } from "./primitives/Sheet";
 export { CardSkeleton, Skeleton } from "./primitives/Skeleton";
+export {
+  Slider,
+  type SliderProps,
+} from "./primitives/Slider";
 export {
   SquircleIcon,
   type SquircleIconProps,
@@ -136,6 +196,8 @@ export {
 export { DiffViewer, type DiffViewerProps } from "./pro/DiffViewer";
 export {
   KeyValueList,
+  MetricStrip,
+  type MetricStripItem,
   PageHeader,
   type PageHeaderProps,
   SettingRow,

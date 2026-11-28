@@ -39,11 +39,9 @@ describe("@strut/ui-web catalog & csv", () => {
       "AccentPicker",
       "LocaleSwitcher",
       "ToastProvider",
-      "SpotlightCard",
       "BentoGrid",
       "BentoCard",
       "TextReveal",
-      "AmbientAura",
       "DataTable",
     ];
     for (const name of expected) {

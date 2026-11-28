@@ -6,7 +6,6 @@ import {
   CardContent,
   CardInner,
   SegmentedControl,
-  SpotlightCard,
   TextReveal,
 } from "@strut/ui-web";
 import { m } from "motion/react";
@@ -60,20 +59,22 @@ export function MotionPlayground() {
             </CardInner>
           </CardContent>
         </Card>
-        <SpotlightCard>
-          <p className="text-xs font-semibold text-text-muted">
-            5 Adaptive accents
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {ACCENTS.map((acc) => (
-              <div key={acc} data-accent={acc}>
-                <Badge tone="accent" className="capitalize">
-                  {acc}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        </SpotlightCard>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-meta font-semibold text-text-muted">
+              5 Adaptive accents
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {ACCENTS.map((acc) => (
+                <div key={acc} data-accent={acc}>
+                  <Badge tone="accent" className="capitalize">
+                    {acc}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

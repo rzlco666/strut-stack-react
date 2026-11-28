@@ -7,7 +7,8 @@ import {
   Card,
   DropdownMenu,
   EmptyState,
-  KpiCard,
+  HoverCard,
+  MetricStrip,
   PageHeader,
   SearchInput,
   SegmentedControl,
@@ -94,7 +95,6 @@ export function UsersPage() {
           canManage ? (
             <Button
               size="sm"
-              pill
               onClick={() => {
                 setEditing(null);
                 setFormOpen(true);
@@ -107,21 +107,27 @@ export function UsersPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <KpiCard title={t("users.title")} value={total} tone="accent" />
-        <KpiCard
-          title={t("status.active")}
-          value={`${activePct}%`}
-          tone="success"
-          progress={{ value: activePct, tone: "success" }}
-          footer={`${activeCount} / ${users.length}`}
-        />
-        <KpiCard
-          title={t("status.suspended")}
-          value={suspendedCount}
-          tone={suspendedCount > 0 ? "destructive" : "neutral"}
-        />
-      </div>
+      <MetricStrip
+        items={[
+          { label: t("users.title"), value: total, detail: "Directory seats" },
+          {
+            label: t("status.active"),
+            value: `${activePct}%`,
+            detail: `${activeCount} / ${users.length} active`,
+          },
+          {
+            label: t("status.suspended"),
+            value: suspendedCount,
+            detail: "Revoked access",
+          },
+          {
+            label: t("groups.title"),
+            value: new Set(users.flatMap((u) => u.groups.map((g) => g.id)))
+              .size,
+            detail: "Active teams",
+          },
+        ]}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchInput
@@ -164,28 +170,58 @@ export function UsersPage() {
                 {users.map((u) => (
                   <tr
                     key={u.id}
-                    className="transition-colors hover:bg-surface-secondary/45"
+                    className="group transition-colors hover:bg-surface-secondary/60"
                   >
                     <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => setDetailUser(u)}
-                        className="flex items-center gap-3 text-left"
+                      <HoverCard
+                        trigger={
+                          <button
+                            type="button"
+                            onClick={() => setDetailUser(u)}
+                            className="flex items-center gap-3 text-left"
+                          >
+                            <Avatar
+                              name={u.name}
+                              size="sm"
+                              status={
+                                u.status === "active" ? "online" : "offline"
+                              }
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-text-primary hover:underline">
+                                {u.name}
+                              </p>
+                              <p className="truncate text-meta text-text-muted">
+                                {u.email}
+                              </p>
+                            </div>
+                          </button>
+                        }
                       >
-                        <Avatar
-                          name={u.name}
-                          size="sm"
-                          status={u.status === "active" ? "online" : "offline"}
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-text-primary hover:underline">
-                            {u.name}
-                          </p>
-                          <p className="truncate text-xs text-text-muted">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-text-primary">
+                              {u.name}
+                            </span>
+                            <StatusPill status={u.status} />
+                          </div>
+                          <p className="font-mono text-meta text-text-muted">
                             {u.email}
                           </p>
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {u.roles.map((r) => (
+                              <Badge key={r.id} tone="accent" dot>
+                                {r.name}
+                              </Badge>
+                            ))}
+                            {u.groups.map((g) => (
+                              <Badge key={g.id} tone="neutral">
+                                {g.name}
+                              </Badge>
+                            ))}
+                          </div>
                         </div>
-                      </button>
+                      </HoverCard>
                     </td>
                     <td className="px-4 py-3">
                       <StatusPill status={u.status} />
@@ -209,51 +245,53 @@ export function UsersPage() {
                     </td>
                     {canManage ? (
                       <td className="px-4 py-3 text-right">
-                        <DropdownMenu
-                          trigger={
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={t("common.actions")}
-                            >
-                              <Ellipsis className="h-4 w-4" />
-                            </Button>
-                          }
-                          items={[
-                            {
-                              id: "inspect",
-                              label: t("nav.profile"),
-                              onSelect: () => setDetailUser(u),
-                            },
-                            {
-                              id: "edit",
-                              label: t("common.edit"),
-                              onSelect: () => {
-                                setEditing(u);
-                                setFormOpen(true);
+                        <div className="inline-flex opacity-75 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+                          <DropdownMenu
+                            trigger={
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-label={t("common.actions")}
+                              >
+                                <Ellipsis className="h-4 w-4" />
+                              </Button>
+                            }
+                            items={[
+                              {
+                                id: "inspect",
+                                label: t("nav.profile"),
+                                onSelect: () => setDetailUser(u),
                               },
-                            },
-                            {
-                              id: "assign",
-                              label: t("users.assignRoles"),
-                              onSelect: () => setAssignUser(u),
-                            },
-                            {
-                              id: "reset",
-                              label: t("users.resetPassword"),
-                              onSelect: () => setResetUser(u),
-                            },
-                            {
-                              id: "status",
-                              label:
-                                u.status === "active"
-                                  ? t("users.suspend")
-                                  : t("users.activate"),
-                              destructive: u.status === "active",
-                              onSelect: () => toggleStatus(u),
-                            },
-                          ]}
-                        />
+                              {
+                                id: "edit",
+                                label: t("common.edit"),
+                                onSelect: () => {
+                                  setEditing(u);
+                                  setFormOpen(true);
+                                },
+                              },
+                              {
+                                id: "assign",
+                                label: t("users.assignRoles"),
+                                onSelect: () => setAssignUser(u),
+                              },
+                              {
+                                id: "reset",
+                                label: t("users.resetPassword"),
+                                onSelect: () => setResetUser(u),
+                              },
+                              {
+                                id: "status",
+                                label:
+                                  u.status === "active"
+                                    ? t("users.suspend")
+                                    : t("users.activate"),
+                                destructive: u.status === "active",
+                                onSelect: () => toggleStatus(u),
+                              },
+                            ]}
+                          />
+                        </div>
                       </td>
                     ) : null}
                   </tr>

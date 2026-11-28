@@ -62,8 +62,21 @@ export function createAnalyticsRoutes(store: MemoryStore) {
     }));
 
     const bucketCount = range === "7d" ? 7 : range === "30d" ? 6 : 8;
+    const nowMs = Date.now();
+    const minTs =
+      range === "all" && scoped.length > 0
+        ? Math.min(...scoped.map((r) => new Date(r.createdAt).getTime()))
+        : cutoff;
+    const spanMs = Math.max(1, nowMs - minTs);
     const series = Array.from({ length: bucketCount }, (_, i) => {
-      const slice = scoped.filter((_, idx) => idx % bucketCount === i);
+      const start = minTs + (i / bucketCount) * spanMs;
+      const end = minTs + ((i + 1) / bucketCount) * spanMs;
+      const slice = scoped.filter((r) => {
+        const ts = new Date(r.createdAt).getTime();
+        return i === bucketCount - 1
+          ? ts >= start && ts <= end + 1
+          : ts >= start && ts < end;
+      });
       return {
         label: range === "7d" ? `D${i + 1}` : `W${i + 1}`,
         count: slice.length,

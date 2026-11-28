@@ -20,20 +20,24 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div className={cn("space-y-4", className)}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] text-text-primary sm:text-2xl">
+            <h1 className="text-page font-semibold tracking-[-0.02em] text-text-primary">
               {title}
             </h1>
             {badge}
           </div>
           {description ? (
-            <p className="mt-1 text-[13px] text-text-muted">{description}</p>
+            <p className="mt-1.5 text-body text-text-secondary">
+              {description}
+            </p>
           ) : null}
         </div>
         {actions ? (
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+          <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>*]:flex-1">
+            {actions}
+          </div>
         ) : null}
       </div>
       {tabs ? <div>{tabs}</div> : null}
@@ -60,9 +64,9 @@ export function SettingRow({
       )}
     >
       <div className="min-w-0">
-        <p className="text-[13px] font-medium text-text-primary">{title}</p>
+        <p className="text-body font-medium text-text-primary">{title}</p>
         {description ? (
-          <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
+          <p className="mt-0.5 text-meta leading-relaxed text-text-muted">
             {description}
           </p>
         ) : null}
@@ -82,14 +86,14 @@ export function KeyValueList({
   return (
     <dl
       className={cn(
-        "divide-y divide-border-hairline rounded-xl border border-border-hairline bg-surface-elevated",
+        "divide-y divide-border-hairline rounded-card bg-surface-elevated shadow-[var(--strut-shadow-card)]",
         className,
       )}
     >
       {items.map((item) => (
         <div
           key={item.label}
-          className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs"
+          className="flex items-center justify-between gap-4 px-4 py-2.5 text-body"
         >
           <dt className="text-text-muted">{item.label}</dt>
           <dd
@@ -103,5 +107,42 @@ export function KeyValueList({
         </div>
       ))}
     </dl>
+  );
+}
+
+export interface MetricStripItem {
+  label: string;
+  value: string | number;
+  detail?: string;
+}
+
+export function MetricStrip({
+  items,
+  className,
+}: {
+  items: readonly MetricStripItem[];
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-2 divide-y divide-border-hairline tactile-card overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0",
+        className,
+      )}
+    >
+      {items.map((item) => (
+        <div key={item.label} className="px-5 py-3.5">
+          <p className="text-meta font-medium text-text-muted">{item.label}</p>
+          <p className="mt-1 text-[20px] leading-7 font-semibold tracking-tight tabular-nums text-text-primary">
+            {item.value}
+          </p>
+          {item.detail ? (
+            <p className="mt-0.5 truncate text-meta text-text-secondary">
+              {item.detail}
+            </p>
+          ) : null}
+        </div>
+      ))}
+    </div>
   );
 }

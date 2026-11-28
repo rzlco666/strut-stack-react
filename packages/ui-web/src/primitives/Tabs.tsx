@@ -33,8 +33,8 @@ export function Tabs<T extends string>({
       role="tablist"
       className={cn(
         isUnderline
-          ? "flex items-center gap-1 border-b border-border-hairline overflow-x-auto"
-          : "inline-flex items-center rounded-full border border-border-hairline bg-surface-secondary/90 p-1 overflow-x-auto",
+          ? "flex flex-wrap items-center gap-1 border-b border-border-hairline"
+          : "inline-flex max-w-full flex-wrap items-center rounded-[10px] border border-border-hairline bg-surface-secondary/90 p-1",
         className,
       )}
     >
@@ -48,8 +48,8 @@ export function Tabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(item.value)}
             className={cn(
-              "relative inline-flex shrink-0 items-center gap-1.5 text-xs font-medium transition-colors duration-150",
-              isUnderline ? "px-3 py-2.5" : "rounded-full px-3 py-1",
+              "relative inline-flex shrink-0 items-center gap-1.5 text-body font-medium transition-colors duration-150 ease-out-strong",
+              isUnderline ? "px-3 py-2" : "rounded-control px-3 py-1",
               active
                 ? "text-text-primary"
                 : "text-text-muted hover:text-text-primary",
@@ -63,7 +63,7 @@ export function Tabs<T extends string>({
                   "absolute",
                   isUnderline
                     ? "inset-x-1 bottom-0 h-0.5 rounded-full bg-accent"
-                    : "inset-0 rounded-full bg-surface-tertiary border border-border-hairline/80 strut-surface-button",
+                    : "inset-0 rounded-control bg-surface-elevated shadow-[var(--strut-shadow-button)]",
                 )}
               />
             ) : null}

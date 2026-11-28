@@ -1,10 +1,23 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { Check, ChevronDown } from "@gravity-ui/icons";
+import type { ReactNode } from "react";
 import { cn } from "../foundation/cn";
+import type { BadgeTone } from "./Badge";
+
+const DOT_TONES: Record<BadgeTone, string> = {
+  neutral: "bg-text-muted",
+  accent: "bg-accent",
+  success: "bg-success",
+  warning: "bg-warning",
+  destructive: "bg-destructive",
+};
 
 export interface SelectOption {
   value: string;
   label: string;
+  dotTone?: BadgeTone;
+  description?: string;
+  icon?: ReactNode;
 }
 
 export interface SelectProps {
@@ -20,12 +33,11 @@ export function Select({
   value,
   onValueChange,
   options,
-  placeholder = "Select…",
+  placeholder = "Select...",
   disabled,
   className,
 }: SelectProps) {
-  const selectedLabel =
-    options.find((opt) => opt.value === value)?.label ?? placeholder;
+  const selected = options.find((opt) => opt.value === value);
   return (
     <BaseSelect.Root
       value={value}
@@ -36,27 +48,55 @@ export function Select({
     >
       <BaseSelect.Trigger
         className={cn(
-          "inline-flex h-9 items-center justify-between gap-2 rounded-lg bg-field px-3 text-[13px] text-text-primary border border-border-hairline focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-accent/35 disabled:cursor-not-allowed disabled:opacity-50",
+          "inline-flex h-9 max-md:h-11 items-center justify-between gap-2 rounded-control border border-border-hairline bg-field px-3 text-body max-md:text-base text-text-primary shadow-[var(--strut-shadow-well)] hover:border-border-strong focus:border-accent focus:bg-surface-elevated focus:shadow-[0_0_0_3px_var(--strut-accent-soft)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 transition-[background-color,border-color,box-shadow] duration-150 ease-out-strong",
           className,
         )}
       >
-        <span className="truncate">{selectedLabel}</span>
+        <span className="flex min-w-0 items-center gap-2 truncate">
+          {selected?.dotTone ? (
+            <span
+              className={cn(
+                "h-1.5 w-1.5 shrink-0 rounded-full",
+                DOT_TONES[selected.dotTone],
+              )}
+            />
+          ) : null}
+          {selected?.icon ? (
+            <span className="shrink-0 text-text-muted">{selected.icon}</span>
+          ) : null}
+          <span className="truncate">{selected?.label ?? placeholder}</span>
+        </span>
         <BaseSelect.Icon>
-          <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
         </BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
         <BaseSelect.Positioner sideOffset={4} className="z-50">
-          <BaseSelect.Popup className="min-w-36 glass-overlay rounded-xl p-1">
+          <BaseSelect.Popup className="max-h-64 min-w-[var(--anchor-width)] overflow-y-auto strut-overlay rounded-card p-1.5 space-y-0.5 strut-scrollbar">
             {options.map((opt) => (
               <BaseSelect.Item
                 key={opt.value}
                 value={opt.value}
-                className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-text-primary outline-none data-[highlighted]:bg-surface-secondary"
+                className="flex h-9 cursor-pointer items-center justify-between gap-2 rounded-control px-2.5 text-body text-text-primary outline-none transition-colors data-[highlighted]:bg-surface-secondary data-[selected]:bg-surface-secondary/80 data-[selected]:font-medium"
               >
-                <BaseSelect.ItemText>{opt.label}</BaseSelect.ItemText>
+                <span className="flex min-w-0 items-center gap-2">
+                  {opt.dotTone ? (
+                    <span
+                      className={cn(
+                        "h-1.5 w-1.5 shrink-0 rounded-full",
+                        DOT_TONES[opt.dotTone],
+                      )}
+                    />
+                  ) : null}
+                  {opt.icon ? (
+                    <span className="shrink-0 text-text-muted">{opt.icon}</span>
+                  ) : null}
+                  <BaseSelect.ItemText className="truncate">
+                    {opt.label}
+                  </BaseSelect.ItemText>
+                </span>
                 <BaseSelect.ItemIndicator>
-                  <Check className="h-3.5 w-3.5 text-accent" />
+                  <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
                 </BaseSelect.ItemIndicator>
               </BaseSelect.Item>
             ))}

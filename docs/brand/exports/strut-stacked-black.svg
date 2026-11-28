@@ -1,0 +1,9 @@
+<svg fill="#000000" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 360" width="420" height="360" role="img" aria-labelledby="strut-stack-title"><title>Strut Stack stacked lockup</title>
+  <title id="strut-stack-title">Strut Stack stacked lockup</title>
+  <g id="symbol" fill="#000000" transform="translate(114, 24) scale(0.75)">
+    <polygon points="104,34 232,34 188,78 60,78" />
+    <polygon points="86,106 214,106 170,150 42,150" />
+    <polygon points="68,178 196,178 152,222 24,222" />
+  </g>
+  <text x="210" y="308" text-anchor="middle" fill="#000000" font-family="Geist, Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="60" font-weight="600" letter-spacing="-2">Strut Stack</text>
+</svg>

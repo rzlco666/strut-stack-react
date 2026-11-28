@@ -1,15 +1,20 @@
 import type { WorkspaceItem } from "@strut/core";
 import {
+  Badge,
   Button,
   Card,
   CardContent,
+  ContextMenu,
   Dialog,
+  FormField,
   Input,
   InspectorSection,
+  MetricStrip,
+  NumberInput,
   PageHeader,
   ProgressBar,
   PropertyList,
-  Select,
+  RadioGroup,
   SplitWorkspace,
   StatusPill,
   useToast,
@@ -39,6 +44,7 @@ export function WorkspacesPage() {
   const [plan, setPlan] = useState<"starter" | "growth" | "enterprise">(
     "enterprise",
   );
+  const [seatLimit, setSeatLimit] = useState<number | null>(50);
 
   if (!canRead) return <ForbiddenView />;
 
@@ -58,7 +64,7 @@ export function WorkspacesPage() {
         domain,
         plan,
         region: "us-east-1",
-        seatLimit: 50,
+        seatLimit: seatLimit ?? 50,
         recordLimit: 5000,
         webhookLimit: 20,
       },
@@ -96,6 +102,31 @@ export function WorkspacesPage() {
         }
       />
 
+      <MetricStrip
+        items={[
+          {
+            label: t("workspaces.title"),
+            value: items.length,
+            detail: "Provisioned tenants",
+          },
+          {
+            label: "Verified domains",
+            value: items.filter((w) => w.domainVerified).length,
+            detail: "DNS & TLS active",
+          },
+          {
+            label: "Total seats",
+            value: items.reduce((acc, w) => acc + w.usedSeats, 0),
+            detail: "Across all orgs",
+          },
+          {
+            label: t("nav.records"),
+            value: items.reduce((acc, w) => acc + w.usedRecords, 0),
+            detail: "Scoped ledger rows",
+          },
+        ]}
+      />
+
       <SplitWorkspace
         inspectorOpen={inspectorOpen && Boolean(activeItem)}
         onInspectorOpenChange={setInspectorOpen}
@@ -116,7 +147,8 @@ export function WorkspacesPage() {
                   onClick={() => {
                     setActiveWorkspaceId(activeItem.id);
                     toast({
-                      title: `${activeItem.name}`,
+                      title: "Active workspace updated",
+                      description: `${activeItem.name} (${activeItem.region})`,
                       tone: "success",
                     });
                   }}
@@ -205,56 +237,95 @@ export function WorkspacesPage() {
           {items.map((ws) => {
             const isCurrent = activeWorkspaceId === ws.id;
             return (
-              <Card
+              <ContextMenu
                 key={ws.id}
-                onClick={() => {
-                  setSelected(ws);
-                  setInspectorOpen(true);
-                }}
-                className="cursor-pointer transition-colors hover:border-border-strong"
+                items={[
+                  {
+                    id: "inspect",
+                    label: "Inspect workspace",
+                    onSelect: () => {
+                      setSelected(ws);
+                      setInspectorOpen(true);
+                    },
+                  },
+                  {
+                    id: "activate",
+                    label: t("workspaces.setActive"),
+                    onSelect: () => {
+                      setActiveWorkspaceId(ws.id);
+                      toast({
+                        title: "Active workspace updated",
+                        description: `${ws.name} (${ws.region})`,
+                        tone: "success",
+                      });
+                    },
+                  },
+                ]}
               >
-                <CardContent className="space-y-4 p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-[14px] font-semibold text-text-primary">
-                        {ws.name}
-                      </h3>
-                      <p className="truncate font-mono text-xs text-text-muted">
-                        {ws.domain}
-                      </p>
+                <Card
+                  onClick={() => {
+                    setSelected(ws);
+                    setInspectorOpen(true);
+                  }}
+                  className={
+                    isCurrent
+                      ? "cursor-pointer ring-1 ring-accent transition-colors"
+                      : "cursor-pointer transition-colors hover:border-border-strong"
+                  }
+                >
+                  <CardContent className="space-y-4 p-5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-surface-secondary font-mono text-meta font-semibold text-text-primary">
+                          {ws.name.slice(0, 2).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="truncate text-[14px] font-semibold text-text-primary">
+                            {ws.name}
+                          </h3>
+                          <p className="truncate font-mono text-meta text-text-muted">
+                            {ws.domain}
+                          </p>
+                        </div>
+                      </div>
+                      <StatusPill
+                        status={ws.domainVerified ? "verified" : "pending"}
+                      />
                     </div>
-                    <StatusPill
-                      status={ws.domainVerified ? "verified" : "pending"}
-                    />
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-secondary/50 p-2.5 text-center text-xs tabular-nums">
-                    <div>
-                      <p className="font-semibold text-text-primary">
-                        {ws.usedSeats}
-                      </p>
-                      <p className="text-text-muted">Seats</p>
+                    <div className="grid grid-cols-3 gap-2 rounded-control bg-surface-secondary/50 p-2.5 text-center text-meta tabular-nums">
+                      <div>
+                        <p className="font-semibold text-text-primary">
+                          {ws.usedSeats}
+                        </p>
+                        <p className="text-text-muted">Seats</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-text-primary">
+                          {ws.usedRecords}
+                        </p>
+                        <p className="text-text-muted">Records</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-text-primary">
+                          {ws.usedWebhooks}
+                        </p>
+                        <p className="text-text-muted">Hooks</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-semibold text-text-primary">
-                        {ws.usedRecords}
-                      </p>
-                      <p className="text-text-muted">Records</p>
+                    <div className="flex items-center justify-between text-meta text-text-muted">
+                      <span className="font-mono">{ws.region}</span>
+                      <div className="flex items-center gap-2">
+                        <Badge tone="neutral">{ws.plan}</Badge>
+                        {isCurrent ? (
+                          <span className="font-medium text-accent">
+                            Active
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-semibold text-text-primary">
-                        {ws.usedWebhooks}
-                      </p>
-                      <p className="text-text-muted">Hooks</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-text-muted">
-                    <span className="font-mono">{ws.region}</span>
-                    {isCurrent ? (
-                      <span className="font-medium text-accent">Active</span>
-                    ) : null}
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </ContextMenu>
             );
           })}
         </div>
@@ -264,58 +335,9 @@ export function WorkspacesPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title={t("workspaces.create")}
-      >
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              Name
-            </span>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="EMEA Operations"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              Slug
-            </span>
-            <Input
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              placeholder="emea-ops"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              Domain
-            </span>
-            <Input
-              value={domain}
-              onChange={(e) => setDomain(e.target.value)}
-              placeholder="emea.strut.local"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              Plan
-            </span>
-            <Select
-              value={plan}
-              onValueChange={(v) =>
-                setPlan(v as "starter" | "growth" | "enterprise")
-              }
-              options={[
-                { value: "starter", label: "Starter" },
-                { value: "growth", label: "Growth" },
-                { value: "enterprise", label: "Enterprise" },
-              ]}
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
+        description="Provision an isolated multi-tenant organization."
+        footer={
+          <>
             <Button
               type="button"
               variant="secondary"
@@ -323,10 +345,74 @@ export function WorkspacesPage() {
             >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={createMut.isPending}>
+            <Button
+              type="submit"
+              form="workspace-form"
+              disabled={createMut.isPending}
+            >
               {t("common.save")}
             </Button>
+          </>
+        }
+      >
+        <form id="workspace-form" onSubmit={submit} className="space-y-4">
+          <FormField label="Name" htmlFor="ws-name" required>
+            <Input
+              id="ws-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="EMEA Operations"
+              required
+            />
+          </FormField>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Slug" htmlFor="ws-slug" required>
+              <Input
+                id="ws-slug"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="emea-ops"
+                required
+              />
+            </FormField>
+            <FormField label="Seat limit" htmlFor="ws-seats">
+              <NumberInput
+                id="ws-seats"
+                min={5}
+                max={1000}
+                step={5}
+                value={seatLimit}
+                onValueChange={setSeatLimit}
+              />
+            </FormField>
           </div>
+          <FormField label="Domain" htmlFor="ws-domain" required>
+            <Input
+              id="ws-domain"
+              value={domain}
+              onChange={(e) => setDomain(e.target.value)}
+              placeholder="emea.strut.local"
+              required
+            />
+          </FormField>
+          <FormField label="Plan">
+            <RadioGroup
+              variant="cards"
+              columns={3}
+              value={plan}
+              onValueChange={setPlan}
+              options={[
+                { value: "starter", label: "Starter", description: "Up to 10" },
+                { value: "growth", label: "Growth", description: "Up to 50" },
+                {
+                  value: "enterprise",
+                  label: "Enterprise",
+                  description: "Unlimited",
+                  badge: "Pro",
+                },
+              ]}
+            />
+          </FormField>
         </form>
       </Dialog>
     </div>

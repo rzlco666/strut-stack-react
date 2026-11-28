@@ -1,376 +1,255 @@
 import {
-  Bell,
-  ChevronsExpandVertical,
+  Check,
   Database,
-  House,
-  Persons,
-  Shield,
+  Lock,
+  Magnifier,
+  PlugConnection,
 } from "@gravity-ui/icons";
-import {
-  Badge,
-  Button,
-  CapsuleBarChart,
-  DonutChart,
-  Kbd,
-  KpiCard,
-  SegmentedControl,
-  StatusPill,
-  StrutLogo,
-} from "@strut/ui-web";
+import { Badge, StrutLogo } from "@strut/ui-web";
 import { useState } from "react";
 
-const PREVIEW_ROWS = [
+interface PreviewRecord {
+  id: string;
+  code: string;
+  title: string;
+  status: "active" | "draft" | "archived";
+  priority: "critical" | "high" | "medium";
+  owner: string;
+  amount: string;
+  updated: string;
+}
+
+const PREVIEW_ROWS: readonly PreviewRecord[] = [
   {
-    code: "REC-104",
-    title: "Q4 infrastructure renewal",
-    owner: "Priya Shah",
+    id: "1",
+    code: "STR-0142",
+    title: "SOC 2 Type II evidence collection",
     status: "active",
-    amount: "$12,400",
-    age: "37m",
+    priority: "critical",
+    owner: "Aria Vance",
+    amount: "$18,400.00",
+    updated: "4m ago",
   },
   {
-    code: "REC-103",
-    title: "SOC 2 compliance audit",
-    owner: "Leo Martin",
-    status: "high",
-    amount: "$8,900",
-    age: "1d",
+    id: "2",
+    code: "STR-0141",
+    title: "EU-West Postgres failover drill",
+    status: "active",
+    priority: "high",
+    owner: "Liam Chen",
+    amount: "$9,250.00",
+    updated: "22m ago",
   },
   {
-    code: "REC-102",
-    title: "SSO enterprise rollout",
-    owner: "Dana Ortiz",
-    status: "critical",
-    amount: "$24,000",
-    age: "2d",
-  },
-  {
-    code: "REC-101",
-    title: "Vendor billing migration",
-    owner: "Dana Kim",
+    id: "3",
+    code: "STR-0140",
+    title: "Enterprise SAML SSO rollout",
     status: "draft",
-    amount: "$4,200",
-    age: "4m",
+    priority: "high",
+    owner: "Nadia Patel",
+    amount: "$24,600.00",
+    updated: "1h ago",
   },
-] as const;
+  {
+    id: "4",
+    code: "STR-0139",
+    title: "Webhook HMAC key rotation",
+    status: "active",
+    priority: "medium",
+    owner: "Marcus Thorne",
+    amount: "$4,120.00",
+    updated: "3h ago",
+  },
+  {
+    id: "5",
+    code: "STR-0138",
+    title: "Zero-downtime Drizzle migration",
+    status: "archived",
+    priority: "medium",
+    owner: "Elena Rostova",
+    amount: "$6,890.00",
+    updated: "1d ago",
+  },
+];
 
 export function WorkspacePreviewPane({
-  mode,
+  mode: _mode = "table",
 }: {
-  mode: "crm" | "workspace" | "table" | "rbac";
+  mode?: "crm" | "workspace" | "table" | "rbac";
 }) {
-  const [period, setPeriod] = useState<"today" | "week">("today");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "draft">(
-    "all",
-  );
-  const [permSet, setPermSet] = useState<Record<string, boolean>>({
-    "records:read": true,
-    "records:create": true,
-    "users:manage": false,
-  });
+  const [selectedId, setSelectedId] = useState<string>("1");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [activeNav, setActiveNav] = useState<string>("Records");
 
-  if (mode === "crm") {
-    return (
-      <div className="p-5 space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <KpiCard
-            title="Portfolio value"
-            value="$267,237"
-            tone="accent"
-            trend={{ value: "+8.4%", direction: "up" }}
-            sparkline={[18, 22, 20, 28, 26, 34, 38]}
-            footer="22 active · 61 total"
-          />
-          <KpiCard
-            title="Active rate"
-            value="67%"
-            tone="success"
-            trend={{ value: "+4.1%", direction: "up" }}
-            progress={{ value: 67, tone: "success" }}
-            footer="41 of 61 records"
-          />
-          <KpiCard
-            title="At risk"
-            value="4"
-            tone="warning"
-            progress={{ value: 25, tone: "warning" }}
-            footer="High & critical priority"
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_280px]">
-          <div className="rounded-xl border border-border-hairline bg-surface-elevated p-4">
-            <p className="mb-2 text-xs font-medium text-text-primary">
-              Records by category
-            </p>
-            <CapsuleBarChart
-              height={145}
-              data={[
-                { label: "Operations", value: 18 },
-                { label: "Engineering", value: 15 },
-                { label: "Finance", value: 16 },
-                { label: "Security", value: 12 },
-              ]}
-            />
-          </div>
-          <div className="rounded-xl border border-border-hairline bg-surface-elevated p-4">
-            <p className="mb-3 text-xs font-medium text-text-primary">
-              Status mix
-            </p>
-            <DonutChart
-              centerLabel="Total"
-              data={[
-                { label: "Active", value: 22 },
-                { label: "Draft", value: 19 },
-                { label: "Archived", value: 20 },
-              ]}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (mode === "table") {
-    const filtered = PREVIEW_ROWS.filter(
-      (r) => statusFilter === "all" || r.status === statusFilter,
-    );
-    return (
-      <div className="p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-sm font-semibold text-text-primary">Records</p>
-            <p className="text-xs text-text-muted">
-              URL-synced facets and tabular figures
-            </p>
-          </div>
-          <SegmentedControl
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { value: "all", label: "All" },
-              { value: "active", label: "Active" },
-              { value: "draft", label: "Draft" },
-            ]}
-          />
-        </div>
-        <div className="overflow-hidden rounded-xl border border-border-hairline bg-surface-elevated">
-          <div className="grid grid-cols-[84px_1fr_100px_90px] border-b border-border-hairline bg-surface-secondary/60 px-3 py-2 text-[11px] font-medium text-text-muted">
-            <span>Code</span>
-            <span>Title</span>
-            <span>Status</span>
-            <span className="text-right">Amount</span>
-          </div>
-          {filtered.map((row) => (
-            <div
-              key={row.code}
-              className="grid grid-cols-[84px_1fr_100px_90px] items-center border-b border-border-hairline/60 px-3 py-2.5 text-xs last:border-b-0 hover:bg-surface-secondary/40"
-            >
-              <span className="font-mono text-text-muted">{row.code}</span>
-              <span className="truncate font-medium text-text-primary">
-                {row.title}
-              </span>
-              <span>
-                <StatusPill status={row.status} />
-              </span>
-              <span className="text-right font-medium tabular-nums text-text-primary">
-                {row.amount}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (mode === "rbac") {
-    return (
-      <div className="p-5 space-y-4">
-        <div>
-          <p className="text-sm font-semibold text-text-primary">
-            Roles & permissions
-          </p>
-          <p className="text-xs text-text-muted">
-            Click any permission chip to toggle live state
-          </p>
-        </div>
-        <div className="grid gap-2.5">
-          {Object.entries(permSet).map(([perm, enabled]) => (
-            <button
-              key={perm}
-              type="button"
-              onClick={() =>
-                setPermSet((prev) => ({ ...prev, [perm]: !prev[perm] }))
-              }
-              className="flex items-center justify-between rounded-xl border border-border-hairline bg-surface-elevated px-3.5 py-2.5 text-left transition-colors hover:bg-surface-secondary"
-            >
-              <span className="font-mono text-xs text-text-primary">
-                {perm}
-              </span>
-              <Badge tone={enabled ? "success" : "neutral"} dot>
-                {enabled ? "Allowed" : "Restricted"}
-              </Badge>
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const filtered =
+    statusFilter === "all"
+      ? PREVIEW_ROWS
+      : PREVIEW_ROWS.filter((r) => r.status === statusFilter);
+  const selected =
+    filtered.find((r) => r.id === selectedId) ?? filtered[0] ?? PREVIEW_ROWS[0];
+  if (!selected) return null;
 
   return (
-    <div className="grid min-h-[360px] grid-cols-1 md:grid-cols-[200px_1fr]">
-      <aside className="hidden border-r border-border-hairline/70 bg-surface p-3 md:flex md:flex-col md:justify-between">
-        <div className="space-y-3">
-          <div className="flex items-center justify-between rounded-xl border border-border-hairline bg-surface-elevated px-2.5 py-1.5">
-            <div className="flex items-center gap-2">
-              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-surface-tertiary">
-                <StrutLogo size={12} className="text-text-primary" />
-              </span>
-              <span className="text-xs font-medium text-text-primary">
-                Strut Inc
-              </span>
-            </div>
-            <ChevronsExpandVertical className="h-3 w-3 text-text-muted" />
+    <div className="grid min-h-[420px] grid-cols-1 bg-surface-elevated text-left md:grid-cols-[190px_1fr] lg:grid-cols-[190px_1fr_270px]">
+      <aside className="hidden flex-col justify-between border-r border-border-hairline bg-surface p-3 md:flex">
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 px-2 py-1">
+            <StrutLogo size={16} className="text-text-primary" />
+            <span className="text-body font-semibold text-text-primary">
+              Strut Stack
+            </span>
           </div>
-          <div className="space-y-0.5 text-xs">
+          <nav className="space-y-0.5">
             {[
-              { icon: House, label: "Overview", active: true },
-              { icon: Database, label: "Records", count: "60" },
-              { icon: Bell, label: "Notifications", count: "4" },
-              { icon: Persons, label: "Users", count: "12" },
-              { icon: Shield, label: "Roles" },
+              { label: "Records", icon: Database },
+              { label: "Approvals", icon: Check },
+              { label: "Access", icon: Lock },
+              { label: "Webhooks", icon: PlugConnection },
             ].map((item) => {
               const Icon = item.icon;
+              const isActive = activeNav === item.label;
               return (
-                <div
+                <button
                   key={item.label}
+                  type="button"
+                  onClick={() => setActiveNav(item.label)}
                   className={
-                    item.active
-                      ? "flex items-center justify-between rounded-full bg-surface-secondary px-2.5 py-1.5 font-medium text-text-primary"
-                      : "flex items-center justify-between rounded-full px-2.5 py-1.5 text-text-muted"
+                    isActive
+                      ? "flex h-8 w-full items-center gap-2 rounded-control bg-surface-elevated px-2.5 text-body font-medium text-text-primary shadow-[var(--strut-shadow-button)]"
+                      : "flex h-8 w-full items-center gap-2 rounded-control px-2.5 text-body text-text-muted hover:bg-surface-secondary hover:text-text-primary"
                   }
                 >
-                  <span className="flex items-center gap-2">
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.count ? (
-                    <span className="tabular-nums text-[11px] text-text-muted">
-                      {item.count}
-                    </span>
-                  ) : null}
-                </div>
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
               );
             })}
-          </div>
+          </nav>
         </div>
-        <div className="flex items-center gap-2 px-1 pt-2 text-xs text-text-muted">
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-tertiary text-[10px] font-medium text-text-primary">
-            A
-          </span>
-          <span className="truncate">Admin</span>
-        </div>
+        <div className="px-2 text-meta text-text-muted">Workspace: Core</div>
       </aside>
 
-      <div className="p-4 md:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-base font-semibold tracking-tight text-text-primary">
-              Good morning, Admin
-            </p>
-            <p className="text-xs text-text-muted">
-              4 records need attention, 2 active reviews today.
-            </p>
+      <div className="flex min-w-0 flex-col">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-hairline px-4 py-2.5">
+          <div className="flex items-center gap-2 text-body text-text-muted">
+            <Magnifier className="h-3.5 w-3.5" />
+            <span>Filter {activeNav.toLowerCase()}...</span>
           </div>
-          <SegmentedControl
-            value={period}
-            onChange={setPeriod}
-            options={[
-              { value: "today", label: "Today" },
-              { value: "week", label: "This week" },
-            ]}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-hairline bg-surface-elevated p-3">
-          <div className="flex items-center gap-3">
-            <span className="h-8 w-0.5 rounded-full bg-accent" />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-text-primary">
-                  Q4 infrastructure renewal
-                </span>
-                <Badge tone="success" dot>
-                  Ready
-                </Badge>
-              </div>
-              <p className="text-[11px] text-text-muted">
-                Priya Shah · Assigned for review
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button variant="secondary" size="sm" pill>
-              Open brief
-            </Button>
-            <Button variant="accent" size="sm" pill>
-              Review
-            </Button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_210px]">
-          <div className="rounded-xl border border-border-hairline bg-surface-elevated p-3 space-y-1.5">
-            <div className="flex items-center justify-between px-1 pb-1 text-xs">
-              <span className="font-medium text-text-primary">
-                Needs you{" "}
-                <span className="text-text-muted tabular-nums">4</span>
-              </span>
-              <span className="text-[11px] text-text-muted">Open records</span>
-            </div>
-            {PREVIEW_ROWS.slice(0, 3).map((row, idx) => (
-              <div
-                key={row.code}
-                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-surface-secondary/70"
+          <div className="flex items-center gap-1">
+            {(["all", "active", "draft", "archived"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setStatusFilter(s)}
+                className={
+                  statusFilter === s
+                    ? "rounded-control bg-surface-secondary px-2 py-1 text-meta font-medium capitalize text-text-primary"
+                    : "rounded-control px-2 py-1 text-meta capitalize text-text-muted hover:text-text-primary"
+                }
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-text-primary">
-                    {row.title}
-                  </p>
-                  <p className="truncate text-[11px] text-text-muted">
-                    {row.owner}
-                  </p>
-                </div>
-                {idx === 1 ? (
-                  <div className="hidden items-center gap-1 sm:flex">
-                    <span className="text-[11px] text-text-muted">Open</span>
-                    <Kbd>↵</Kbd>
-                  </div>
-                ) : (
-                  <StatusPill status={row.status} />
-                )}
-              </div>
+                {s}
+              </button>
             ))}
           </div>
+        </div>
 
-          <div className="rounded-xl border border-border-hairline bg-surface-elevated p-3 space-y-2.5">
-            <p className="text-xs font-medium text-text-primary">Activity</p>
-            {[
-              { time: "11:00", title: "Role policy sync", tone: "bg-accent" },
-              { time: "14:00", title: "Audit export", tone: "bg-success" },
-            ].map((item) => (
-              <div key={item.time} className="flex items-start gap-2 text-xs">
-                <span className="w-9 shrink-0 font-mono text-[11px] text-text-muted tabular-nums">
-                  {item.time}
-                </span>
-                <span
-                  className={`mt-0.5 h-6 w-0.5 shrink-0 rounded-full ${item.tone}`}
-                />
-                <span className="text-text-primary">{item.title}</span>
-              </div>
-            ))}
-          </div>
+        <div className="divide-y divide-border-hairline">
+          {filtered.map((row) => {
+            const isSelected = row.id === selected.id;
+            const tone =
+              row.status === "active"
+                ? "success"
+                : row.status === "draft"
+                  ? "warning"
+                  : "neutral";
+            return (
+              <button
+                key={row.id}
+                type="button"
+                onClick={() => setSelectedId(row.id)}
+                className={
+                  isSelected
+                    ? "flex w-full items-center justify-between gap-3 bg-surface-secondary/75 px-4 py-3 text-left"
+                    : "flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-secondary/40"
+                }
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="shrink-0 font-mono text-meta text-text-muted">
+                    {row.code}
+                  </span>
+                  <span className="truncate text-body font-medium text-text-primary">
+                    {row.title}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="hidden text-meta text-text-muted sm:inline">
+                    {row.owner}
+                  </span>
+                  <span className="text-body font-medium tabular-nums text-text-primary">
+                    {row.amount}
+                  </span>
+                  <Badge tone={tone} dot className="capitalize">
+                    {row.status}
+                  </Badge>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
+
+      <aside className="hidden flex-col justify-between border-l border-border-hairline bg-surface/50 p-4 lg:flex">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-meta text-text-muted">
+              {selected.code}
+            </span>
+            <Badge
+              tone={
+                selected.status === "active"
+                  ? "success"
+                  : selected.status === "draft"
+                    ? "warning"
+                    : "neutral"
+              }
+              dot
+              className="capitalize"
+            >
+              {selected.status}
+            </Badge>
+          </div>
+          <p className="text-title font-semibold leading-snug text-text-primary">
+            {selected.title}
+          </p>
+          <dl className="space-y-2.5 border-t border-border-hairline pt-3 text-body">
+            <div className="flex justify-between">
+              <dt className="text-text-muted">Owner</dt>
+              <dd className="font-medium text-text-primary">
+                {selected.owner}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-text-muted">Priority</dt>
+              <dd className="capitalize text-text-primary">
+                {selected.priority}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-text-muted">Amount</dt>
+              <dd className="font-medium tabular-nums text-text-primary">
+                {selected.amount}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-text-muted">Updated</dt>
+              <dd className="text-text-secondary">{selected.updated}</dd>
+            </div>
+          </dl>
+        </div>
+        <div className="border-t border-border-hairline pt-3 text-meta text-text-muted">
+          Synced to URL query state
+        </div>
+      </aside>
     </div>
   );
 }

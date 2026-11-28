@@ -1,56 +1,94 @@
-import { ArrowRight } from "@gravity-ui/icons";
-import { Button } from "@strut/ui-web";
+import { Button, TextReveal } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../lib/preferences";
+import { WorkspacePreviewPane } from "./WorkspacePreviewPane";
 
 export interface LandingHeroProps {
   title: string;
 }
 
-const STACK_ITEMS = [
-  "React 19",
-  "TanStack Router & Table",
-  "Hono RPC",
-  "Drizzle ORM",
-  "Better Auth",
-  "Base UI",
-];
-
 export function LandingHero({ title }: LandingHeroProps) {
   const { t } = useT();
-  const dotIdx = title.indexOf(".");
-  const firstLine = dotIdx > 0 ? title.slice(0, dotIdx + 1) : title;
-  const secondLine =
-    dotIdx > 0 && dotIdx + 1 < title.length
-      ? title.slice(dotIdx + 1).trim()
-      : "Zero bloat.";
+  const words = title.trim().split(/\s+/);
+  const splitIdx = words.length >= 4 ? Math.ceil(words.length / 2) : 0;
+  const line1 = splitIdx > 0 ? words.slice(0, splitIdx).join(" ") : title;
+  const line2 = splitIdx > 0 ? words.slice(splitIdx).join(" ") : "";
 
   return (
-    <section className="mx-auto max-w-3xl px-4 pt-14 pb-10 text-center md:pt-20 md:pb-14">
-      <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.03em] sm:text-5xl md:text-[56px]">
-        <span className="block text-text-primary">{firstLine}</span>
-        <span className="block text-text-muted">{secondLine}</span>
-      </h1>
-      <p className="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-text-secondary md:text-base">
-        {t("landing.heroSubtitle")}
-      </p>
-      <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-        <Link to="/dashboard">
-          <Button variant="primary" size="lg" pill>
-            {t("landing.openDashboard")}
-          </Button>
-        </Link>
-        <a href="#components">
-          <Button variant="secondary" size="lg" pill>
-            {t("landing.designSystem")}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        </a>
+    <section className="relative overflow-hidden bg-surface pb-16 pt-12 md:pb-24 md:pt-20">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[700px] overflow-hidden"
+      >
+        <img
+          src="/hero-strut.jpg"
+          alt=""
+          className="hidden h-full w-full object-cover object-bottom opacity-65 dark:block"
+        />
+        <img
+          src="/hero-strut-light.jpg"
+          alt=""
+          className="block h-full w-full object-cover object-bottom opacity-75 dark:hidden"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-surface/35 via-surface/30 to-surface" />
       </div>
-      <div className="mt-12 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-text-muted">
-        {STACK_ITEMS.map((item) => (
-          <span key={item}>{item}</span>
-        ))}
+
+      <div className="relative z-10 mx-auto flex max-w-[1200px] flex-col items-center px-4 text-center">
+        <h1 className="font-display text-[clamp(3.25rem,6.8vw,5.75rem)] font-normal leading-[0.98] tracking-[-0.025em] text-text-primary">
+          <span className="block">
+            <TextReveal
+              text={line1}
+              className="justify-center gap-x-[0.22em]"
+            />
+          </span>
+          {line2 ? (
+            <span className="block italic text-text-primary">
+              <TextReveal
+                text={line2}
+                className="justify-center gap-x-[0.22em]"
+              />
+            </span>
+          ) : null}
+        </h1>
+        <p className="mt-5 max-w-[54ch] text-balance text-[16px] leading-7 text-text-secondary">
+          {t("landing.heroSubtitle")}
+        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link to="/dashboard">
+            <Button variant="primary" size="lg">
+              {t("landing.openDashboard")}
+            </Button>
+          </Link>
+          <Link to="/login">
+            <Button variant="secondary" size="lg">
+              {t("nav.signIn")}
+            </Button>
+          </Link>
+        </div>
+        <p className="mt-5 font-mono text-[11px] tracking-[0.02em] text-text-muted">
+          React 19 · Hono RPC · Drizzle PG · Better Auth
+        </p>
+      </div>
+
+      <div className="relative z-10 mx-auto mt-12 w-[min(1200px,94vw)]">
+        <div className="rounded-panel border border-border-strong bg-surface-secondary/75 p-1.5 shadow-[var(--strut-shadow-overlay)] backdrop-blur-md">
+          <div className="overflow-hidden rounded-card border border-border-hairline bg-surface-elevated">
+            <div className="flex h-9 items-center justify-between border-b border-border-hairline bg-surface px-3.5">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-border-strong" />
+                <span className="h-2.5 w-2.5 rounded-full bg-border-strong" />
+                <span className="h-2.5 w-2.5 rounded-full bg-border-strong" />
+              </div>
+              <div className="rounded-control border border-border-hairline bg-surface-elevated px-3 py-0.5 font-mono text-[11px] text-text-muted">
+                app.strut.dev/records
+              </div>
+              <span className="hidden font-mono text-[11px] text-text-muted sm:inline">
+                React 19 · Hono
+              </span>
+            </div>
+            <WorkspacePreviewPane mode="table" />
+          </div>
+        </div>
       </div>
     </section>
   );

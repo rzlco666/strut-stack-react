@@ -66,7 +66,7 @@ describe("@strut/core", () => {
       getItem: (k) => mem.get(k) ?? null,
       setItem: (k, v) => mem.set(k, v),
     });
-    expect(store.getState().theme).toBe("system");
+    expect(store.getState().theme).toBe("dark");
     store.getState().setTheme("dark");
     store.getState().setLocale("id");
     expect(mem.get(PREFERENCE_KEYS.theme)).toBe("dark");

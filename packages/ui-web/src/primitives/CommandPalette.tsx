@@ -1,13 +1,19 @@
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { Dialog as BaseDialog } from "@base-ui/react/dialog";
+import { Magnifier, Xmark } from "@gravity-ui/icons";
+import { springs } from "@strut/tokens";
+import { m } from "motion/react";
+import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { cn } from "../foundation/cn";
-import { Dialog } from "./Dialog";
-import { SearchInput } from "./SearchInput";
+import { Kbd } from "./Kbd";
 
 export interface CommandItem {
   id: string;
   label: string;
   group?: string;
   keywords?: string;
+  icon?: ReactNode;
+  shortcut?: string;
+  description?: string;
   onSelect: () => void;
 }
 
@@ -24,7 +30,7 @@ export function CommandPalette({
   items,
   open: controlledOpen,
   onOpenChange,
-  placeholder = "Type a command or search…",
+  placeholder = "Type a command or search...",
   emptyLabel = "No matching commands",
   disableGlobalShortcut = false,
 }: CommandPaletteProps) {
@@ -56,11 +62,6 @@ export function CommandPalette({
       )
     : items;
 
-  const handleSearchChange = (next: string) => {
-    setQuery(next);
-    setActiveIndex(0);
-  };
-
   const selectItem = (item: CommandItem) => {
     item.onSelect();
     setOpen(false);
@@ -82,46 +83,124 @@ export function CommandPalette({
     }
   };
 
+  const groups = Array.from(
+    filtered.reduce((map, item, idx) => {
+      const key = item.group ?? "General";
+      const list = map.get(key) ?? [];
+      list.push({ item, idx });
+      map.set(key, list);
+      return map;
+    }, new Map<string, { item: CommandItem; idx: number }[]>()),
+  );
+
   return (
-    <Dialog open={open} onOpenChange={setOpen} className="max-w-lg p-4">
-      <div>
-        <SearchInput
-          value={query}
-          onChange={handleSearchChange}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          autoFocus
-        />
-        <div className="mt-3 max-h-72 overflow-y-auto space-y-0.5 strut-scrollbar">
-          {filtered.length === 0 ? (
-            <p className="py-6 text-center text-[13px] text-text-muted">
-              {emptyLabel}
-            </p>
-          ) : (
-            filtered.map((item, idx) => (
+    <BaseDialog.Root open={open} onOpenChange={setOpen}>
+      <BaseDialog.Portal>
+        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+        <BaseDialog.Popup
+          render={
+            <m.div
+              initial={{ opacity: 0, scale: 0.98, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={springs.snappy}
+            />
+          }
+          className="fixed left-1/2 top-[16vh] z-50 flex w-[calc(100vw-2rem)] max-w-[560px] -translate-x-1/2 flex-col overflow-hidden strut-overlay"
+        >
+          <BaseDialog.Title className="sr-only">
+            Command palette
+          </BaseDialog.Title>
+          <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border-hairline px-4">
+            <Magnifier className="h-4 w-4 shrink-0 text-text-muted" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveIndex(0);
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder={placeholder}
+              className="flex-1 bg-transparent text-[14px] text-text-primary placeholder:text-text-muted outline-none"
+            />
+            {query ? (
               <button
-                key={item.id}
                 type="button"
-                onMouseEnter={() => setActiveIndex(idx)}
-                onClick={() => selectItem(item)}
-                className={cn(
-                  "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] transition-colors",
-                  idx === activeIndex
-                    ? "bg-surface-secondary text-text-primary"
-                    : "text-text-secondary hover:bg-surface-secondary/60",
-                )}
+                onClick={() => {
+                  setQuery("");
+                  setActiveIndex(0);
+                }}
+                aria-label="Clear search"
+                className="rounded-control p-1 text-text-muted hover:text-text-primary"
               >
-                <span>{item.label}</span>
-                {item.group ? (
-                  <span className="text-[11px] text-text-muted">
-                    {item.group}
-                  </span>
-                ) : null}
+                <Xmark className="h-3.5 w-3.5" />
               </button>
-            ))
-          )}
-        </div>
-      </div>
-    </Dialog>
+            ) : null}
+            <BaseDialog.Close aria-label="Close">
+              <Kbd>Esc</Kbd>
+            </BaseDialog.Close>
+          </div>
+
+          <div className="max-h-[340px] overflow-y-auto p-2 strut-scrollbar">
+            {filtered.length === 0 ? (
+              <p className="py-8 text-center text-body text-text-muted">
+                {emptyLabel}
+              </p>
+            ) : (
+              groups.map(([groupName, entries]) => (
+                <div key={groupName} className="mb-1.5 last:mb-0">
+                  <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-text-muted">
+                    {groupName}
+                  </p>
+                  {entries.map(({ item, idx }) => {
+                    const active = idx === activeIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onClick={() => selectItem(item)}
+                        className={cn(
+                          "flex h-9 w-full items-center justify-between gap-2 rounded-control px-2.5 text-left text-body transition-colors",
+                          active
+                            ? "bg-surface-secondary text-text-primary"
+                            : "text-text-secondary hover:bg-surface-secondary/60",
+                        )}
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          {item.icon ? (
+                            <span
+                              className={cn(
+                                "shrink-0",
+                                active ? "text-accent" : "text-text-muted",
+                              )}
+                            >
+                              {item.icon}
+                            </span>
+                          ) : null}
+                          <span className="truncate font-medium">
+                            {item.label}
+                          </span>
+                        </span>
+                        {item.shortcut ? (
+                          <Kbd>{item.shortcut}</Kbd>
+                        ) : active ? (
+                          <span className="text-[11px] text-text-muted">↵</span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between border-t border-border-hairline bg-surface-secondary/40 px-4 py-2 text-[11px] text-text-muted">
+            <span>↑↓ Navigate · ↵ Open</span>
+            <span>Esc Close</span>
+          </div>
+        </BaseDialog.Popup>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
   );
 }

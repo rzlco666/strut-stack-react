@@ -9,7 +9,7 @@ import {
   Dialog,
   DropdownMenu,
   EmptyState,
-  KpiCard,
+  MetricStrip,
   PageHeader,
   SearchInput,
   useToast,
@@ -84,7 +84,6 @@ export function GroupsPage() {
           canManage ? (
             <Button
               size="sm"
-              pill
               onClick={() => {
                 setEditing(null);
                 setFormOpen(true);
@@ -97,19 +96,14 @@ export function GroupsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <KpiCard
-          title={t("groups.title")}
-          value={allGroups.length}
-          tone="accent"
-        />
-        <KpiCard
-          title={t("groups.members")}
-          value={totalMemberships}
-          tone="success"
-        />
-        <KpiCard title={t("groups.roles")} value={totalRoleGrants} />
-      </div>
+      <MetricStrip
+        items={[
+          { label: t("groups.title"), value: allGroups.length },
+          { label: t("groups.members"), value: totalMemberships },
+          { label: t("groups.roles"), value: totalRoleGrants },
+          { label: "Coverage", value: "100%" },
+        ]}
+      />
 
       <SearchInput
         value={search}

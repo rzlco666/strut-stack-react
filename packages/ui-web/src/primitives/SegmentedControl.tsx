@@ -25,7 +25,7 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       className={cn(
-        "inline-flex items-center rounded-full bg-surface-secondary/90 p-1 border border-border-hairline",
+        "inline-flex items-center rounded-[10px] bg-surface-secondary/90 p-1 border border-border-hairline",
         className,
       )}
     >
@@ -37,7 +37,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative px-3 py-1 text-xs font-medium rounded-full transition-colors duration-150",
+              "relative px-3 py-1 text-meta font-medium rounded-control transition-colors duration-150",
               active
                 ? "text-text-primary"
                 : "text-text-muted hover:text-text-primary",
@@ -47,7 +47,7 @@ export function SegmentedControl<T extends string>({
               <m.div
                 layoutId={layoutId}
                 transition={springs.snappy}
-                className="absolute inset-0 rounded-full bg-surface-tertiary border border-border-hairline/80 strut-surface-button"
+                className="absolute inset-0 rounded-control bg-surface-elevated shadow-[var(--strut-shadow-button)]"
               />
             ) : null}
             <span className="relative z-10">{opt.label}</span>

@@ -124,15 +124,15 @@ export function DataTable<TData>({
       {isLoading ? (
         <DataTableSkeleton columns={columns.length} />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border-hairline bg-surface-elevated strut-surface-card">
-          <table className="w-full border-collapse text-[13px] tabular-nums">
+        <div className="overflow-x-auto tactile-card">
+          <table className="w-full border-collapse text-body tabular-nums">
             <DataTableHeader headerGroups={table.getHeaderGroups()} />
             <tbody className="divide-y divide-border-hairline">
               {table.getRowModel().rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={columns.length}
-                    className="py-10 text-center text-[13px] text-text-muted"
+                    className="py-10 text-center text-body text-text-muted"
                   >
                     {labels.noResults}
                   </td>
@@ -150,14 +150,14 @@ export function DataTable<TData>({
                         onRowClick ? () => onRowClick(row.original) : undefined
                       }
                       className={cn(
-                        "transition-colors",
+                        "group h-[38px] transition-colors duration-150 ease-out-strong",
                         onRowClick && "cursor-pointer",
                         isActive
                           ? "bg-accent-soft/45"
-                          : "hover:bg-surface-secondary/55",
+                          : "hover:bg-surface-secondary/60",
                       )}
                     >
-                      {row.getVisibleCells().map((cell) => {
+                      {row.getVisibleCells().map((cell, cellIdx) => {
                         const pinned = cell.column.getIsPinned();
                         const leftOffset =
                           pinned === "left"
@@ -168,7 +168,10 @@ export function DataTable<TData>({
                             key={cell.id}
                             style={{ left: leftOffset }}
                             className={cn(
-                              "px-3 py-2.5 text-text-primary",
+                              "px-3.5 py-2",
+                              cellIdx === 0
+                                ? "font-medium text-text-primary"
+                                : "text-text-secondary",
                               pinned && "sticky z-10 bg-surface-elevated",
                             )}
                           >

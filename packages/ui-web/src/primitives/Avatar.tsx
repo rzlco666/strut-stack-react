@@ -83,7 +83,7 @@ export function AvatarGroup({
   const overflow = items.length - visible.length;
 
   return (
-    <div className={cn("flex items-center -space-x-2", className)}>
+    <div className={cn("flex items-center -space-x-1.5", className)}>
       {visible.map((item) => (
         <Avatar
           key={item.name}

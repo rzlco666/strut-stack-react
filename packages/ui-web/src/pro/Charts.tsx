@@ -89,6 +89,23 @@ export function CapsuleBarChart({
   );
 }
 
+function buildSmoothPath(pts: readonly (readonly [number, number])[]) {
+  const first = pts[0];
+  if (!first) return "";
+  if (pts.length === 1) return `M${first[0].toFixed(1)},${first[1].toFixed(1)}`;
+  const d: string[] = [`M${first[0].toFixed(1)},${first[1].toFixed(1)}`];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    if (!p0 || !p1) continue;
+    const cx = (p0[0] + p1[0]) / 2;
+    d.push(
+      `C${cx.toFixed(1)},${p0[1].toFixed(1)} ${cx.toFixed(1)},${p1[1].toFixed(1)} ${p1[0].toFixed(1)},${p1[1].toFixed(1)}`,
+    );
+  }
+  return d.join(" ");
+}
+
 export function AreaSparkChart({
   data,
   height = 140,
@@ -99,68 +116,130 @@ export function AreaSparkChart({
   className?: string;
 }) {
   const gradId = useId();
-  const w = 320;
-  const h = height - 24;
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const w = 480;
+  const h = Math.max(80, height - 28);
   const max = Math.max(1, ...data.map((d) => d.value));
-  const min = Math.min(0, ...data.map((d) => d.value));
-  const span = max - min || 1;
+  const mid = Math.round(max / 2);
   const pts = data.map((d, i) => {
     const x = data.length <= 1 ? w / 2 : (i / (data.length - 1)) * w;
-    const y = h - 8 - ((d.value - min) / span) * (h - 16);
+    const y = h - 10 - (d.value / max) * (h - 20);
     return [x, y] as const;
   });
-  const line = pts
-    .map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`)
-    .join(" ");
-  const area = pts.length > 0 ? `${line} L${w},${h} L0,${h} Z` : "";
+  const line = buildSmoothPath(pts);
+  const firstPt = pts[0];
+  const lastPt = pts[pts.length - 1];
+  const area =
+    firstPt && lastPt
+      ? `${line} L${lastPt[0].toFixed(1)},${h} L${firstPt[0].toFixed(1)},${h} Z`
+      : "";
+  const activePt = hoverIdx !== null ? pts[hoverIdx] : undefined;
+  const activeItem = hoverIdx !== null ? data[hoverIdx] : undefined;
 
   return (
     <div className={cn("space-y-2", className)}>
-      <svg
-        viewBox={`0 0 ${w} ${h}`}
-        preserveAspectRatio="none"
-        className="w-full overflow-visible"
-        style={{ height: h }}
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop
-              offset="0%"
-              stopColor="var(--strut-chart-1)"
-              stopOpacity="0.28"
-            />
-            <stop
-              offset="100%"
-              stopColor="var(--strut-chart-1)"
-              stopOpacity="0"
-            />
-          </linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75].map((r) => (
-          <line
-            key={r}
-            x1={0}
-            x2={w}
-            y1={h * r}
-            y2={h * r}
-            stroke="var(--strut-border-hairline)"
-            strokeDasharray="3 3"
-          />
-        ))}
-        {area ? <path d={area} fill={`url(#${gradId})`} /> : null}
-        {line ? (
-          <path
-            d={line}
-            fill="none"
-            stroke="var(--strut-chart-1)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : null}
-      </svg>
-      <div className="flex items-center justify-between text-[11px] text-text-muted">
+      <div className="flex items-stretch gap-3">
+        <div
+          className="flex flex-col justify-between py-1 text-right font-mono text-[11px] tabular-nums text-text-muted"
+          style={{ height: h }}
+        >
+          <span>{max}</span>
+          <span>{mid}</span>
+          <span>0</span>
+        </div>
+
+        <div className="relative min-w-0 flex-1">
+          <svg
+            viewBox={`0 0 ${w} ${h}`}
+            preserveAspectRatio="none"
+            className="w-full overflow-visible"
+            style={{ height: h }}
+            aria-hidden="true"
+            onMouseMove={(e) => {
+              if (data.length === 0) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const ratio = Math.max(
+                0,
+                Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)),
+              );
+              setHoverIdx(Math.round(ratio * (data.length - 1)));
+            }}
+            onMouseLeave={() => setHoverIdx(null)}
+          >
+            <defs>
+              <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="0%"
+                  stopColor="var(--strut-accent)"
+                  stopOpacity="0.22"
+                />
+                <stop
+                  offset="100%"
+                  stopColor="var(--strut-accent)"
+                  stopOpacity="0"
+                />
+              </linearGradient>
+            </defs>
+            {[0.15, 0.5, 0.85].map((r) => (
+              <line
+                key={r}
+                x1={0}
+                x2={w}
+                y1={h * r}
+                y2={h * r}
+                stroke="var(--strut-border-hairline)"
+                strokeOpacity="0.55"
+                strokeDasharray="3 4"
+              />
+            ))}
+            {area ? <path d={area} fill={`url(#${gradId})`} /> : null}
+            {line ? (
+              <path
+                d={line}
+                fill="none"
+                stroke="var(--strut-accent)"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            ) : null}
+            {activePt ? (
+              <>
+                <line
+                  x1={activePt[0]}
+                  x2={activePt[0]}
+                  y1={0}
+                  y2={h}
+                  stroke="var(--strut-border-strong)"
+                  strokeWidth="1"
+                />
+                <circle
+                  cx={activePt[0]}
+                  cy={activePt[1]}
+                  r="4.5"
+                  fill="var(--strut-surface-elevated)"
+                  stroke="var(--strut-accent)"
+                  strokeWidth="2"
+                />
+              </>
+            ) : null}
+          </svg>
+          {activeItem && activePt ? (
+            <div
+              className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-control border border-border-strong bg-overlay px-2.5 py-1 text-meta shadow-[var(--strut-shadow-overlay)]"
+              style={{ left: `${(activePt[0] / w) * 100}%` }}
+            >
+              <span className="font-medium text-text-primary">
+                {activeItem.label}
+              </span>
+              <span className="ml-2 font-mono tabular-nums text-text-secondary">
+                {activeItem.value}
+              </span>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between pl-7 font-mono text-[11px] text-text-muted">
         {data.map((d) => (
           <span key={d.label}>{d.label}</span>
         ))}
@@ -266,25 +345,35 @@ export function HorizontalBarList({
   className?: string;
 }) {
   const max = Math.max(1, ...data.map((d) => d.value));
+  const total = Math.max(
+    1,
+    data.reduce((sum, d) => sum + d.value, 0),
+  );
   return (
-    <div className={cn("space-y-3", className)}>
+    <div className={cn("space-y-3.5", className)}>
       {data.map((item, idx) => {
-        const pct = Math.round((item.value / max) * 100);
+        const pctOfMax = Math.round((item.value / max) * 100);
+        const sharePct = Math.round((item.value / total) * 100);
+        const barColor =
+          item.tone ??
+          (idx === 0 ? "var(--strut-accent)" : "var(--strut-text-muted)");
         return (
-          <div key={item.label} className="space-y-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-text-secondary">
+          <div key={item.label} className="space-y-1.5">
+            <div className="flex items-center justify-between text-body">
+              <span className="truncate font-medium capitalize text-text-primary">
                 {item.label}
               </span>
-              <span className="tabular-nums text-text-muted">{item.value}</span>
+              <span className="shrink-0 tabular-nums text-text-secondary">
+                {item.value}{" "}
+                <span className="text-meta text-text-muted">({sharePct}%)</span>
+              </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-surface-secondary">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-secondary">
               <div
-                className="h-full rounded-full"
+                className="h-full rounded-full transition-[width] duration-300 ease-out-strong"
                 style={{
-                  width: `${pct}%`,
-                  backgroundColor:
-                    item.tone ?? CHART_COLORS[idx % CHART_COLORS.length],
+                  width: `${pctOfMax}%`,
+                  backgroundColor: barColor,
                 }}
               />
             </div>

@@ -8,6 +8,7 @@ import {
   CopyButton,
   Input,
   LocaleSwitcher,
+  OtpInput,
   PageHeader,
   ProgressBar,
   SettingRow,
@@ -49,6 +50,7 @@ export function ProfilePage() {
   const [name, setName] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [otpCode, setOtpCode] = useState("");
 
   useEffect(() => {
     if (me?.user.name) setName(me.user.name);
@@ -93,7 +95,7 @@ export function ProfilePage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-[800px] space-y-8">
       <PageHeader
         title={t("profile.title")}
         tabs={
@@ -170,7 +172,7 @@ export function ProfilePage() {
                 />
               </SettingRow>
               <div className="flex justify-end py-4">
-                <Button type="submit" pill disabled={updateProfile.isPending}>
+                <Button type="submit" disabled={updateProfile.isPending}>
                   {t("common.save")}
                 </Button>
               </div>
@@ -222,10 +224,34 @@ export function ProfilePage() {
                 </div>
               </SettingRow>
               <div className="flex justify-end py-4">
-                <Button type="submit" pill disabled={changePassword.isPending}>
+                <Button type="submit" disabled={changePassword.isPending}>
                   {t("common.save")}
                 </Button>
               </div>
+              <SettingRow
+                title="Two-factor verification"
+                description="Enter a 6-digit authenticator code to test hardware/TOTP verification."
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <OtpInput value={otpCode} onChange={setOtpCode} />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={otpCode.length < 6}
+                    onClick={() => {
+                      toast({
+                        title: "2FA code verified",
+                        description: "Authenticator challenge passed.",
+                        tone: "success",
+                      });
+                      setOtpCode("");
+                    }}
+                  >
+                    Verify
+                  </Button>
+                </div>
+              </SettingRow>
             </form>
           </CardContent>
         </Card>

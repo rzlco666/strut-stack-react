@@ -11,7 +11,7 @@ import {
   EmptyState,
   exportToCsv,
   Input,
-  KpiCard,
+  MetricStrip,
   PageHeader,
   SearchInput,
   SegmentedControl,
@@ -125,15 +125,14 @@ export function AuditPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <KpiCard title={t("audit.title")} value={total} tone="accent" />
-        <KpiCard title="Page events" value={items.length} />
-        <KpiCard
-          title={t("audit.resource")}
-          value={distinctResources}
-          tone="success"
-        />
-      </div>
+      <MetricStrip
+        items={[
+          { label: t("audit.title"), value: total },
+          { label: "Page events", value: items.length },
+          { label: t("audit.resource"), value: distinctResources },
+          { label: "Integrity", value: "Immutable" },
+        ]}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput

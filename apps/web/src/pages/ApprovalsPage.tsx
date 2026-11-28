@@ -4,6 +4,7 @@ import {
   Card,
   Dialog,
   DiffViewer,
+  FormField,
   Input,
   InspectorSection,
   PageHeader,
@@ -263,30 +264,9 @@ export function ApprovalsPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title={t("approvals.create")}
-      >
-        <form onSubmit={handleCreate} className="space-y-4">
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              Title
-            </span>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Promote STR-1012 to production"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              Target ID
-            </span>
-            <Input
-              value={targetId}
-              onChange={(e) => setTargetId(e.target.value)}
-              required
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
+        description="Submit a governance approval request."
+        footer={
+          <>
             <Button
               type="button"
               variant="secondary"
@@ -294,10 +274,34 @@ export function ApprovalsPage() {
             >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={createMut.isPending}>
+            <Button
+              type="submit"
+              form="approval-form"
+              disabled={createMut.isPending}
+            >
               {t("common.save")}
             </Button>
-          </div>
+          </>
+        }
+      >
+        <form id="approval-form" onSubmit={handleCreate} className="space-y-4">
+          <FormField label="Title" htmlFor="app-title" required>
+            <Input
+              id="app-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Promote STR-1012 to production"
+              required
+            />
+          </FormField>
+          <FormField label="Target ID" htmlFor="app-target" required>
+            <Input
+              id="app-target"
+              value={targetId}
+              onChange={(e) => setTargetId(e.target.value)}
+              required
+            />
+          </FormField>
         </form>
       </Dialog>
     </div>

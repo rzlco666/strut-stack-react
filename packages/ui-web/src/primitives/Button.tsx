@@ -19,24 +19,24 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary-bg text-primary-fg hover:bg-primary-hover strut-surface-button border border-transparent",
+    "bg-primary-bg text-primary-fg hover:bg-primary-hover shadow-[var(--strut-shadow-primary)]",
   accent:
-    "bg-accent text-accent-foreground hover:bg-accent-hover strut-surface-button border border-transparent",
+    "bg-accent text-accent-foreground hover:bg-accent-hover shadow-[var(--strut-shadow-button)]",
   secondary:
-    "bg-surface-secondary text-text-primary border border-border-hairline hover:bg-surface-tertiary strut-surface-button",
+    "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)] hover:bg-surface-secondary",
   tertiary:
-    "bg-surface-elevated text-text-primary border border-border-hairline hover:bg-surface-secondary",
-  glass: "apple-glass-pill text-text-primary hover:bg-surface-secondary/70",
+    "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)] hover:bg-surface-secondary",
+  glass: "glass-pill text-text-primary hover:bg-surface-secondary/70",
   ghost:
-    "bg-transparent text-text-secondary hover:bg-surface-secondary hover:text-text-primary border border-transparent",
+    "bg-transparent text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
   destructive:
-    "bg-destructive text-white hover:opacity-90 border border-transparent strut-surface-button",
+    "bg-surface-elevated text-destructive shadow-[var(--strut-shadow-button)] hover:bg-destructive-soft",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5",
-  md: "h-9 px-3.5 text-[13px] gap-2",
-  lg: "h-10 px-5 text-sm gap-2",
+  sm: "h-8 px-3 text-body gap-1.5",
+  md: "h-9 max-md:h-11 px-3.5 text-body gap-2",
+  lg: "h-11 px-5 text-body gap-2",
 };
 
 export function Button({
@@ -51,10 +51,10 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex items-center justify-center font-medium tracking-[-0.01em] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-        pill ? "rounded-full" : "rounded-lg",
-        variantStyles[variant],
+        "inline-flex items-center justify-center font-medium tracking-[-0.01em] transition-[transform,scale,background-color,box-shadow,color] duration-150 ease-out-strong active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+        pill ? "rounded-full" : "rounded-control",
         sizeStyles[size],
+        variantStyles[variant],
         className,
       )}
       {...props}

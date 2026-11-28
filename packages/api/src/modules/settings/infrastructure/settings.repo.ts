@@ -30,7 +30,7 @@ function hashKey(secret: string): string {
 function mapSettingsRow(row?: typeof appSettings.$inferSelect): AppSettings {
   return {
     appName: row?.appName ?? "Strut Stack",
-    tagline: row?.tagline ?? "Structural precision. Zero bloat.",
+    tagline: row?.tagline ?? "Ship admin apps on day one",
     supportEmail: row?.supportEmail ?? "ops@strut.dev",
     glassIntensity:
       (row?.glassIntensity as AppSettings["glassIntensity"]) ?? "liquid",

@@ -1,0 +1,30 @@
+{
+  "brand": "Strut Stack",
+  "tagline": "Ship admin apps on day one",
+  "brief": "Full-stack enterprise admin starter with Better Auth, granular RBAC, URL-synced data tables, and a one-command CRUD generator.",
+  "adjectives": ["architectural", "machined", "obsidian", "tactile"],
+  "industry": "dev-tool",
+  "nav": ["Workspace", "Access", "Generator", "Components"],
+  "brand_color": "#4F46E5",
+  "tile_color": "#0B0D14",
+  "greyscale": false,
+  "final": true,
+  "round": 2,
+  "concepts": [
+    {
+      "name": "Stacked Struts",
+      "symbol": "strut-symbol.svg",
+      "lockup": "strut-lockup-horizontal.svg",
+      "stacked": "strut-lockup-stacked.svg",
+      "avatar": "exports/strut-square.svg",
+      "symbol_on_dark": "exports/strut-white.svg",
+      "lockup_on_dark": "exports/strut-horizontal-white.svg",
+      "idea": "Three 45-degree chamfered parallel struts stacked in rhythmic motion, directly embodying structural engineering and full-stack layering.",
+      "rationale": [
+        "Sharp 45-degree geometry stays legible down to 16px favicons without thin strokes.",
+        "Pure three-polygon silhouette works in monochrome, reversed obsidian, and Royal Indigo."
+      ]
+    }
+  ],
+  "recommendation": "Stacked Struts is locked as the primary Strut Stack mark across web, dashboard, favicons, and developer documentation."
+}

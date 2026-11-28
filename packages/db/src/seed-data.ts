@@ -2,7 +2,6 @@ import {
   DEFAULT_PERMISSIONS,
   RECORD_CATEGORIES,
   RECORD_PRIORITIES,
-  RECORD_STATUSES,
   WILDCARD_PERMISSION,
 } from "@strut/core";
 
@@ -104,12 +103,100 @@ export const SEED_USERS = [
     roleIds: ["role_member"],
     groupIds: ["grp_design"],
   },
+  {
+    id: "usr_aria",
+    name: "Aria Vance",
+    email: "aria.vance@strut.dev",
+    passwordPlain: "Member123!",
+    status: "active" as const,
+    department: "Security & Risk",
+    jobTitle: "Security Lead",
+    roleIds: ["role_manager"],
+    groupIds: ["grp_platform"],
+  },
+  {
+    id: "usr_liam",
+    name: "Liam Chen",
+    email: "liam.chen@strut.dev",
+    passwordPlain: "Member123!",
+    status: "active" as const,
+    department: "Platform Engineering",
+    jobTitle: "Staff Backend Engineer",
+    roleIds: ["role_manager"],
+    groupIds: ["grp_platform"],
+  },
+  {
+    id: "usr_nadia",
+    name: "Nadia Patel",
+    email: "nadia.patel@strut.dev",
+    passwordPlain: "Member123!",
+    status: "active" as const,
+    department: "Operations",
+    jobTitle: "Operations Director",
+    roleIds: ["role_manager"],
+    groupIds: ["grp_ops"],
+  },
+  {
+    id: "usr_marcus",
+    name: "Marcus Thorne",
+    email: "marcus.thorne@strut.dev",
+    passwordPlain: "Member123!",
+    status: "active" as const,
+    department: "Finance",
+    jobTitle: "Finance Controller",
+    roleIds: ["role_member"],
+    groupIds: ["grp_ops"],
+  },
+  {
+    id: "usr_elena",
+    name: "Elena Rostova",
+    email: "elena.rostova@strut.dev",
+    passwordPlain: "Member123!",
+    status: "active" as const,
+    department: "Design Systems",
+    jobTitle: "Principal Designer",
+    roleIds: ["role_member"],
+    groupIds: ["grp_design"],
+  },
+  {
+    id: "usr_david",
+    name: "David Kim",
+    email: "david.kim@strut.dev",
+    passwordPlain: "Member123!",
+    status: "active" as const,
+    department: "Platform Engineering",
+    jobTitle: "Infrastructure SRE",
+    roleIds: ["role_member"],
+    groupIds: ["grp_platform"],
+  },
+  {
+    id: "usr_sofia",
+    name: "Sofia Alvarez",
+    email: "sofia.alvarez@strut.dev",
+    passwordPlain: "Member123!",
+    status: "active" as const,
+    department: "Operations",
+    jobTitle: "Compliance Auditor",
+    roleIds: ["role_member"],
+    groupIds: ["grp_ops"],
+  },
+  {
+    id: "usr_omar",
+    name: "Omar Farooq",
+    email: "omar.farooq@strut.dev",
+    passwordPlain: "Member123!",
+    status: "suspended" as const,
+    department: "Engineering",
+    jobTitle: "Contractor (Former)",
+    roleIds: ["role_member"],
+    groupIds: ["grp_design"],
+  },
 ] as const;
 
 export const SEED_SETTINGS = {
   id: "default",
   appName: "Strut Stack",
-  tagline: "Structural precision. Zero bloat.",
+  tagline: "Ship admin apps on day one",
   supportEmail: "ops@strut.dev",
   glassIntensity: "liquid" as const,
   allowPublicSignUp: true,
@@ -132,31 +219,69 @@ const TAG_POOL = ["q4", "compliance", "infra", "enterprise", "priority"];
 
 const WORKSPACE_IDS = ["ws_core", "ws_apac", "ws_sec"] as const;
 
+const REALISTIC_TITLES = [
+  "SOC 2 Type II evidence collection",
+  "EU-West Postgres failover drill",
+  "Enterprise SAML SSO rollout",
+  "Q4 cloud spend consolidation",
+  "Webhook HMAC key rotation",
+  "Zero-downtime Drizzle migration",
+  "APAC edge cache warming",
+  "RBAC policy audit export",
+  "Billing ledger reconciliation",
+  "Customer API rate-limit tiering",
+  "Incident runbook automation",
+  "Audit log retention archival",
+  "TLS 1.3 cipher suite enforcement",
+  "Multi-region read replica tuning",
+  "Automated backup restore test",
+  "Service account token expiry",
+  "GDPR data export pipeline",
+  "Tenant quota threshold alerting",
+  "Production secret rotation",
+  "OAuth PKCE flow verification",
+] as const;
+
+const WEIGHTED_STATUSES: readonly ("active" | "draft" | "archived")[] = [
+  "active",
+  "active",
+  "active",
+  "active",
+  "active",
+  "active",
+  "draft",
+  "draft",
+  "archived",
+  "archived",
+];
+
+const ORGANIC_DAYS_AGO = [
+  1, 1, 2, 3, 3, 4, 5, 5, 5, 6, 8, 9, 9, 11, 12, 13, 14, 14, 15, 17, 19, 20, 21,
+  22, 24, 25, 27, 28, 29, 29, 34, 38, 41, 45, 49, 52, 56, 61, 65, 70, 74, 79,
+  82, 85, 88, 92, 96, 102, 108, 112, 118, 124,
+] as const;
+
 export function buildSeedRecords() {
   const nowMs = Date.now();
   return Array.from({ length: 60 }, (_, idx) => {
     const num = idx + 1;
     const code = `STR-${String(num).padStart(4, "0")}`;
     const workspaceId = WORKSPACE_IDS[idx % WORKSPACE_IDS.length] ?? "ws_core";
-    const status = RECORD_STATUSES[idx % RECORD_STATUSES.length] ?? "draft";
+    const status =
+      WEIGHTED_STATUSES[idx % WEIGHTED_STATUSES.length] ?? "active";
     const priority =
       RECORD_PRIORITIES[idx % RECORD_PRIORITIES.length] ?? "medium";
     const category =
       RECORD_CATEGORIES[idx % RECORD_CATEGORIES.length] ?? "operations";
     const ownerName = OWNERS[idx % OWNERS.length] ?? "Aria Vance";
     const department = DEPARTMENTS[idx % DEPARTMENTS.length] ?? "Engineering";
+    const titleBase =
+      REALISTIC_TITLES[idx % REALISTIC_TITLES.length] ?? "Operational review";
     const tags = [
       TAG_POOL[idx % TAG_POOL.length] ?? "enterprise",
       TAG_POOL[(idx + 2) % TAG_POOL.length] ?? "q4",
     ];
-    const daysAgo =
-      idx < 12
-        ? idx % 6
-        : idx < 30
-          ? 8 + (idx % 20)
-          : idx < 48
-            ? 32 + (idx % 50)
-            : 95 + (idx % 25);
+    const daysAgo = ORGANIC_DAYS_AGO[idx % ORGANIC_DAYS_AGO.length] ?? 14;
     const createdAt =
       idx >= 48 && idx <= 50
         ? new Date(Date.UTC(2026, 9, idx - 47, 9, 0, 0)).toISOString()
@@ -168,7 +293,7 @@ export function buildSeedRecords() {
       id: `rec_${String(num).padStart(4, "0")}`,
       workspaceId,
       code,
-      title: `${category[0]?.toUpperCase()}${category.slice(1)} initiative #${num}`,
+      title: `${titleBase}`,
       status,
       priority,
       category,

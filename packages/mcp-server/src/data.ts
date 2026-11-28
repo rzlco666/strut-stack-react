@@ -72,12 +72,7 @@ export function readTokens(root: string, includeValues: boolean) {
 const RECIPES = {
   landing: {
     file: "apps/web/src/pages/LandingPage.tsx",
-    structure: [
-      "AmbientAura background",
-      "TextReveal hero",
-      "BentoGrid + BentoCard",
-      "SpotlightCard CTAs",
-    ],
+    structure: ["TextReveal hero", "BentoGrid + BentoCard"],
   },
   "dashboard-shell": {
     file: "apps/web/src/components/layout/DashboardShell.tsx",

@@ -1,10 +1,9 @@
 import type { AnalyticsRange, StrutRecord } from "@strut/core";
 import {
   AreaSparkChart,
-  CapsuleBarChart,
   Card,
   CardContent,
-  DonutChart,
+  HorizontalBarList,
   InspectorSection,
   KpiCard,
   PageHeader,
@@ -13,6 +12,7 @@ import {
   SplitWorkspace,
   StatusPill,
 } from "@strut/ui-web";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { strutHooks } from "../lib/api-client";
 import { useHasPermission } from "../lib/permissions";
@@ -41,7 +41,7 @@ export function OverviewPage() {
   const recent = recordsQuery.data?.items.slice(0, 6) ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title={t("nav.overview")}
         description="Operations and governance telemetry across active workspaces."
@@ -74,16 +74,18 @@ export function OverviewPage() {
               <InspectorSection title="Record details">
                 <PropertyList
                   items={[
-                    { label: "Category", value: selected.category },
+                    {
+                      label: t("records.colCategory"),
+                      value: selected.category,
+                    },
                     { label: "Department", value: selected.department },
                     {
-                      label: "Amount",
+                      label: t("records.colAmount"),
                       value: formatCurrencyUSD(selected.amountCents),
-                      mono: true,
                     },
-                    { label: "Owner", value: selected.ownerName },
+                    { label: t("records.colOwner"), value: selected.ownerName },
                     {
-                      label: "Created",
+                      label: t("records.colCreated"),
                       value: formatDate(selected.createdAt),
                     },
                   ]}
@@ -97,6 +99,8 @@ export function OverviewPage() {
           <KpiCard
             title={t("overview.totalRecords")}
             value={String(kpis?.totalRecords ?? 0)}
+            detail={`${kpis?.activeRecords ?? 0} ${t("overview.activeCount")} · ${kpis?.criticalRecords ?? 0} high priority`}
+            sparkline={(data?.series ?? []).map((s) => s.count)}
             trend={
               kpis
                 ? {
@@ -105,11 +109,12 @@ export function OverviewPage() {
                   }
                 : undefined
             }
-            sparkline={(data?.series ?? []).map((s) => s.count)}
           />
           <KpiCard
-            title="Portfolio value"
+            title={t("overview.portfolioValue")}
             value={formatCurrencyUSD(kpis?.totalAmountCents ?? 0)}
+            detail="Scoped workspace ledger"
+            sparkline={(data?.series ?? []).map((s) => s.amountCents)}
             trend={
               kpis
                 ? {
@@ -122,11 +127,14 @@ export function OverviewPage() {
           <KpiCard
             title={t("nav.approvals")}
             value={String(kpis?.pendingApprovals ?? 0)}
+            detail="Awaiting governance review"
             tone={(kpis?.pendingApprovals ?? 0) > 0 ? "warning" : "success"}
           />
           <KpiCard
             title={t("nav.webhooks")}
             value={`${kpis?.webhookSuccessRate ?? 100}%`}
+            detail="24h HMAC delivery rate"
+            progress={{ value: kpis?.webhookSuccessRate ?? 100, max: 100 }}
             tone={
               (kpis?.webhookSuccessRate ?? 100) >= 90 ? "success" : "warning"
             }
@@ -135,13 +143,13 @@ export function OverviewPage() {
 
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="lg:col-span-2">
-            <CardContent className="space-y-3 p-5">
+            <CardContent className="space-y-4 p-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-[14px] font-semibold text-text-primary">
-                  Velocity ({range})
+                <h2 className="text-title font-semibold text-text-primary">
+                  {t("overview.velocity")} ({range})
                 </h2>
-                <span className="text-xs text-text-muted tabular-nums">
-                  {kpis?.activeRecords ?? 0} active
+                <span className="text-body text-text-muted tabular-nums">
+                  {kpis?.activeRecords ?? 0} {t("overview.activeCount")}
                 </span>
               </div>
               <AreaSparkChart
@@ -149,69 +157,68 @@ export function OverviewPage() {
                   label: s.label,
                   value: s.count,
                 }))}
-                height={140}
+                height={260}
               />
             </CardContent>
           </Card>
 
           <Card>
-            <CardContent className="space-y-3 p-5">
-              <h2 className="text-[14px] font-semibold text-text-primary">
-                Status mix
+            <CardContent className="space-y-4 p-5">
+              <h2 className="text-title font-semibold text-text-primary">
+                {t("overview.statusMix")}
               </h2>
-              <DonutChart data={data?.byStatus ?? []} />
+              <HorizontalBarList data={data?.byStatus ?? []} />
             </CardContent>
           </Card>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Card>
-            <CardContent className="space-y-3 p-5">
-              <h2 className="text-[14px] font-semibold text-text-primary">
-                By category
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            <div className="flex items-center justify-between border-b border-border-hairline px-5 py-3.5">
+              <h2 className="text-title font-semibold text-text-primary">
+                {t("overview.recentOperations")}
               </h2>
-              <CapsuleBarChart data={data?.byCategory ?? []} height={140} />
-            </CardContent>
-          </Card>
-
-          <Card className="lg:col-span-2 overflow-hidden">
-            <CardContent className="p-0">
-              <div className="border-b border-border-hairline px-5 py-3.5">
-                <h2 className="text-[14px] font-semibold text-text-primary">
-                  Recent operations
-                </h2>
-              </div>
-              <div className="divide-y divide-border-hairline">
-                {recent.map((rec) => (
-                  <button
-                    key={rec.id}
-                    type="button"
-                    onClick={() => {
-                      setSelected(rec);
-                      setInspectorOpen(true);
-                    }}
-                    className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left transition-colors hover:bg-surface-secondary/50"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium text-text-primary">
-                        {rec.title}
-                      </p>
-                      <p className="text-xs text-text-muted">
-                        {rec.code} · {rec.ownerName}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-mono text-xs text-text-secondary tabular-nums">
-                        {formatCurrencyUSD(rec.amountCents)}
-                      </span>
-                      <StatusPill status={rec.status} />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              <Link
+                to="/dashboard/data"
+                className="text-body font-medium text-accent hover:underline"
+              >
+                {t("overview.viewAll")}
+              </Link>
+            </div>
+            <div className="divide-y divide-border-hairline">
+              {recent.map((rec) => (
+                <button
+                  key={rec.id}
+                  type="button"
+                  onClick={() => {
+                    setSelected(rec);
+                    setInspectorOpen(true);
+                  }}
+                  className="group flex w-full items-center justify-between gap-3 px-5 py-3 text-left transition-colors duration-150 ease-out-strong hover:bg-surface-secondary/50"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-body font-medium text-text-primary">
+                      {rec.title}
+                    </p>
+                    <p className="truncate text-meta text-text-muted">
+                      <span className="font-mono">{rec.code}</span> ·{" "}
+                      {rec.ownerName}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="hidden text-meta font-medium text-accent opacity-0 transition-opacity duration-150 group-hover:opacity-100 sm:inline">
+                      Inspect
+                    </span>
+                    <span className="text-body text-text-secondary tabular-nums">
+                      {formatCurrencyUSD(rec.amountCents)}
+                    </span>
+                    <StatusPill status={rec.status} />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       </SplitWorkspace>
     </div>
   );

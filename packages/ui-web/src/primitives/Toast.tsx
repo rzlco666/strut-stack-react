@@ -1,5 +1,11 @@
 import { Toast as BaseToast } from "@base-ui/react/toast";
-import { Xmark } from "@gravity-ui/icons";
+import {
+  CircleCheck,
+  CircleInfo,
+  CircleXmark,
+  TriangleExclamation,
+  Xmark,
+} from "@gravity-ui/icons";
 import type { ReactNode } from "react";
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -7,12 +13,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <BaseToast.Provider>
       {children}
       <BaseToast.Portal>
-        <BaseToast.Viewport className="fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 outline-none">
+        <BaseToast.Viewport className="fixed bottom-4 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 outline-none">
           <ToastList />
         </BaseToast.Viewport>
       </BaseToast.Portal>
     </BaseToast.Provider>
   );
+}
+
+function ToastIcon({ tone }: { tone?: string }) {
+  if (tone === "success") {
+    return <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />;
+  }
+  if (tone === "warning") {
+    return (
+      <TriangleExclamation className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+    );
+  }
+  if (tone === "destructive") {
+    return <CircleXmark className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />;
+  }
+  return <CircleInfo className="mt-0.5 h-4 w-4 shrink-0 text-accent" />;
 }
 
 function ToastList() {
@@ -23,19 +44,22 @@ function ToastList() {
         <BaseToast.Root
           key={toast.id}
           toast={toast}
-          className="glass-overlay flex items-start justify-between gap-3 rounded-2xl p-3.5"
+          className="strut-overlay flex items-start justify-between gap-3 rounded-card p-3.5"
         >
-          <BaseToast.Content className="space-y-0.5">
-            {toast.title ? (
-              <BaseToast.Title className="text-[13px] font-medium text-text-primary" />
-            ) : null}
-            {toast.description ? (
-              <BaseToast.Description className="text-xs text-text-muted" />
-            ) : null}
-          </BaseToast.Content>
+          <div className="flex min-w-0 items-start gap-2.5">
+            <ToastIcon tone={toast.type} />
+            <BaseToast.Content className="min-w-0 space-y-0.5">
+              {toast.title ? (
+                <BaseToast.Title className="text-body font-medium text-text-primary" />
+              ) : null}
+              {toast.description ? (
+                <BaseToast.Description className="text-meta text-text-secondary" />
+              ) : null}
+            </BaseToast.Content>
+          </div>
           <BaseToast.Close
             aria-label="Close"
-            className="rounded-md p-1 text-text-muted hover:text-text-primary"
+            className="rounded-control p-1 text-text-muted transition-colors hover:bg-surface-secondary hover:text-text-primary"
           >
             <Xmark className="h-3.5 w-3.5" />
           </BaseToast.Close>

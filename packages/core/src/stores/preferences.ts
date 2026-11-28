@@ -6,7 +6,7 @@ export type AccentName = "blue" | "graphite" | "indigo" | "emerald" | "orange";
 export type GlassIntensity = "subtle" | "liquid" | "spatial";
 
 export const PREFERENCE_KEYS = {
-  theme: "strut-theme",
+  theme: "strut-theme-v2",
   accent: "strut-accent",
   locale: "strut-locale",
   glass: "strut-glass",
@@ -50,7 +50,7 @@ export function createPreferencesStore(
     const raw = storage?.getItem(PREFERENCE_KEYS.theme);
     return raw === "light" || raw === "dark" || raw === "system"
       ? raw
-      : (defaults?.theme ?? "system");
+      : (defaults?.theme ?? "dark");
   };
   const readAccent = (): AccentName => {
     const raw = storage?.getItem(PREFERENCE_KEYS.accent);

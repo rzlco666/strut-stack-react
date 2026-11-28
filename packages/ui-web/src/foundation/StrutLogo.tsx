@@ -10,19 +10,16 @@ export function StrutLogo({ size = 24, className, ...props }: StrutLogoProps) {
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 256 256"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-label="Strut Stack"
       className={cn("text-current", className)}
       {...props}
     >
-      <path d="M4 6.5L12 3L20 6.5V10L12 6.5L4 10V6.5Z" fill="currentColor" />
-      <path
-        d="M4 14L12 10.5L20 14V17.5L12 21L4 17.5V14Z"
-        fill="currentColor"
-        fillOpacity="0.65"
-      />
+      <polygon points="104,34 232,34 188,78 60,78" fill="currentColor" />
+      <polygon points="86,106 214,106 170,150 42,150" fill="currentColor" />
+      <polygon points="68,178 196,178 152,222 24,222" fill="currentColor" />
     </svg>
   );
 }

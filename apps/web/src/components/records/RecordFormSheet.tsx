@@ -5,7 +5,16 @@ import {
   RECORD_STATUSES,
   type StrutRecord,
 } from "@strut/core";
-import { Button, Input, Select, Sheet, useToast } from "@strut/ui-web";
+import {
+  Button,
+  FormField,
+  Input,
+  NumberInput,
+  Select,
+  Sheet,
+  Textarea,
+  useToast,
+} from "@strut/ui-web";
 import { type FormEvent, useEffect, useState } from "react";
 import { resolveErrorMessage, strutHooks } from "../../lib/api-client";
 import { useT } from "../../lib/preferences";
@@ -34,7 +43,7 @@ export function RecordFormSheet({
   const [category, setCategory] = useState<
     "operations" | "engineering" | "finance" | "security"
   >("operations");
-  const [amountUsd, setAmountUsd] = useState("100.00");
+  const [amountUsd, setAmountUsd] = useState<number | null>(100);
   const [ownerName, setOwnerName] = useState("Aria Vance");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +56,7 @@ export function RecordFormSheet({
       setStatus(editing.status);
       setPriority(editing.priority);
       setCategory(editing.category);
-      setAmountUsd((editing.amountCents / 100).toFixed(2));
+      setAmountUsd(editing.amountCents / 100);
       setOwnerName(editing.ownerName);
       setNotes(editing.notes ?? "");
     } else {
@@ -55,7 +64,7 @@ export function RecordFormSheet({
       setStatus("active");
       setPriority("medium");
       setCategory("operations");
-      setAmountUsd("100.00");
+      setAmountUsd(100);
       setOwnerName("Aria Vance");
       setNotes("");
     }
@@ -64,7 +73,7 @@ export function RecordFormSheet({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const amountCents = Math.round(Number(amountUsd) * 100);
+    const amountCents = Math.round((amountUsd ?? -1) * 100);
     const parsed = CreateRecordInputSchema.safeParse({
       title,
       status,
@@ -81,10 +90,18 @@ export function RecordFormSheet({
     try {
       if (editing) {
         await updateMut.mutateAsync({ id: editing.id, input: parsed.data });
-        toast({ title: t("common.updated") });
+        toast({
+          title: t("common.updated"),
+          description: parsed.data.title,
+          tone: "success",
+        });
       } else {
         await createMut.mutateAsync(parsed.data);
-        toast({ title: t("common.created") });
+        toast({
+          title: t("common.created"),
+          description: parsed.data.title,
+          tone: "success",
+        });
       }
       onOpenChange(false);
     } catch (err) {
@@ -97,109 +114,13 @@ export function RecordFormSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={editing ? t("records.editRecord") : t("records.newRecord")}
-    >
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <div>
-          <label
-            htmlFor="rec-title"
-            className="mb-1 block text-xs font-medium text-text-muted"
-          >
-            {t("records.fieldTitle")}
-          </label>
-          <Input
-            id="rec-title"
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <span className="mb-1 block text-xs font-medium text-text-muted">
-              {t("records.fieldStatus")}
-            </span>
-            <Select
-              value={status}
-              onValueChange={(v) => setStatus(v as typeof status)}
-              options={RECORD_STATUSES.map((s) => ({ value: s, label: s }))}
-              className="w-full"
-            />
-          </div>
-          <div>
-            <span className="mb-1 block text-xs font-medium text-text-muted">
-              {t("records.fieldPriority")}
-            </span>
-            <Select
-              value={priority}
-              onValueChange={(v) => setPriority(v as typeof priority)}
-              options={RECORD_PRIORITIES.map((p) => ({ value: p, label: p }))}
-              className="w-full"
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <span className="mb-1 block text-xs font-medium text-text-muted">
-              {t("records.fieldCategory")}
-            </span>
-            <Select
-              value={category}
-              onValueChange={(v) => setCategory(v as typeof category)}
-              options={RECORD_CATEGORIES.map((c) => ({ value: c, label: c }))}
-              className="w-full"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="rec-amount"
-              className="mb-1 block text-xs font-medium text-text-muted"
-            >
-              {t("records.fieldAmountUsd")}
-            </label>
-            <Input
-              id="rec-amount"
-              type="number"
-              step="0.01"
-              min="0"
-              required
-              value={amountUsd}
-              onChange={(e) => setAmountUsd(e.target.value)}
-            />
-          </div>
-        </div>
-        <div>
-          <label
-            htmlFor="rec-owner"
-            className="mb-1 block text-xs font-medium text-text-muted"
-          >
-            {t("records.fieldOwner")}
-          </label>
-          <Input
-            id="rec-owner"
-            required
-            value={ownerName}
-            onChange={(e) => setOwnerName(e.target.value)}
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="rec-notes"
-            className="mb-1 block text-xs font-medium text-text-muted"
-          >
-            {t("records.fieldNotes")}
-          </label>
-          <Input
-            id="rec-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
-        </div>
-        {error ? (
-          <p className="rounded-xl bg-destructive-soft px-3 py-2 text-xs text-destructive">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex justify-end gap-2 pt-2">
+      description={
+        editing
+          ? `${editing.code} · ${editing.ownerName}`
+          : t("records.subtitle")
+      }
+      footer={
+        <>
           <Button
             variant="secondary"
             onClick={() => onOpenChange(false)}
@@ -209,11 +130,110 @@ export function RecordFormSheet({
           </Button>
           <Button
             type="submit"
+            form="record-form"
             disabled={createMut.isPending || updateMut.isPending}
           >
             {t("common.save")}
           </Button>
+        </>
+      }
+    >
+      <form id="record-form" onSubmit={handleSubmit} className="space-y-4">
+        <FormField label={t("records.fieldTitle")} htmlFor="rec-title" required>
+          <Input
+            id="rec-title"
+            required
+            placeholder="e.g. SOC 2 Type II evidence collection"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </FormField>
+
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label={t("records.fieldStatus")}>
+            <Select
+              value={status}
+              onValueChange={(v) => setStatus(v as typeof status)}
+              options={RECORD_STATUSES.map((s) => ({
+                value: s,
+                label: t(`status.${s}` as Parameters<typeof t>[0]),
+                dotTone:
+                  s === "active"
+                    ? "success"
+                    : s === "draft"
+                      ? "warning"
+                      : "neutral",
+              }))}
+              className="w-full"
+            />
+          </FormField>
+          <FormField label={t("records.fieldPriority")}>
+            <Select
+              value={priority}
+              onValueChange={(v) => setPriority(v as typeof priority)}
+              options={RECORD_PRIORITIES.map((p) => ({
+                value: p,
+                label: t(`priority.${p}` as Parameters<typeof t>[0]),
+                dotTone:
+                  p === "critical" || p === "high"
+                    ? "destructive"
+                    : p === "medium"
+                      ? "warning"
+                      : "neutral",
+              }))}
+              className="w-full"
+            />
+          </FormField>
         </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label={t("records.fieldCategory")}>
+            <Select
+              value={category}
+              onValueChange={(v) => setCategory(v as typeof category)}
+              options={RECORD_CATEGORIES.map((c) => ({
+                value: c,
+                label: t(`category.${c}` as Parameters<typeof t>[0]),
+              }))}
+              className="w-full"
+            />
+          </FormField>
+          <FormField label={t("records.fieldAmountUsd")} htmlFor="rec-amount">
+            <NumberInput
+              id="rec-amount"
+              prefix="$"
+              min={0}
+              step={10}
+              value={amountUsd}
+              onValueChange={setAmountUsd}
+            />
+          </FormField>
+        </div>
+
+        <FormField label={t("records.fieldOwner")} htmlFor="rec-owner" required>
+          <Input
+            id="rec-owner"
+            required
+            value={ownerName}
+            onChange={(e) => setOwnerName(e.target.value)}
+          />
+        </FormField>
+
+        <FormField label={t("records.fieldNotes")} htmlFor="rec-notes">
+          <Textarea
+            id="rec-notes"
+            rows={3}
+            placeholder="Operational context or audit notes..."
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </FormField>
+
+        {error ? (
+          <p className="rounded-control bg-destructive-soft px-3 py-2 text-meta text-destructive">
+            {error}
+          </p>
+        ) : null}
       </form>
     </Sheet>
   );

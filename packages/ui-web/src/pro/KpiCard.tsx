@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import type { ReactNode } from "react";
 import { cn } from "../foundation/cn";
 import { ProgressBar, type ProgressTone } from "../primitives/Progress";
 import { TrendChip } from "../primitives/TrendChip";
@@ -11,19 +11,11 @@ export type KpiTone =
   | "destructive";
 
 const iconTone: Record<KpiTone, string> = {
-  neutral: "bg-surface-secondary text-text-secondary border-border-hairline",
-  accent: "bg-accent-soft text-accent border-accent/20",
-  success: "bg-success-soft text-success border-success/20",
-  warning: "bg-warning-soft text-warning border-warning/20",
-  destructive: "bg-destructive-soft text-destructive border-destructive/20",
-};
-
-const sparkStroke: Record<KpiTone, string> = {
-  neutral: "var(--strut-text-muted)",
-  accent: "var(--strut-chart-1)",
-  success: "var(--strut-chart-2)",
-  warning: "var(--strut-chart-3)",
-  destructive: "var(--strut-chart-5)",
+  neutral: "bg-surface-secondary text-text-secondary",
+  accent: "bg-accent-soft text-accent",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  destructive: "bg-destructive-soft text-destructive",
 };
 
 export interface KpiCardProps {
@@ -35,24 +27,37 @@ export interface KpiCardProps {
   progress?: { value: number; max?: number; tone?: ProgressTone };
   sparkline?: number[];
   footer?: string;
+  detail?: string;
   className?: string;
 }
 
-function buildSparkPath(values: number[], w: number, h: number) {
-  if (values.length < 2) return { line: "", area: "" };
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+function MiniSparkline({ data }: { data: number[] }) {
+  const min = Math.min(...data);
+  const max = Math.max(...data);
   const span = max - min || 1;
-  const pts = values.map((v, i) => {
-    const x = (i / (values.length - 1)) * w;
-    const y = h - 4 - ((v - min) / span) * (h - 8);
-    return [x, y] as const;
+  const pts = data.map((v, i) => {
+    const x = (i / (data.length - 1)) * 64;
+    const y = 20 - ((v - min) / span) * 16;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
-  const line = pts
-    .map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`)
-    .join(" ");
-  const area = `${line} L${w},${h} L0,${h} Z`;
-  return { line, area };
+  return (
+    <svg
+      width={64}
+      height={24}
+      viewBox="0 0 64 24"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0 overflow-visible"
+    >
+      <polyline
+        points={pts.join(" ")}
+        stroke="var(--strut-accent)"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 export function KpiCard({
@@ -64,32 +69,30 @@ export function KpiCard({
   progress,
   sparkline,
   footer,
+  detail,
   className,
 }: KpiCardProps) {
-  const gradId = useId();
-  const stroke = sparkStroke[tone];
-  const spark = sparkline ? buildSparkPath(sparkline, 120, 34) : null;
-
+  const subText = detail ?? footer;
   return (
     <div
       className={cn(
-        "flex flex-col justify-between rounded-2xl border border-border-hairline bg-surface-elevated p-4 strut-surface-card",
+        "flex flex-col justify-between tactile-card p-4 sm:p-5",
         className,
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           {icon ? (
             <span
               className={cn(
-                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border",
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-control",
                 iconTone[tone],
               )}
             >
               {icon}
             </span>
           ) : null}
-          <span className="truncate text-xs font-medium text-text-muted">
+          <span className="truncate text-body font-medium text-text-secondary">
             {title}
           </span>
         </div>
@@ -100,37 +103,15 @@ export function KpiCard({
 
       <div className="mt-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xl font-semibold tracking-tight tabular-nums text-text-primary sm:text-2xl">
+          <p className="text-[22px] leading-7 font-semibold tracking-[-0.03em] tabular-nums text-text-primary sm:text-[26px] sm:leading-8">
             {value}
           </p>
-          {footer ? (
-            <p className="mt-1 truncate text-[11px] text-text-muted">
-              {footer}
-            </p>
+          {subText ? (
+            <p className="mt-1 truncate text-meta text-text-muted">{subText}</p>
           ) : null}
         </div>
-        {spark?.line ? (
-          <svg
-            viewBox="0 0 120 34"
-            className="h-8 w-24 shrink-0 overflow-visible"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
-                <stop offset="100%" stopColor={stroke} stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d={spark.area} fill={`url(#${gradId})`} />
-            <path
-              d={spark.line}
-              fill="none"
-              stroke={stroke}
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+        {sparkline && sparkline.length >= 2 ? (
+          <MiniSparkline data={sparkline} />
         ) : null}
       </div>
 

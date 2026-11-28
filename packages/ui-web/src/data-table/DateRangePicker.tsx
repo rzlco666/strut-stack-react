@@ -92,7 +92,7 @@ export function DateRangePicker({
         <button
           type="button"
           onClick={() => setMonth((m) => addMonths(m, -1))}
-          className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+          className="rounded-control p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -102,7 +102,7 @@ export function DateRangePicker({
         <button
           type="button"
           onClick={() => setMonth((m) => addMonths(m, 1))}
-          className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+          className="rounded-control p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -123,9 +123,7 @@ export function DateRangePicker({
                 !isSameMonth(d, month) && "opacity-35",
                 selected && "bg-accent text-accent-foreground font-semibold",
                 !selected && inRange && "bg-accent-soft text-accent",
-                !selected &&
-                  !inRange &&
-                  "hover:bg-black/5 dark:hover:bg-white/10",
+                !selected && !inRange && "hover:bg-surface-secondary",
               )}
             >
               {format(d, "d")}

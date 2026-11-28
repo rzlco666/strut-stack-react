@@ -97,7 +97,7 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-[800px] space-y-8">
       <PageHeader
         title={t("settings.title")}
         description="Manage workspace branding, sign-up policy, and appearance."
@@ -269,7 +269,7 @@ export function SettingsPage() {
               >
                 {t("common.reset")}
               </Button>
-              <Button type="submit" pill disabled={updateMut.isPending}>
+              <Button type="submit" disabled={updateMut.isPending}>
                 {t("common.save")}
               </Button>
             </div>
