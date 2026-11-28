@@ -1,3 +1,5 @@
+export * from "./analytics";
+export * from "./approvals";
 export * from "./audit";
 export * from "./groups";
 export * from "./notifications";
@@ -6,3 +8,5 @@ export * from "./rbac";
 export * from "./records";
 export * from "./settings";
 export * from "./users";
+export * from "./webhooks";
+export * from "./workspaces";

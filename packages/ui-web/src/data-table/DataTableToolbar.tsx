@@ -1,5 +1,5 @@
+import { ArrowDownToLine, ArrowRotateLeft } from "@gravity-ui/icons";
 import type { Table } from "@tanstack/react-table";
-import { Download, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "../primitives/Badge";
 import { Button } from "../primitives/Button";
@@ -95,7 +95,7 @@ export function DataTableToolbar<TData>({
           ) : null}
           {hasFilters && onResetFilters ? (
             <Button variant="ghost" size="sm" onClick={onResetFilters}>
-              <RotateCcw className="h-3.5 w-3.5" />
+              <ArrowRotateLeft className="h-3.5 w-3.5" />
               {labels.clearFilters}
             </Button>
           ) : null}
@@ -103,7 +103,7 @@ export function DataTableToolbar<TData>({
         <div className="flex items-center gap-2">
           {onExportCsv ? (
             <Button variant="secondary" size="sm" onClick={onExportCsv}>
-              <Download className="h-3.5 w-3.5 text-text-muted" />
+              <ArrowDownToLine className="h-3.5 w-3.5 text-text-muted" />
               {labels.exportCsv}
             </Button>
           ) : null}

@@ -1,13 +1,19 @@
+import { Ellipsis, Folder, Plus } from "@gravity-ui/icons";
 import type { GroupDto } from "@strut/core";
 import {
+  AvatarGroup,
   Badge,
   Button,
   Card,
   CardContent,
   Dialog,
+  DropdownMenu,
+  EmptyState,
+  KpiCard,
+  PageHeader,
+  SearchInput,
   useToast,
 } from "@strut/ui-web";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { StateCard } from "../components/common/RouteFallbacks";
 import {
@@ -32,6 +38,7 @@ export function GroupsPage() {
   const rbacQuery = strutHooks.useRbac({ enabled: canManage });
   const deleteMut = strutHooks.useDeleteGroup();
 
+  const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<GroupDto | null>(null);
   const [managing, setManaging] = useState<GroupDto | null>(null);
@@ -49,81 +56,151 @@ export function GroupsPage() {
     );
   }
 
+  const allGroups = groupsQuery.data ?? [];
+  const groups = allGroups.filter((g) =>
+    g.name.toLowerCase().includes(search.toLowerCase()),
+  );
   const rolesMap = new Map(
     (rbacQuery.data?.roles ?? []).map((r) => [r.id, r.name]),
   );
+  const usersMap = new Map(
+    (usersQuery.data?.items ?? []).map((u) => [u.id, u.name]),
+  );
+  const totalMemberships = allGroups.reduce(
+    (acc, g) => acc + g.memberIds.length,
+    0,
+  );
+  const totalRoleGrants = allGroups.reduce(
+    (acc, g) => acc + g.roleIds.length,
+    0,
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("groups.title")}
-        </h1>
-        {canManage ? (
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            {t("groups.newGroup")}
-          </Button>
-        ) : null}
+    <div className="space-y-5">
+      <PageHeader
+        title={t("groups.title")}
+        description={`${allGroups.length} ${t("groups.title").toLowerCase()} · ${totalMemberships} ${t("groups.members").toLowerCase()}`}
+        actions={
+          canManage ? (
+            <Button
+              size="sm"
+              pill
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t("groups.newGroup")}
+            </Button>
+          ) : null
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <KpiCard
+          title={t("groups.title")}
+          value={allGroups.length}
+          tone="accent"
+        />
+        <KpiCard
+          title={t("groups.members")}
+          value={totalMemberships}
+          tone="success"
+        />
+        <KpiCard title={t("groups.roles")} value={totalRoleGrants} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {(groupsQuery.data ?? []).map((g) => (
-          <Card key={g.id}>
-            <CardContent className="space-y-3 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold">{g.name}</h2>
-                  {g.description ? (
-                    <p className="text-xs text-text-muted">{g.description}</p>
-                  ) : null}
-                </div>
-                <Badge tone="neutral">{g.memberIds.length} members</Badge>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {g.roleIds.map((rid) => (
-                  <Badge key={rid} tone="accent">
-                    {rolesMap.get(rid) ?? rid}
-                  </Badge>
-                ))}
-              </div>
-              {canManage ? (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setManaging(g)}
-                  >
-                    {t("groups.members")} & {t("groups.roles")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setEditing(g);
-                      setFormOpen(true);
-                    }}
-                  >
-                    {t("common.edit")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => setDeleteId(g.id)}
-                  >
-                    {t("common.delete")}
-                  </Button>
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder={t("common.search")}
+        className="w-64"
+      />
+
+      {groups.length === 0 ? (
+        <EmptyState title={t("common.noResults")} />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {groups.map((g) => {
+            const memberNames = g.memberIds.map((id) => ({
+              name: usersMap.get(id) ?? id,
+            }));
+            return (
+              <Card key={g.id}>
+                <CardContent className="space-y-4 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-surface-secondary text-text-secondary">
+                        <Folder className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="truncate text-sm font-semibold text-text-primary">
+                          {g.name}
+                        </h2>
+                        {g.description ? (
+                          <p className="mt-0.5 text-xs text-text-muted">
+                            {g.description}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    {canManage ? (
+                      <DropdownMenu
+                        trigger={
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={t("common.actions")}
+                          >
+                            <Ellipsis className="h-4 w-4" />
+                          </Button>
+                        }
+                        items={[
+                          {
+                            id: "manage",
+                            label: `${t("groups.members")} & ${t("groups.roles")}`,
+                            onSelect: () => setManaging(g),
+                          },
+                          {
+                            id: "edit",
+                            label: t("common.edit"),
+                            onSelect: () => {
+                              setEditing(g);
+                              setFormOpen(true);
+                            },
+                          },
+                          {
+                            id: "delete",
+                            label: t("common.delete"),
+                            destructive: true,
+                            onSelect: () => setDeleteId(g.id),
+                          },
+                        ]}
+                      />
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-hairline/60 pt-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {g.roleIds.map((rid) => (
+                        <Badge key={rid} tone="accent" dot>
+                          {rolesMap.get(rid) ?? rid}
+                        </Badge>
+                      ))}
+                    </div>
+                    {memberNames.length > 0 ? (
+                      <AvatarGroup items={memberNames} max={4} size="xs" />
+                    ) : (
+                      <span className="text-xs text-text-muted">0 members</span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       <GroupFormSheet
         open={formOpen}

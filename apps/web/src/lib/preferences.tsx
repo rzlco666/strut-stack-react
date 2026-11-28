@@ -3,28 +3,30 @@ import {
   createTranslator,
   formatCurrencyUSD,
   formatDate,
-  type Locale,
 } from "@strut/core";
-import type { AccentName, ThemeMode } from "@strut/tokens";
+import type { ThemeMode } from "@strut/tokens";
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { useStore } from "zustand";
 
-const preferencesStore = createPreferencesStore({
-  getItem: (key) => {
-    try {
-      return window.localStorage.getItem(key);
-    } catch {
-      return null;
-    }
+const preferencesStore = createPreferencesStore(
+  {
+    getItem: (key) => {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    setItem: (key, value) => {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch {
+        // ignore storage errors
+      }
+    },
   },
-  setItem: (key, value) => {
-    try {
-      window.localStorage.setItem(key, value);
-    } catch {
-      // ignore storage errors
-    }
-  },
-});
+  { theme: "dark" },
+);
 
 function resolveTheme(mode: ThemeMode): "light" | "dark" {
   if (mode !== "system") return mode;
@@ -56,6 +58,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const theme = useStore(preferencesStore, (s) => s.theme);
   const accent = useStore(preferencesStore, (s) => s.accent);
   const locale = useStore(preferencesStore, (s) => s.locale);
+  const glass = useStore(preferencesStore, (s) => s.glass);
 
   useEffect(() => {
     applyTheme(theme);
@@ -74,6 +77,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = locale;
   }, [locale]);
 
+  useEffect(() => {
+    document.documentElement.setAttribute("data-glass", glass);
+  }, [glass]);
+
   return (
     <PreferencesContext.Provider value={preferencesStore}>
       {children}
@@ -81,14 +88,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function usePreferences(): {
-  theme: ThemeMode;
-  accent: AccentName;
-  locale: Locale;
-  setTheme: (theme: ThemeMode) => void;
-  setAccent: (accent: AccentName) => void;
-  setLocale: (locale: Locale) => void;
-} {
+export function usePreferences() {
   const store = useContext(PreferencesContext);
   return useStore(store);
 }

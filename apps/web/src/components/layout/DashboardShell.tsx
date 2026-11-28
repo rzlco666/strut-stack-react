@@ -1,12 +1,24 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsExpandVertical,
+  Gear,
+  Magnifier,
+  Palette,
+} from "@gravity-ui/icons";
 import { hasPermission } from "@strut/core";
 import {
   AccentPicker,
+  AlertBanner,
   Button,
   type CommandItem,
   CommandPalette,
   cn,
   DropdownMenu,
+  GlassIntensityPicker,
+  Kbd,
   LocaleSwitcher,
+  Popover,
   StrutLogo,
   ThemeSwitcher,
   ToastProvider,
@@ -17,10 +29,10 @@ import {
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useState } from "react";
 import { queryClient, strutHooks } from "../../lib/api-client";
 import { authClient } from "../../lib/auth-client";
+import { RolePreviewProvider, useRolePreview } from "../../lib/permissions";
 import { usePreferences, useT } from "../../lib/preferences";
 import { NotificationBell } from "./NotificationBell";
 import { NAV_SECTIONS } from "./nav-config";
@@ -28,22 +40,60 @@ import { NAV_SECTIONS } from "./nav-config";
 export function DashboardShell() {
   return (
     <ToastProvider>
-      <DashboardShellInner />
+      <RolePreviewProvider>
+        <DashboardShellInner />
+      </RolePreviewProvider>
     </ToastProvider>
   );
 }
 
 function DashboardShellInner() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const { theme, setTheme, accent, setAccent, locale, setLocale } =
-    usePreferences();
+  const {
+    theme,
+    setTheme,
+    accent,
+    setAccent,
+    locale,
+    setLocale,
+    glass,
+    setGlass,
+    activeWorkspaceId,
+    setActiveWorkspaceId,
+    sidebarCollapsed: collapsed,
+    setSidebarCollapsed: setCollapsed,
+  } = usePreferences();
+  const { previewRole, setPreviewRole } = useRolePreview();
   const { t } = useT();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: me } = strutHooks.useMe();
   const { data: publicSettings } = strutHooks.usePublicSettings();
-  const permissions = me?.permissions ?? [];
+  const permissions = previewRole
+    ? previewRole.permissions
+    : (me?.permissions ?? []);
+  const canReadRecords = hasPermission(permissions, "records:read");
+  const canReadNotifs = hasPermission(permissions, "notifications:read");
+  const canReadWorkspaces = hasPermission(permissions, "workspaces:read");
+
+  const workspacesQuery = strutHooks.useWorkspaces({
+    enabled: canReadWorkspaces,
+  });
+  const activeWorkspaceName =
+    activeWorkspaceId === "all"
+      ? t("shell.allWorkspaces")
+      : (workspacesQuery.data?.find((w) => w.id === activeWorkspaceId)?.name ??
+        publicSettings?.appName ??
+        t("app.name"));
+
+  const recordsQuery = strutHooks.useRecords(
+    { page: 1, pageSize: 10 },
+    { enabled: canReadRecords },
+  );
+  const notifsQuery = strutHooks.useNotifications({ enabled: canReadNotifs });
+  const unreadCount = (notifsQuery.data ?? []).filter((n) => !n.readAt).length;
+  const totalRecords = recordsQuery.data?.total;
 
   const visibleSections = NAV_SECTIONS.map((sec) => ({
     ...sec,
@@ -61,48 +111,95 @@ function DashboardShellInner() {
     })),
   );
 
+  const activeItem = visibleSections
+    .flatMap((s) => s.items)
+    .find((item) =>
+      item.to === "/dashboard"
+        ? pathname === "/dashboard" || pathname === "/dashboard/"
+        : pathname.startsWith(item.to),
+    );
+
   const handleSignOut = async () => {
     await authClient.signOut();
     queryClient.clear();
     await navigate({ to: "/login" });
   };
 
+  const userInitial = (me?.user.name ?? "A").slice(0, 1).toUpperCase();
+
   return (
     <div className="flex min-h-screen bg-surface text-text-primary">
+      {mobileOpen ? (
+        <button
+          type="button"
+          aria-label={t("common.close")}
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+        />
+      ) : null}
       <aside
         className={cn(
-          "sticky top-0 flex h-screen shrink-0 flex-col border-r border-border-hairline strut-glass transition-all duration-200",
-          collapsed ? "w-16" : "w-60",
+          "fixed inset-y-0 left-0 z-50 flex h-screen shrink-0 flex-col glass-sidebar transition-[width,transform] duration-200 lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:h-[calc(100vh-1.5rem)] lg:rounded-[20px] lg:translate-x-0",
+          collapsed ? "w-64 lg:w-16" : "w-64 lg:w-60",
+          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         )}
       >
-        <div className="flex h-14 items-center justify-between border-b border-border-hairline px-3">
-          <Link to="/" className="flex items-center gap-2.5 overflow-hidden">
-            <StrutLogo size={22} className="shrink-0 text-accent" />
-            {!collapsed ? (
-              <span className="truncate text-sm font-semibold tracking-tight">
-                {publicSettings?.appName ?? t("app.name")}
-              </span>
-            ) : null}
-          </Link>
-          <button
-            type="button"
-            aria-label={t("nav.collapseSidebar")}
-            onClick={() => setCollapsed((c) => !c)}
-            className="rounded-lg p-1 text-text-muted hover:bg-black/5 dark:hover:bg-white/10"
-          >
-            {collapsed ? (
-              <ChevronRight className="h-4 w-4" />
-            ) : (
-              <ChevronLeft className="h-4 w-4" />
-            )}
-          </button>
+        <div className="p-2.5">
+          <DropdownMenu
+            align="start"
+            trigger={
+              <button
+                type="button"
+                className={cn(
+                  "flex w-full items-center justify-between rounded-xl border border-border-hairline bg-surface-elevated px-2.5 py-2 text-left transition-colors hover:bg-surface-secondary",
+                  collapsed && "justify-center px-0",
+                )}
+              >
+                <span className="flex items-center gap-2.5 overflow-hidden">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-surface-tertiary">
+                    <StrutLogo size={14} className="text-text-primary" />
+                  </span>
+                  {!collapsed ? (
+                    <span className="truncate text-[13px] font-medium text-text-primary">
+                      {activeWorkspaceName}
+                    </span>
+                  ) : null}
+                </span>
+                {!collapsed ? (
+                  <ChevronsExpandVertical className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                ) : null}
+              </button>
+            }
+            items={[
+              {
+                id: "ws-all",
+                label: t("shell.allWorkspaces"),
+                onSelect: () => setActiveWorkspaceId("all"),
+              },
+              ...(workspacesQuery.data ?? []).map((ws) => ({
+                id: `ws-${ws.id}`,
+                label: ws.name,
+                onSelect: () => setActiveWorkspaceId(ws.id),
+              })),
+              {
+                id: "landing",
+                label: t("common.backHome"),
+                onSelect: () => navigate({ to: "/" }),
+              },
+              {
+                id: "ds",
+                label: t("nav.designSystem"),
+                onSelect: () => navigate({ to: "/dashboard/design-system" }),
+              },
+            ]}
+          />
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto p-2.5">
+        <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-1">
           {visibleSections.map((sec) => (
-            <div key={sec.titleKey} className="space-y-1">
+            <div key={sec.titleKey} className="space-y-0.5">
               {!collapsed ? (
-                <p className="px-2.5 text-[11px] font-medium text-text-muted">
+                <p className="px-2.5 pb-1 text-[11px] font-medium text-text-muted">
                   {t(sec.titleKey)}
                 </p>
               ) : null}
@@ -112,20 +209,35 @@ function DashboardShellInner() {
                   item.to === "/dashboard"
                     ? pathname === "/dashboard" || pathname === "/dashboard/"
                     : pathname.startsWith(item.to);
+                const count =
+                  item.to === "/dashboard/data" && totalRecords
+                    ? totalRecords
+                    : item.to === "/dashboard/notifications" && unreadCount > 0
+                      ? unreadCount
+                      : undefined;
                 return (
                   <Link
                     key={item.to}
                     to={item.to}
+                    onClick={() => setMobileOpen(false)}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
+                      "flex h-9 items-center justify-between rounded-xl px-2.5 text-[13px] font-medium transition-colors",
+                      collapsed && "justify-center px-0",
                       active
-                        ? "bg-accent-soft text-accent"
-                        : "text-text-muted hover:bg-black/5 dark:hover:bg-white/8 hover:text-text-primary",
+                        ? "bg-surface-secondary text-text-primary"
+                        : "text-text-muted hover:bg-surface-elevated/70 hover:text-text-primary",
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    {!collapsed ? (
-                      <span className="truncate">{t(item.labelKey)}</span>
+                    <span className="flex items-center gap-2.5 overflow-hidden">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!collapsed ? (
+                        <span className="truncate">{t(item.labelKey)}</span>
+                      ) : null}
+                    </span>
+                    {!collapsed && count !== undefined ? (
+                      <span className="text-xs tabular-nums text-text-muted">
+                        {count}
+                      </span>
                     ) : null}
                   </Link>
                 );
@@ -133,54 +245,152 @@ function DashboardShellInner() {
             </div>
           ))}
         </nav>
+
+        <div className="flex items-center justify-between gap-2 border-t border-border-hairline/60 p-2.5">
+          <DropdownMenu
+            align="start"
+            trigger={
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1.5 py-1.5 text-left transition-colors hover:bg-surface-elevated"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-tertiary text-[11px] font-medium text-text-primary">
+                  {userInitial}
+                </span>
+                {!collapsed ? (
+                  <span className="truncate text-[13px] font-medium text-text-primary">
+                    {me?.user.name ?? "Account"}
+                  </span>
+                ) : null}
+              </button>
+            }
+            items={[
+              {
+                id: "profile",
+                label: t("nav.profile"),
+                onSelect: () => navigate({ to: "/dashboard/profile" }),
+              },
+              {
+                id: "signout",
+                label: t("nav.signOut"),
+                destructive: true,
+                onSelect: handleSignOut,
+              },
+            ]}
+          />
+          {!collapsed ? (
+            <Link
+              to="/dashboard/settings"
+              aria-label={t("nav.settings")}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-elevated hover:text-text-primary"
+            >
+              <Gear className="h-4 w-4" />
+            </Link>
+          ) : null}
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border-hairline strut-glass px-4 md:px-6">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setPaletteOpen(true)}
-            className="gap-2 text-text-muted"
-          >
-            <Search className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t("common.search")}</span>
-            <kbd className="rounded border border-border-hairline bg-surface px-1.5 py-0.5 text-[10px]">
-              Ctrl K
-            </kbd>
-          </Button>
-          <div className="flex items-center gap-2">
+        <header className="sticky top-3 z-30 mx-4 mt-3 flex h-12 items-center justify-between gap-3 rounded-2xl glass-toolbar px-4 md:mx-6">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              aria-label={t("nav.collapseSidebar")}
+              onClick={() => {
+                if (window.innerWidth < 1024) {
+                  setMobileOpen((o) => !o);
+                } else {
+                  setCollapsed(!collapsed);
+                }
+              }}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-secondary hover:text-text-primary"
+            >
+              {collapsed ? (
+                <ChevronRight className="h-4 w-4" />
+              ) : (
+                <ChevronLeft className="h-4 w-4" />
+              )}
+            </button>
+            <span className="text-[13px] font-medium text-text-primary">
+              {activeItem ? t(activeItem.labelKey) : t("nav.overview")}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="inline-flex h-8 items-center gap-2 rounded-lg border border-border-hairline bg-surface-elevated px-2.5 text-xs text-text-muted transition-colors hover:bg-surface-secondary hover:text-text-primary"
+            >
+              <Magnifier className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t("common.search")}</span>
+              <Kbd className="hidden sm:inline-flex">⌘K</Kbd>
+            </button>
             <NotificationBell />
-            <AccentPicker
-              value={accent}
-              onChange={setAccent}
-              className="hidden md:inline-flex"
-            />
-            <ThemeSwitcher value={theme} onChange={setTheme} />
-            <LocaleSwitcher value={locale} onChange={setLocale} />
-            <DropdownMenu
+            <Popover
+              align="end"
+              className="w-64 space-y-3 p-3"
               trigger={
-                <Button variant="secondary" size="sm">
-                  {me?.user.name ?? "Account"}
-                </Button>
+                <button
+                  type="button"
+                  aria-label={t("profile.preferences")}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-secondary hover:text-text-primary"
+                >
+                  <Palette className="h-4 w-4" />
+                </button>
               }
-              items={[
-                {
-                  id: "profile",
-                  label: t("nav.profile"),
-                  onSelect: () => navigate({ to: "/dashboard/profile" }),
-                },
-                {
-                  id: "signout",
-                  label: t("nav.signOut"),
-                  destructive: true,
-                  onSelect: handleSignOut,
-                },
-              ]}
-            />
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-secondary">
+                  Theme
+                </span>
+                <ThemeSwitcher value={theme} onChange={setTheme} />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-secondary">
+                  Accent
+                </span>
+                <AccentPicker value={accent} onChange={setAccent} />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-secondary">
+                  Glass
+                </span>
+                <GlassIntensityPicker value={glass} onChange={setGlass} />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-secondary">
+                  Language
+                </span>
+                <LocaleSwitcher value={locale} onChange={setLocale} />
+              </div>
+            </Popover>
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6">
+        <main className="mx-auto w-full max-w-[1280px] flex-1 space-y-4 px-4 py-6 md:px-6 md:py-6">
+          {publicSettings?.maintenanceMode ? (
+            <AlertBanner
+              tone="warning"
+              title="Maintenance mode active"
+              description="Workspace is currently in maintenance mode for non-admin users."
+            />
+          ) : null}
+          {previewRole ? (
+            <AlertBanner
+              tone="info"
+              title={`Previewing UI as role: ${previewRole.name}`}
+              description="Navigation and actions reflect this role's permissions."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setPreviewRole(null)}
+                >
+                  Exit preview
+                </Button>
+              }
+            />
+          ) : null}
           <Outlet />
         </main>
       </div>

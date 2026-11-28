@@ -1,0 +1,49 @@
+import { z } from "zod";
+
+export const WorkspacePlanSchema = z.enum(["starter", "growth", "enterprise"]);
+export const WorkspaceStatusSchema = z.enum(["active", "suspended"]);
+
+export const WorkspaceItemSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  plan: WorkspacePlanSchema,
+  domain: z.string(),
+  domainVerified: z.boolean(),
+  region: z.string(),
+  seatLimit: z.number().int(),
+  recordLimit: z.number().int(),
+  webhookLimit: z.number().int(),
+  status: WorkspaceStatusSchema,
+  usedSeats: z.number().int().default(0),
+  usedRecords: z.number().int().default(0),
+  usedWebhooks: z.number().int().default(0),
+  usedApiKeys: z.number().int().default(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const CreateWorkspaceSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(48)
+    .regex(/^[a-z0-9-]+$/),
+  plan: WorkspacePlanSchema.default("enterprise"),
+  domain: z.string().trim().min(3).max(120),
+  region: z.string().trim().min(2).max(40).default("us-east-1"),
+  seatLimit: z.number().int().min(1).max(10000).default(50),
+  recordLimit: z.number().int().min(10).max(1000000).default(5000),
+  webhookLimit: z.number().int().min(1).max(500).default(20),
+});
+
+export const UpdateWorkspaceSchema = CreateWorkspaceSchema.partial().extend({
+  domainVerified: z.boolean().optional(),
+  status: WorkspaceStatusSchema.optional(),
+});
+
+export type WorkspaceItem = z.infer<typeof WorkspaceItemSchema>;
+export type CreateWorkspaceInput = z.infer<typeof CreateWorkspaceSchema>;
+export type UpdateWorkspaceInput = z.infer<typeof UpdateWorkspaceSchema>;

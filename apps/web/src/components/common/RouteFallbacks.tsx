@@ -1,6 +1,10 @@
+import {
+  ArrowRotateLeft,
+  CircleQuestion,
+  TriangleExclamation,
+} from "@gravity-ui/icons";
 import { Button, Card, CardContent } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, FileQuestion, RefreshCw } from "lucide-react";
 import { useT } from "../../lib/preferences";
 
 export function NotFoundView() {
@@ -8,7 +12,7 @@ export function NotFoundView() {
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center p-6 text-center">
       <div className="mb-3 rounded-2xl bg-accent-soft p-3 text-accent">
-        <FileQuestion className="h-6 w-6" />
+        <CircleQuestion className="h-6 w-6" />
       </div>
       <h1 className="text-xl font-semibold text-text-primary">
         {t("common.notFoundTitle")}
@@ -36,7 +40,7 @@ export function ErrorBoundaryView({
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
       <div className="mb-3 rounded-2xl bg-destructive-soft p-3 text-destructive">
-        <AlertTriangle className="h-6 w-6" />
+        <TriangleExclamation className="h-6 w-6" />
       </div>
       <h1 className="text-lg font-semibold text-text-primary">
         {t("common.errorTitle")}
@@ -44,7 +48,7 @@ export function ErrorBoundaryView({
       <p className="mt-1 max-w-md text-sm text-text-muted">{error.message}</p>
       {reset ? (
         <Button variant="secondary" size="sm" onClick={reset} className="mt-4">
-          <RefreshCw className="h-3.5 w-3.5" />
+          <ArrowRotateLeft className="h-3.5 w-3.5" />
           {t("common.retry")}
         </Button>
       ) : null}
@@ -77,7 +81,7 @@ export function StateCard({
             onClick={onRetry}
             className="mt-4"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <ArrowRotateLeft className="h-3.5 w-3.5" />
             {retryLabel ?? "Retry"}
           </Button>
         ) : null}

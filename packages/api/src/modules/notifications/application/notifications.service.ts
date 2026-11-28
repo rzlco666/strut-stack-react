@@ -22,4 +22,8 @@ export class NotificationsService implements NotificationDispatcher {
   markAllRead(userId: string): Promise<void> {
     return this.repo.markAllRead(userId);
   }
+
+  clearRead(userId: string): Promise<void> {
+    return this.repo.clearRead?.(userId) ?? Promise.resolve();
+  }
 }

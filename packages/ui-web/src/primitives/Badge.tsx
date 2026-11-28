@@ -9,18 +9,33 @@ export type BadgeTone =
   | "destructive";
 
 const toneStyles: Record<BadgeTone, string> = {
-  neutral: "bg-surface text-text-muted border-border-hairline",
+  neutral: "bg-surface-secondary text-text-secondary border-border-hairline",
   accent: "bg-accent-soft text-accent border-accent/20",
   success: "bg-success-soft text-success border-success/20",
   warning: "bg-warning-soft text-warning border-warning/20",
   destructive: "bg-destructive-soft text-destructive border-destructive/20",
 };
 
+const dotStyles: Record<BadgeTone, string> = {
+  neutral: "bg-text-muted",
+  accent: "bg-accent",
+  success: "bg-success",
+  warning: "bg-warning",
+  destructive: "bg-destructive",
+};
+
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: BadgeTone;
+  dot?: boolean;
 }
 
-export function Badge({ tone = "neutral", className, ...props }: BadgeProps) {
+export function Badge({
+  tone = "neutral",
+  dot = false,
+  className,
+  children,
+  ...props
+}: BadgeProps) {
   return (
     <span
       className={cn(
@@ -29,9 +44,33 @@ export function Badge({ tone = "neutral", className, ...props }: BadgeProps) {
         className,
       )}
       {...props}
-    />
+    >
+      {dot ? (
+        <span className={cn("h-1.5 w-1.5 rounded-full", dotStyles[tone])} />
+      ) : null}
+      {children}
+    </span>
   );
 }
+
+const STATUS_TONE_MAP: Record<string, BadgeTone> = {
+  active: "success",
+  approved: "success",
+  delivered: "success",
+  verified: "success",
+  low: "neutral",
+  info: "neutral",
+  pending: "warning",
+  in_review: "warning",
+  warning: "warning",
+  medium: "warning",
+  suspended: "destructive",
+  rejected: "destructive",
+  failed: "destructive",
+  critical: "destructive",
+  high: "destructive",
+  changes_requested: "warning",
+};
 
 export function StatusPill({
   status,
@@ -40,18 +79,13 @@ export function StatusPill({
   status: string;
   className?: string;
 }) {
-  const tone: BadgeTone =
-    status === "active"
-      ? "success"
-      : status === "suspended" || status === "critical"
-        ? "destructive"
-        : status === "high"
-          ? "warning"
-          : "neutral";
+  const normalized = status.toLowerCase();
+  const tone: BadgeTone = STATUS_TONE_MAP[normalized] ?? "neutral";
+  const label = normalized.replace(/_/g, " ");
+  const formatted = label.charAt(0).toUpperCase() + label.slice(1);
   return (
-    <Badge tone={tone} className={cn("capitalize", className)}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {status}
+    <Badge tone={tone} dot className={className}>
+      {formatted}
     </Badge>
   );
 }

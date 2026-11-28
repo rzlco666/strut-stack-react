@@ -136,6 +136,68 @@ export const strutApiClient: StrutApiClient = {
     apiRequest(`/api/notifications/${id}/read`, { method: "POST" }),
   markAllNotificationsRead: () =>
     apiRequest("/api/notifications/read-all", { method: "POST" }),
+  clearReadNotifications: () =>
+    apiRequest("/api/notifications/read", { method: "DELETE" }),
+  listRecordComments: (recordId) =>
+    apiRequest(`/api/records/${recordId}/comments`),
+  createRecordComment: (recordId, input) =>
+    apiRequest(`/api/records/${recordId}/comments`, jsonInit("POST", input)),
+  listSavedViews: () => apiRequest("/api/records/views"),
+  createSavedView: (input) =>
+    apiRequest("/api/records/views", jsonInit("POST", input)),
+  deleteSavedView: (id) =>
+    apiRequest(`/api/records/views/${id}`, { method: "DELETE" }),
+  importRecords: (input) =>
+    apiRequest("/api/records/import", jsonInit("POST", input)),
+  bulkUserStatus: (input) =>
+    apiRequest("/api/users/bulk-status", jsonInit("POST", input)),
+  cloneRole: (id) =>
+    apiRequest(`/api/rbac/roles/${id}/clone`, { method: "POST" }),
+  listApiKeys: () => apiRequest("/api/settings/api-keys"),
+  createApiKey: (input) =>
+    apiRequest("/api/settings/api-keys", jsonInit("POST", input)),
+  revokeApiKey: (id) =>
+    apiRequest(`/api/settings/api-keys/${id}`, { method: "DELETE" }),
+  revokeOtherSessions: () =>
+    apiRequest("/api/profile/sessions", { method: "DELETE" }),
+  getNotificationPrefs: () => apiRequest("/api/profile/notification-prefs"),
+  updateNotificationPrefs: (input) =>
+    apiRequest("/api/profile/notification-prefs", jsonInit("PATCH", input)),
+  listWorkspaces: () => apiRequest("/api/workspaces"),
+  createWorkspace: (input) =>
+    apiRequest("/api/workspaces", jsonInit("POST", input)),
+  updateWorkspace: (id, input) =>
+    apiRequest(`/api/workspaces/${id}`, jsonInit("PATCH", input)),
+  listApprovals: (params) =>
+    apiRequest(`/api/approvals${toQueryString(params ?? {})}`),
+  createApproval: (input) =>
+    apiRequest("/api/approvals", jsonInit("POST", input)),
+  decideApproval: (id, input) =>
+    apiRequest(`/api/approvals/${id}/decide`, jsonInit("POST", input)),
+  listWebhooks: (workspaceId) =>
+    apiRequest(
+      `/api/webhooks${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`,
+    ),
+  createWebhook: (input) =>
+    apiRequest("/api/webhooks", jsonInit("POST", input)),
+  updateWebhook: (id, input) =>
+    apiRequest(`/api/webhooks/${id}`, jsonInit("PATCH", input)),
+  deleteWebhook: (id) =>
+    apiRequest(`/api/webhooks/${id}`, { method: "DELETE" }),
+  rotateWebhookSecret: (id) =>
+    apiRequest(`/api/webhooks/${id}/rotate-secret`, { method: "POST" }),
+  sendTestWebhook: (id) =>
+    apiRequest(`/api/webhooks/${id}/test`, { method: "POST" }),
+  listWebhookDeliveries: (endpointId) =>
+    apiRequest(`/api/webhooks/${endpointId}/deliveries`),
+  replayWebhookDelivery: (deliveryId) =>
+    apiRequest(`/api/webhooks/deliveries/${deliveryId}/replay`, {
+      method: "POST",
+    }),
+  getOverviewAnalytics: (params) =>
+    apiRequest(`/api/analytics/overview${toQueryString(params)}`),
+  simulateRbac: (input) =>
+    apiRequest("/api/rbac/simulate", jsonInit("POST", input)),
 };
 
 export const strutHooks = createStrutHooks(strutApiClient);

@@ -78,6 +78,8 @@ export function toRecordDto(r: typeof records.$inferSelect): StrutRecord {
     status: r.status as StrutRecord["status"],
     priority: r.priority as StrutRecord["priority"],
     category: r.category as StrutRecord["category"],
+    tags: r.tags ?? [],
+    dueDate: r.dueDate ? r.dueDate.toISOString() : null,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };

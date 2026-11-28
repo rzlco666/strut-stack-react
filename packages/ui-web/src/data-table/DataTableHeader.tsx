@@ -1,5 +1,5 @@
+import { ArrowDown, ArrowUp, ChevronsExpandVertical } from "@gravity-ui/icons";
 import { flexRender, type HeaderGroup } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { cn } from "../foundation/cn";
 
 export function DataTableHeader<TData>({
@@ -8,46 +8,49 @@ export function DataTableHeader<TData>({
   headerGroups: HeaderGroup<TData>[];
 }) {
   return (
-    <thead className="sticky top-0 z-20 strut-glass border-b border-border-hairline">
+    <thead className="sticky top-0 z-20 bg-surface-secondary/70 backdrop-blur-md border-b border-border-hairline">
       {headerGroups.map((hg) => (
         <tr key={hg.id}>
           {hg.headers.map((header) => {
             const canSort = header.column.getCanSort();
             const sorted = header.column.getIsSorted();
             const pinned = header.column.getIsPinned();
+            const leftOffset =
+              pinned === "left" ? header.column.getStart("left") : undefined;
             return (
               <th
                 key={header.id}
-                style={{ width: header.getSize() }}
+                style={{ width: header.getSize(), left: leftOffset }}
                 className={cn(
                   "relative select-none px-3 py-2.5 text-left text-xs font-semibold text-text-muted",
-                  pinned && "sticky left-0 z-30 bg-surface-elevated",
+                  pinned && "sticky z-30 bg-surface-elevated",
                 )}
               >
-                {header.isPlaceholder ? null : (
+                {header.isPlaceholder ? null : canSort ? (
                   <button
                     type="button"
-                    disabled={!canSort}
                     onClick={header.column.getToggleSortingHandler()}
-                    className={cn(
-                      "inline-flex items-center gap-1",
-                      canSort && "hover:text-text-primary cursor-pointer",
-                    )}
+                    className="inline-flex cursor-pointer items-center gap-1 hover:text-text-primary"
                   >
                     {flexRender(
                       header.column.columnDef.header,
                       header.getContext(),
                     )}
-                    {canSort ? (
-                      sorted === "asc" ? (
-                        <ArrowUp className="h-3 w-3 text-accent" />
-                      ) : sorted === "desc" ? (
-                        <ArrowDown className="h-3 w-3 text-accent" />
-                      ) : (
-                        <ArrowUpDown className="h-3 w-3 opacity-40" />
-                      )
-                    ) : null}
+                    {sorted === "asc" ? (
+                      <ArrowUp className="h-3 w-3 text-accent" />
+                    ) : sorted === "desc" ? (
+                      <ArrowDown className="h-3 w-3 text-accent" />
+                    ) : (
+                      <ChevronsExpandVertical className="h-3 w-3 opacity-45" />
+                    )}
                   </button>
+                ) : (
+                  <div className="inline-flex items-center gap-1">
+                    {flexRender(
+                      header.column.columnDef.header,
+                      header.getContext(),
+                    )}
+                  </div>
                 )}
                 {header.column.getCanResize() ? (
                   <hr

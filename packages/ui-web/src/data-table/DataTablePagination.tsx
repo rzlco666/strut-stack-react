@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@gravity-ui/icons";
 import { Button } from "../primitives/Button";
 import { Select } from "../primitives/Select";
 
@@ -8,6 +8,7 @@ export interface DataTablePaginationProps {
   pageCount: number;
   total: number;
   rowsPerPageLabel?: string;
+  totalLabel?: string;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
 }
@@ -18,12 +19,15 @@ export function DataTablePagination({
   pageCount,
   total,
   rowsPerPageLabel = "Rows per page",
+  totalLabel = "total",
   onPageChange,
   onPageSizeChange,
 }: DataTablePaginationProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 pt-3 text-xs text-text-muted tabular-nums">
-      <span>{total} total</span>
+      <span>
+        {total} {totalLabel}
+      </span>
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           <span>{rowsPerPageLabel}</span>
@@ -33,6 +37,7 @@ export function DataTablePagination({
             options={[
               { value: "10", label: "10" },
               { value: "15", label: "15" },
+              { value: "20", label: "20" },
               { value: "25", label: "25" },
               { value: "50", label: "50" },
             ]}

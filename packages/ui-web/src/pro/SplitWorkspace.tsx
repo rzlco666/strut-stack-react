@@ -1,0 +1,92 @@
+import { Xmark } from "@gravity-ui/icons";
+import type { ReactNode } from "react";
+import { cn } from "../foundation/cn";
+import { Sheet } from "../primitives/Sheet";
+
+export interface SplitWorkspaceProps {
+  children: ReactNode;
+  inspector?: ReactNode;
+  inspectorOpen: boolean;
+  onInspectorOpenChange: (open: boolean) => void;
+  inspectorTitle?: string;
+  inspectorDescription?: string;
+  className?: string;
+}
+
+export function SplitWorkspace({
+  children,
+  inspector,
+  inspectorOpen,
+  onInspectorOpenChange,
+  inspectorTitle = "Inspector",
+  inspectorDescription,
+  className,
+}: SplitWorkspaceProps) {
+  const showDocked = Boolean(inspector && inspectorOpen);
+
+  return (
+    <div className={cn("flex min-w-0 items-start gap-5", className)}>
+      <div className="min-w-0 flex-1 space-y-5">{children}</div>
+      {showDocked ? (
+        <aside
+          aria-label={inspectorTitle}
+          className="hidden xl:flex xl:w-[390px] xl:shrink-0 xl:flex-col tactile-card sticky top-20 max-h-[calc(100vh-6.5rem)] overflow-hidden"
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
+            <div className="min-w-0">
+              <h2 className="truncate text-[14px] font-semibold text-text-primary">
+                {inspectorTitle}
+              </h2>
+              {inspectorDescription ? (
+                <p className="mt-0.5 truncate text-xs text-text-muted">
+                  {inspectorDescription}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => onInspectorOpenChange(false)}
+              aria-label="Close inspector"
+              className="rounded-lg p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary transition-colors"
+            >
+              <Xmark className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-5 strut-scrollbar">
+            {inspector}
+          </div>
+        </aside>
+      ) : null}
+      {inspector ? (
+        <div className="xl:hidden">
+          <Sheet
+            open={inspectorOpen}
+            onOpenChange={onInspectorOpenChange}
+            title={inspectorTitle}
+            description={inspectorDescription}
+            size="md"
+          >
+            {inspector}
+          </Sheet>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function InspectorSection({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn("space-y-2.5", className)}>
+      <h3 className="text-xs font-medium text-text-muted">{title}</h3>
+      {children}
+    </section>
+  );
+}

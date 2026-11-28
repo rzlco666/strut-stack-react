@@ -1,17 +1,22 @@
+import { Ellipsis, Plus } from "@gravity-ui/icons";
 import type { UserStatus, UserSummary } from "@strut/core";
 import {
+  Avatar,
   Badge,
   Button,
   Card,
-  CardContent,
+  DropdownMenu,
+  EmptyState,
+  KpiCard,
+  PageHeader,
   SearchInput,
-  Select,
+  SegmentedControl,
   StatusPill,
   useToast,
 } from "@strut/ui-web";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { StateCard } from "../components/common/RouteFallbacks";
+import { UserDetailSheet } from "../components/users/UserDetailSheet";
 import {
   ResetPasswordDialog,
   UserAssignSheet,
@@ -22,22 +27,23 @@ import { ForbiddenView, useHasPermission } from "../lib/permissions";
 import { useT } from "../lib/preferences";
 
 export function UsersPage() {
-  const { t } = useT();
+  const { t, formatDate } = useT();
   const { toast } = useToast();
   const canRead = useHasPermission("users:read");
   const canManage = useHasPermission("users:manage");
 
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<string>("all");
+  const [status, setStatus] = useState<"all" | "active" | "suspended">("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<UserSummary | null>(null);
+  const [detailUser, setDetailUser] = useState<UserSummary | null>(null);
   const [assignUser, setAssignUser] = useState<UserSummary | null>(null);
   const [resetUser, setResetUser] = useState<UserSummary | null>(null);
 
   const usersQuery = strutHooks.useUsers(
     {
       search: search || undefined,
-      status: status === "all" ? undefined : (status as UserStatus),
+      status: status === "all" ? undefined : status,
     },
     { enabled: canRead },
   );
@@ -57,6 +63,13 @@ export function UsersPage() {
     );
   }
 
+  const users = usersQuery.data?.items ?? [];
+  const total = usersQuery.data?.total ?? users.length;
+  const activeCount = users.filter((u) => u.status === "active").length;
+  const suspendedCount = users.filter((u) => u.status === "suspended").length;
+  const activePct =
+    users.length > 0 ? Math.round((activeCount / users.length) * 100) : 0;
+
   const toggleStatus = (u: UserSummary) => {
     const next: UserStatus = u.status === "active" ? "suspended" : "active";
     statusMut.mutate(
@@ -73,34 +86,53 @@ export function UsersPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("users.title")}
-        </h1>
-        {canManage ? (
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            {t("users.newUser")}
-          </Button>
-        ) : null}
+    <div className="space-y-5">
+      <PageHeader
+        title={t("users.title")}
+        description={`${total} ${t("users.title").toLowerCase()} · ${activeCount} ${t("status.active").toLowerCase()}`}
+        actions={
+          canManage ? (
+            <Button
+              size="sm"
+              pill
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t("users.newUser")}
+            </Button>
+          ) : null
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <KpiCard title={t("users.title")} value={total} tone="accent" />
+        <KpiCard
+          title={t("status.active")}
+          value={`${activePct}%`}
+          tone="success"
+          progress={{ value: activePct, tone: "success" }}
+          footer={`${activeCount} / ${users.length}`}
+        />
+        <KpiCard
+          title={t("status.suspended")}
+          value={suspendedCount}
+          tone={suspendedCount > 0 ? "destructive" : "neutral"}
+        />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchInput
           value={search}
           onChange={setSearch}
           placeholder={t("common.search")}
           className="w-64"
         />
-        <Select
+        <SegmentedControl
           value={status}
-          onValueChange={setStatus}
+          onChange={setStatus}
           options={[
             { value: "all", label: t("common.all") },
             { value: "active", label: t("status.active") },
@@ -109,74 +141,139 @@ export function UsersPage() {
         />
       </div>
 
-      <Card>
-        <CardContent className="divide-y divide-border-hairline p-0">
-          {(usersQuery.data?.items ?? []).map((u) => (
-            <div
-              key={u.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">{u.name}</span>
-                  <StatusPill status={u.status} />
-                </div>
-                <p className="text-xs text-text-muted">{u.email}</p>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {u.roles.map((r) => (
-                    <Badge key={r.id} tone="accent">
-                      {r.name}
-                    </Badge>
-                  ))}
-                  {u.groups.map((g) => (
-                    <Badge key={g.id} tone="neutral">
-                      {g.name}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-              {canManage ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setEditing(u);
-                      setFormOpen(true);
-                    }}
+      {users.length === 0 ? (
+        <EmptyState title={t("common.noResults")} />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-[13px]">
+              <thead className="border-b border-border-hairline bg-surface-secondary/60 text-left text-xs font-medium text-text-muted">
+                <tr>
+                  <th className="px-4 py-2.5">{t("auth.name")}</th>
+                  <th className="px-4 py-2.5">{t("records.colStatus")}</th>
+                  <th className="px-4 py-2.5">{t("nav.rbac")}</th>
+                  <th className="px-4 py-2.5">{t("records.colCreated")}</th>
+                  {canManage ? (
+                    <th className="px-4 py-2.5 text-right">
+                      {t("common.actions")}
+                    </th>
+                  ) : null}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-hairline">
+                {users.map((u) => (
+                  <tr
+                    key={u.id}
+                    className="transition-colors hover:bg-surface-secondary/45"
                   >
-                    {t("common.edit")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setAssignUser(u)}
-                  >
-                    {t("users.assignRoles")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setResetUser(u)}
-                  >
-                    {t("users.resetPassword")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={u.status === "active" ? "destructive" : "primary"}
-                    onClick={() => toggleStatus(u)}
-                  >
-                    {u.status === "active"
-                      ? t("users.suspend")
-                      : t("users.activate")}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setDetailUser(u)}
+                        className="flex items-center gap-3 text-left"
+                      >
+                        <Avatar
+                          name={u.name}
+                          size="sm"
+                          status={u.status === "active" ? "online" : "offline"}
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-text-primary hover:underline">
+                            {u.name}
+                          </p>
+                          <p className="truncate text-xs text-text-muted">
+                            {u.email}
+                          </p>
+                        </div>
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusPill status={u.status} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {u.roles.map((r) => (
+                          <Badge key={r.id} tone="accent" dot>
+                            {r.name}
+                          </Badge>
+                        ))}
+                        {u.groups.map((g) => (
+                          <Badge key={g.id} tone="neutral">
+                            {g.name}
+                          </Badge>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs tabular-nums text-text-muted">
+                      {formatDate(u.createdAt)}
+                    </td>
+                    {canManage ? (
+                      <td className="px-4 py-3 text-right">
+                        <DropdownMenu
+                          trigger={
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={t("common.actions")}
+                            >
+                              <Ellipsis className="h-4 w-4" />
+                            </Button>
+                          }
+                          items={[
+                            {
+                              id: "inspect",
+                              label: t("nav.profile"),
+                              onSelect: () => setDetailUser(u),
+                            },
+                            {
+                              id: "edit",
+                              label: t("common.edit"),
+                              onSelect: () => {
+                                setEditing(u);
+                                setFormOpen(true);
+                              },
+                            },
+                            {
+                              id: "assign",
+                              label: t("users.assignRoles"),
+                              onSelect: () => setAssignUser(u),
+                            },
+                            {
+                              id: "reset",
+                              label: t("users.resetPassword"),
+                              onSelect: () => setResetUser(u),
+                            },
+                            {
+                              id: "status",
+                              label:
+                                u.status === "active"
+                                  ? t("users.suspend")
+                                  : t("users.activate"),
+                              destructive: u.status === "active",
+                              onSelect: () => toggleStatus(u),
+                            },
+                          ]}
+                        />
+                      </td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
+      <UserDetailSheet
+        user={detailUser}
+        onClose={() => setDetailUser(null)}
+        canManage={canManage}
+        onEdit={(u) => {
+          setEditing(u);
+          setFormOpen(true);
+        }}
+        onAssign={(u) => setAssignUser(u)}
+      />
       <UserFormSheet
         open={formOpen}
         onOpenChange={setFormOpen}

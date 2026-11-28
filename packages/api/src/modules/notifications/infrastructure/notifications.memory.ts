@@ -35,4 +35,10 @@ export class MemoryNotificationsRepository implements NotificationsRepository {
       if (n.userId === userId && !n.readAt) n.readAt = now;
     }
   }
+
+  async clearRead(userId: string): Promise<void> {
+    this.store.notifications = this.store.notifications.filter(
+      (n) => !(n.userId === userId && n.readAt),
+    );
+  }
 }

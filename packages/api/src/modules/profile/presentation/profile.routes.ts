@@ -1,6 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
 import {
   ChangePasswordInputSchema,
+  UpdateNotificationPrefsInputSchema,
   UpdateProfileInputSchema,
 } from "@strut/core";
 import { Hono } from "hono";
@@ -15,8 +16,12 @@ export function createProfileRoutes(repo: ProfileRepository) {
     requirePermission("profile:manage"),
     zValidator("json", UpdateProfileInputSchema),
     async (c) => {
+      const body = c.req.valid("json");
       return c.json(
-        await repo.updateName(c.get("authUser").id, c.req.valid("json").name),
+        await repo.updateName(c.get("authUser").id, body.name, {
+          department: body.department,
+          jobTitle: body.jobTitle,
+        }),
       );
     },
   );
@@ -47,6 +52,34 @@ export function createProfileRoutes(repo: ProfileRepository) {
     async (c) => {
       await repo.revokeSession(c.get("authUser").id, c.req.param("id"));
       return c.json({ success: true });
+    },
+  );
+
+  app.delete("/sessions", requirePermission("profile:manage"), async (c) => {
+    const u = c.get("authUser");
+    await repo.revokeOtherSessions(u.id, u.sessionId);
+    return c.json({ success: true });
+  });
+
+  app.get(
+    "/notification-prefs",
+    requirePermission("profile:manage"),
+    async (c) => {
+      return c.json(await repo.getNotificationPrefs(c.get("authUser").id));
+    },
+  );
+
+  app.patch(
+    "/notification-prefs",
+    requirePermission("profile:manage"),
+    zValidator("json", UpdateNotificationPrefsInputSchema),
+    async (c) => {
+      return c.json(
+        await repo.updateNotificationPrefs(
+          c.get("authUser").id,
+          c.req.valid("json"),
+        ),
+      );
     },
   );
 

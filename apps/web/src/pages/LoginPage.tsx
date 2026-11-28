@@ -95,10 +95,10 @@ function LoginForm() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-surface p-4">
-      <div className="mb-6 flex w-full max-w-md items-center justify-between">
+      <div className="mb-6 flex w-full max-w-[400px] items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
-          <StrutLogo size={22} className="text-accent" />
-          <span className="text-sm font-semibold">
+          <StrutLogo size={20} className="text-text-primary" />
+          <span className="text-sm font-semibold tracking-tight text-text-primary">
             {settings?.appName ?? t("app.name")}
           </span>
         </Link>
@@ -108,7 +108,7 @@ function LoginForm() {
         </div>
       </div>
 
-      <Card className="w-full max-w-md">
+      <Card className="w-full max-w-[400px]">
         <CardHeader className="space-y-3">
           {allowSignUp ? (
             <SegmentedControl
@@ -181,7 +181,7 @@ function LoginForm() {
                 {error}
               </p>
             ) : null}
-            <Button type="submit" disabled={pending} className="w-full">
+            <Button type="submit" pill disabled={pending} className="w-full">
               {pending
                 ? activeTab === "signin"
                   ? t("auth.signingIn")

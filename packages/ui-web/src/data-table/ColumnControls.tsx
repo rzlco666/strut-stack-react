@@ -1,5 +1,5 @@
+import { Pin, Sliders } from "@gravity-ui/icons";
 import type { Table } from "@tanstack/react-table";
-import { Columns3, Pin } from "lucide-react";
 import { Button } from "../primitives/Button";
 import { Checkbox } from "../primitives/Checkbox";
 import { Popover } from "../primitives/Popover";
@@ -16,7 +16,7 @@ export function ColumnControls<TData>({
       align="end"
       trigger={
         <Button variant="secondary" size="sm" className="gap-1.5">
-          <Columns3 className="h-3.5 w-3.5 text-text-muted" />
+          <Sliders className="h-3.5 w-3.5 text-text-muted" />
           <span>{label}</span>
         </Button>
       }

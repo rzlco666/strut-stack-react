@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import {
   AssignUserGroupsInputSchema,
   AssignUserRolesInputSchema,
+  BulkUserStatusInputSchema,
   CreateUserInputSchema,
   ResetUserPasswordInputSchema,
   UpdateUserInputSchema,
@@ -29,6 +30,22 @@ export function createUsersRoutes(service: UsersService) {
         await service.create(c.get("authUser"), c.req.valid("json")),
         201,
       );
+    },
+  );
+
+  app.post(
+    "/bulk-status",
+    requirePermission("users:manage"),
+    zValidator("json", BulkUserStatusInputSchema),
+    async (c) => {
+      const actor = c.get("authUser");
+      const { ids, status } = c.req.valid("json");
+      let affected = 0;
+      for (const id of ids) {
+        await service.setStatus(actor, id, status);
+        affected += 1;
+      }
+      return c.json({ affected });
     },
   );
 

@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+export const AUDIT_SEVERITIES = ["info", "warning", "critical"] as const;
+export const AuditSeveritySchema = z.enum(AUDIT_SEVERITIES);
+export type AuditSeverity = z.infer<typeof AuditSeveritySchema>;
+
 export const AuditLogEntrySchema = z.object({
   id: z.string(),
   actorId: z.string().nullable(),
@@ -7,6 +11,8 @@ export const AuditLogEntrySchema = z.object({
   action: z.string(),
   resource: z.string(),
   targetId: z.string().nullable(),
+  severity: AuditSeveritySchema.default("info"),
+  ipAddress: z.string().nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.string(),
 });
@@ -16,6 +22,7 @@ export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>;
 export const AuditQuerySchema = z.object({
   resource: z.string().trim().optional().catch(undefined),
   action: z.string().trim().optional().catch(undefined),
+  severity: AuditSeveritySchema.optional().catch(undefined),
   actorId: z.string().trim().optional().catch(undefined),
   search: z.string().trim().max(120).optional().catch(undefined),
   dateFrom: z

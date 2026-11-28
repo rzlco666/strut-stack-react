@@ -2,10 +2,14 @@ export const STORAGE_KEYS = {
   theme: "strut-theme",
   accent: "strut-accent",
   locale: "strut-locale",
+  glass: "strut-glass",
 } as const;
 
 export const THEMES = ["light", "dark", "system"] as const;
 export type ThemeMode = (typeof THEMES)[number];
+
+export const GLASS_MODES = ["subtle", "liquid", "spatial"] as const;
+export type GlassIntensity = (typeof GLASS_MODES)[number];
 
 export const ACCENTS = [
   "blue",

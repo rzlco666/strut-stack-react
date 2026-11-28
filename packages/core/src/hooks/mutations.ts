@@ -1,9 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
   BulkRecordActionInput,
+  BulkUserStatusInput,
   ChangePasswordInput,
+  CreateApiKeyInput,
+  CreateCommentInput,
   CreateRecordInput,
+  CreateSavedViewInput,
+  ImportRecordsInput,
   UpdateAppSettingsInput,
+  UpdateNotificationPrefsInput,
   UpdateProfileInput,
   UpdateRecordInput,
 } from "../schemas";
@@ -85,12 +91,112 @@ export function createMutationHooks(client: StrutApiClient) {
           qc.invalidateQueries({ queryKey: strutKeys.notifications }),
       });
     },
+    useClearReadNotifications: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: () => client.clearReadNotifications(),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.notifications }),
+      });
+    },
+    useCreateRecordComment: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: ({
+          recordId,
+          input,
+        }: {
+          recordId: string;
+          input: CreateCommentInput;
+        }) => client.createRecordComment(recordId, input),
+        onSuccess: (_, vars) =>
+          qc.invalidateQueries({
+            queryKey: strutKeys.recordComments(vars.recordId),
+          }),
+      });
+    },
+    useCreateSavedView: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (input: CreateSavedViewInput) =>
+          client.createSavedView(input),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.savedViews }),
+      });
+    },
+    useDeleteSavedView: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (id: string) => client.deleteSavedView(id),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.savedViews }),
+      });
+    },
+    useImportRecords: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (input: ImportRecordsInput) => client.importRecords(input),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: ["strut", "records"] }),
+      });
+    },
+    useBulkUserStatus: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (input: BulkUserStatusInput) =>
+          client.bulkUserStatus(input),
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: ["strut", "users"] });
+          qc.invalidateQueries({ queryKey: strutKeys.me });
+        },
+      });
+    },
+    useCloneRole: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (id: string) => client.cloneRole(id),
+        onSuccess: () => qc.invalidateQueries({ queryKey: strutKeys.rbac }),
+      });
+    },
+    useCreateApiKey: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (input: CreateApiKeyInput) => client.createApiKey(input),
+        onSuccess: () => qc.invalidateQueries({ queryKey: strutKeys.apiKeys }),
+      });
+    },
+    useRevokeApiKey: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (id: string) => client.revokeApiKey(id),
+        onSuccess: () => qc.invalidateQueries({ queryKey: strutKeys.apiKeys }),
+      });
+    },
+    useRevokeOtherSessions: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: () => client.revokeOtherSessions(),
+        onSuccess: () => qc.invalidateQueries({ queryKey: strutKeys.sessions }),
+      });
+    },
+    useUpdateNotificationPrefs: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (input: UpdateNotificationPrefsInput) =>
+          client.updateNotificationPrefs(input),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.notificationPrefs }),
+      });
+    },
   };
 }
+
+import { createEnterpriseMutationHooks } from "./mutations-enterprise";
 
 export function createStrutHooks(client: StrutApiClient) {
   return {
     ...createQueryHooks(client),
     ...createMutationHooks(client),
+    ...createEnterpriseMutationHooks(client),
   };
 }

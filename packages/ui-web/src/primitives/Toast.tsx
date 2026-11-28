@@ -1,5 +1,5 @@
 import { Toast as BaseToast } from "@base-ui/react/toast";
-import { X } from "lucide-react";
+import { Xmark } from "@gravity-ui/icons";
 import type { ReactNode } from "react";
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -23,11 +23,11 @@ function ToastList() {
         <BaseToast.Root
           key={toast.id}
           toast={toast}
-          className="strut-glass flex items-start justify-between gap-3 rounded-2xl border border-black/8 dark:border-white/10 p-4 shadow-xl"
+          className="glass-overlay flex items-start justify-between gap-3 rounded-2xl p-3.5"
         >
           <BaseToast.Content className="space-y-0.5">
             {toast.title ? (
-              <BaseToast.Title className="text-sm font-medium text-text-primary" />
+              <BaseToast.Title className="text-[13px] font-medium text-text-primary" />
             ) : null}
             {toast.description ? (
               <BaseToast.Description className="text-xs text-text-muted" />
@@ -37,7 +37,7 @@ function ToastList() {
             aria-label="Close"
             className="rounded-md p-1 text-text-muted hover:text-text-primary"
           >
-            <X className="h-3.5 w-3.5" />
+            <Xmark className="h-3.5 w-3.5" />
           </BaseToast.Close>
         </BaseToast.Root>
       ))}
@@ -45,10 +45,16 @@ function ToastList() {
   );
 }
 
+export type ToastTone = "default" | "success" | "warning" | "destructive";
+
 export function useToast() {
   const manager = BaseToast.useToastManager();
   return {
-    toast: (opts: { title: string; description?: string }) =>
-      manager.add({ title: opts.title, description: opts.description }),
+    toast: (opts: { title: string; description?: string; tone?: ToastTone }) =>
+      manager.add({
+        title: opts.title,
+        description: opts.description,
+        type: opts.tone,
+      }),
   };
 }

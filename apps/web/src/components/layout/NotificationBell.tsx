@@ -1,6 +1,6 @@
+import { Bell, Check } from "@gravity-ui/icons";
 import type { TranslationKey } from "@strut/core";
 import { Button, Popover } from "@strut/ui-web";
-import { Bell, CheckCheck } from "lucide-react";
 import { strutHooks } from "../../lib/api-client";
 import { useHasPermission } from "../../lib/permissions";
 import { useT } from "../../lib/preferences";
@@ -26,13 +26,11 @@ export function NotificationBell() {
         <button
           type="button"
           aria-label={t("nav.notifications")}
-          className="relative inline-flex h-8 w-8 items-center justify-center rounded-xl border border-border-hairline bg-surface-elevated text-text-primary hover:bg-surface"
+          className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-secondary hover:text-text-primary"
         >
           <Bell className="h-4 w-4" />
           {unread > 0 ? (
-            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-accent-foreground tabular-nums">
-              {unread}
-            </span>
+            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-accent" />
           ) : null}
         </button>
       }
@@ -48,7 +46,7 @@ export function NotificationBell() {
             onClick={() => markAll.mutate()}
             className="h-7 px-2 text-xs"
           >
-            <CheckCheck className="h-3.5 w-3.5" />
+            <Check className="h-3.5 w-3.5" />
             {t("common.markAllRead")}
           </Button>
         ) : null}

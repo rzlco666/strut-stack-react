@@ -1,5 +1,6 @@
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
-import { Check } from "lucide-react";
+import { Check } from "@gravity-ui/icons";
+import { useId } from "react";
 import { cn } from "../foundation/cn";
 
 export interface CheckboxProps {
@@ -19,23 +20,34 @@ export function Checkbox({
   label,
   className,
 }: CheckboxProps) {
+  const id = useId();
   return (
-    <div className={cn("inline-flex items-center gap-2", className)}>
+    <label
+      htmlFor={id}
+      className={cn(
+        "inline-flex cursor-pointer items-center gap-2",
+        disabled && "cursor-not-allowed opacity-60",
+        className,
+      )}
+    >
       <BaseCheckbox.Root
+        id={id}
         checked={checked}
         indeterminate={indeterminate}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
         aria-label={label}
-        className="flex h-4 w-4 cursor-pointer items-center justify-center rounded-md border border-black/15 dark:border-white/20 bg-surface-elevated text-accent-foreground data-[checked]:bg-accent data-[checked]:border-accent disabled:opacity-50"
+        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border border-border-strong bg-field text-accent-foreground data-[checked]:bg-accent data-[checked]:border-accent"
       >
         <BaseCheckbox.Indicator>
-          <Check className="h-3 w-3 stroke-[2.5]" />
+          <Check className="h-3 w-3" />
         </BaseCheckbox.Indicator>
       </BaseCheckbox.Root>
       {label ? (
-        <span className="text-sm text-text-primary">{label}</span>
+        <span className="text-[13px] text-text-primary select-none">
+          {label}
+        </span>
       ) : null}
-    </div>
+    </label>
   );
 }

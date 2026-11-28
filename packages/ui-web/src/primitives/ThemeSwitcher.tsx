@@ -1,5 +1,11 @@
-import { ACCENTS, type AccentName, type ThemeMode } from "@strut/tokens";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Display, Moon, Sun } from "@gravity-ui/icons";
+import {
+  ACCENTS,
+  type AccentName,
+  GLASS_MODES,
+  type GlassIntensity,
+  type ThemeMode,
+} from "@strut/tokens";
 import { useEffect } from "react";
 import { cn } from "../foundation/cn";
 
@@ -51,13 +57,13 @@ export function ThemeSwitcher({
   const modes: { value: ThemeMode; icon: typeof Sun; label: string }[] = [
     { value: "light", icon: Sun, label: "Light theme" },
     { value: "dark", icon: Moon, label: "Dark theme" },
-    { value: "system", icon: Monitor, label: "System theme" },
+    { value: "system", icon: Display, label: "System theme" },
   ];
 
   return (
     <div
       className={cn(
-        "inline-flex items-center rounded-xl bg-surface p-1 border border-border-hairline",
+        "inline-flex items-center rounded-full bg-surface-secondary p-1 border border-border-hairline",
         className,
       )}
     >
@@ -71,9 +77,9 @@ export function ThemeSwitcher({
             aria-label={m.label}
             onClick={() => onChange(m.value)}
             className={cn(
-              "rounded-lg p-1.5 transition-colors",
+              "rounded-full p-1.5 transition-colors",
               active
-                ? "bg-surface-elevated text-text-primary shadow-xs"
+                ? "bg-surface-tertiary text-text-primary strut-surface-button"
                 : "text-text-muted hover:text-text-primary",
             )}
           >
@@ -109,15 +115,52 @@ export function AccentPicker({
           key={acc}
           type="button"
           aria-label={`Accent ${acc}`}
-          data-accent={acc}
+          data-accent-swatch={acc}
           onClick={() => onChange(acc)}
           className={cn(
-            "h-5 w-5 rounded-full bg-accent transition-transform",
+            "h-5 w-5 rounded-full transition-transform",
             value === acc
               ? "ring-2 ring-text-primary ring-offset-2 ring-offset-surface scale-110"
               : "opacity-80 hover:opacity-100",
           )}
         />
+      ))}
+    </div>
+  );
+}
+
+export interface GlassIntensityPickerProps {
+  value: GlassIntensity;
+  onChange: (glass: GlassIntensity) => void;
+  className?: string;
+}
+
+export function GlassIntensityPicker({
+  value,
+  onChange,
+  className,
+}: GlassIntensityPickerProps) {
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center rounded-full bg-surface-secondary p-1 border border-border-hairline",
+        className,
+      )}
+    >
+      {GLASS_MODES.map((g) => (
+        <button
+          key={g}
+          type="button"
+          onClick={() => onChange(g)}
+          className={cn(
+            "rounded-full px-2.5 py-1 text-[11px] font-medium capitalize transition-colors",
+            value === g
+              ? "bg-surface-tertiary text-text-primary strut-surface-button"
+              : "text-text-muted hover:text-text-primary",
+          )}
+        >
+          {g}
+        </button>
       ))}
     </div>
   );

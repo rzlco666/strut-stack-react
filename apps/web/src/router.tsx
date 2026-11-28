@@ -151,12 +151,42 @@ const designSystemRoute = createRoute({
   ),
 });
 
+const workspacesRoute = createRoute({
+  getParentRoute: () => dashboardRoute,
+  path: "/workspaces",
+  component: lazyRouteComponent(
+    () => import("./pages/WorkspacesPage"),
+    "WorkspacesPage",
+  ),
+});
+
+const approvalsRoute = createRoute({
+  getParentRoute: () => dashboardRoute,
+  path: "/approvals",
+  component: lazyRouteComponent(
+    () => import("./pages/ApprovalsPage"),
+    "ApprovalsPage",
+  ),
+});
+
+const webhooksRoute = createRoute({
+  getParentRoute: () => dashboardRoute,
+  path: "/webhooks",
+  component: lazyRouteComponent(
+    () => import("./pages/WebhooksPage"),
+    "WebhooksPage",
+  ),
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
   dashboardRoute.addChildren([
     overviewRoute,
     dataRoute,
+    workspacesRoute,
+    approvalsRoute,
+    webhooksRoute,
     usersRoute,
     groupsRoute,
     rbacRoute,

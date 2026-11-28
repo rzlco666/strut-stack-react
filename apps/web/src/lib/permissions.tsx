@@ -1,35 +1,52 @@
+import { ShieldExclamation } from "@gravity-ui/icons";
 import { hasPermission } from "@strut/core";
 import { Button } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
-import { ShieldAlert } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { strutHooks } from "./api-client";
 import { useT } from "./preferences";
 
-export function useHasPermission(permission: string): boolean {
-  const { data } = strutHooks.useMe();
-  return hasPermission(data?.permissions ?? [], permission);
+interface RolePreviewState {
+  previewRole: { id: string; name: string; permissions: string[] } | null;
+  setPreviewRole: (
+    role: { id: string; name: string; permissions: string[] } | null,
+  ) => void;
 }
 
-export function PermissionGate({
-  permission,
-  fallback = null,
-  children,
-}: {
-  permission: string;
-  fallback?: ReactNode;
-  children: ReactNode;
-}) {
-  const allowed = useHasPermission(permission);
-  return allowed ? children : fallback;
+const RolePreviewContext = createContext<RolePreviewState>({
+  previewRole: null,
+  setPreviewRole: () => {},
+});
+
+export function RolePreviewProvider({ children }: { children: ReactNode }) {
+  const [previewRole, setPreviewRole] =
+    useState<RolePreviewState["previewRole"]>(null);
+  return (
+    <RolePreviewContext.Provider value={{ previewRole, setPreviewRole }}>
+      {children}
+    </RolePreviewContext.Provider>
+  );
+}
+
+export function useRolePreview() {
+  return useContext(RolePreviewContext);
+}
+
+export function useHasPermission(permission: string): boolean {
+  const { data } = strutHooks.useMe();
+  const { previewRole } = useRolePreview();
+  const perms = previewRole
+    ? previewRole.permissions
+    : (data?.permissions ?? []);
+  return hasPermission(perms, permission);
 }
 
 export function ForbiddenView() {
   const { t } = useT();
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center text-center p-6">
+    <div className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center">
       <div className="mb-3 rounded-2xl bg-destructive-soft p-3 text-destructive">
-        <ShieldAlert className="h-6 w-6" />
+        <ShieldExclamation className="h-6 w-6" />
       </div>
       <h2 className="text-lg font-semibold text-text-primary">
         {t("common.forbiddenTitle")}

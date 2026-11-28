@@ -45,7 +45,7 @@ export function renderWebPage(spec: CrudSpec): string {
 import { ${uiImports} } from "@strut/ui-web";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, TrashBin } from "@gravity-ui/icons";
 import { useMemo, useState } from "react";
 import { StateCard } from "../components/common/RouteFallbacks";
 import { ${pascal}FormSheet } from "../components/${s}/${pascal}FormSheet";
@@ -80,7 +80,7 @@ export function ${pascal}Page() {
   const columns = useMemo<ColumnDef<${pascal}, unknown>[]>(() => [
     { id: "select", header: ({ table }) => <Checkbox checked={table.getIsAllPageRowsSelected()} indeterminate={table.getIsSomePageRowsSelected()} onCheckedChange={(v) => table.toggleAllPageRowsSelected(v)} />, cell: ({ row }) => <Checkbox checked={row.getIsSelected()} onCheckedChange={(v) => row.toggleSelected(v)} /> },
 ${spec.fields.map((f) => colDef(f, camel)).join("\n")}
-    { id: "actions", header: t("common.actions"), cell: ({ row }) => (<div className="flex gap-1">{canUpdate ? <Button size="sm" variant="ghost" onClick={() => { setEditing(row.original); setSheetOpen(true); }}><Pencil className="h-3.5 w-3.5" /></Button> : null}{canDelete ? <Button size="sm" variant="ghost" onClick={() => setDeleteIds({ ids: [row.original.id] })}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button> : null}</div>) },
+    { id: "actions", header: t("common.actions"), cell: ({ row }) => (<div className="flex gap-1">{canUpdate ? <Button size="sm" variant="ghost" onClick={() => { setEditing(row.original); setSheetOpen(true); }}><Pencil className="h-3.5 w-3.5" /></Button> : null}{canDelete ? <Button size="sm" variant="ghost" onClick={() => setDeleteIds({ ids: [row.original.id] })}><TrashBin className="h-3.5 w-3.5 text-destructive" /></Button> : null}</div>) },
   ], [t, canUpdate, canDelete${hasMoney ? ", formatCurrencyUSD" : ""}${hasDate ? ", formatDate" : ""}]);
 
   if (!canRead) return <ForbiddenView />;

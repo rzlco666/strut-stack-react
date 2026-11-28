@@ -43,6 +43,9 @@ export interface DataTableProps<TData> {
   bulkActions?: (selectedRows: TData[], clear: () => void) => ReactNode;
   locale?: "en" | "id";
   labels?: Partial<DataTableLabels>;
+  getRowId?: (row: TData, index: number) => string;
+  selectedRowId?: string | null;
+  onRowClick?: (row: TData) => void;
 }
 
 export function DataTable<TData>({
@@ -70,6 +73,9 @@ export function DataTable<TData>({
   bulkActions,
   locale = "en",
   labels: customLabels,
+  getRowId,
+  selectedRowId,
+  onRowClick,
 }: DataTableProps<TData>) {
   const labels = { ...defaultDataTableLabels, ...customLabels };
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
@@ -77,6 +83,7 @@ export function DataTable<TData>({
   const table = useReactTable({
     data,
     columns,
+    getRowId,
     state: { sorting, rowSelection },
     manualSorting: true,
     manualPagination: true,
@@ -117,44 +124,64 @@ export function DataTable<TData>({
       {isLoading ? (
         <DataTableSkeleton columns={columns.length} />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-black/8 dark:border-white/10 bg-surface-elevated">
-          <table className="w-full border-collapse text-sm">
+        <div className="overflow-x-auto rounded-2xl border border-border-hairline bg-surface-elevated strut-surface-card">
+          <table className="w-full border-collapse text-[13px] tabular-nums">
             <DataTableHeader headerGroups={table.getHeaderGroups()} />
             <tbody className="divide-y divide-border-hairline">
               {table.getRowModel().rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={columns.length}
-                    className="py-10 text-center text-sm text-text-muted"
+                    className="py-10 text-center text-[13px] text-text-muted"
                   >
                     {labels.noResults}
                   </td>
                 </tr>
               ) : (
-                table.getRowModel().rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="hover:bg-black/2 dark:hover:bg-white/4 transition-colors"
-                  >
-                    {row.getVisibleCells().map((cell) => {
-                      const pinned = cell.column.getIsPinned();
-                      return (
-                        <td
-                          key={cell.id}
-                          className={cn(
-                            "px-3 py-2.5 text-text-primary",
-                            pinned && "sticky left-0 z-10 bg-surface-elevated",
-                          )}
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))
+                table.getRowModel().rows.map((row) => {
+                  const isActive =
+                    selectedRowId !== undefined &&
+                    selectedRowId !== null &&
+                    row.id === selectedRowId;
+                  return (
+                    <tr
+                      key={row.id}
+                      onClick={
+                        onRowClick ? () => onRowClick(row.original) : undefined
+                      }
+                      className={cn(
+                        "transition-colors",
+                        onRowClick && "cursor-pointer",
+                        isActive
+                          ? "bg-accent-soft/45"
+                          : "hover:bg-surface-secondary/55",
+                      )}
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        const pinned = cell.column.getIsPinned();
+                        const leftOffset =
+                          pinned === "left"
+                            ? cell.column.getStart("left")
+                            : undefined;
+                        return (
+                          <td
+                            key={cell.id}
+                            style={{ left: leftOffset }}
+                            className={cn(
+                              "px-3 py-2.5 text-text-primary",
+                              pinned && "sticky z-10 bg-surface-elevated",
+                            )}
+                          >
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

@@ -49,4 +49,13 @@ export class DrizzleNotificationsRepository implements NotificationsRepository {
         and(eq(notifications.userId, userId), isNull(notifications.readAt)),
       );
   }
+
+  async clearRead(userId: string): Promise<void> {
+    const { isNotNull } = await import("drizzle-orm");
+    await this.db
+      .delete(notifications)
+      .where(
+        and(eq(notifications.userId, userId), isNotNull(notifications.readAt)),
+      );
+  }
 }

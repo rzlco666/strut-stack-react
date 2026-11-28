@@ -2,9 +2,25 @@ import { z } from "zod";
 
 export const UpdateProfileInputSchema = z.object({
   name: z.string().trim().min(2).max(100),
+  department: z.string().trim().max(80).nullable().optional(),
+  jobTitle: z.string().trim().max(80).nullable().optional(),
 });
 
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
+
+export const NotificationPrefsSchema = z.object({
+  securityAlerts: z.boolean(),
+  recordUpdates: z.boolean(),
+  roleChanges: z.boolean(),
+  systemDigest: z.boolean(),
+});
+export type NotificationPrefs = z.infer<typeof NotificationPrefsSchema>;
+
+export const UpdateNotificationPrefsInputSchema =
+  NotificationPrefsSchema.partial();
+export type UpdateNotificationPrefsInput = z.infer<
+  typeof UpdateNotificationPrefsInputSchema
+>;
 
 export const ChangePasswordInputSchema = z.object({
   currentPassword: z.string().min(1),

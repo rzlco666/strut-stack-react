@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light" data-accent="blue">
+<html lang="en" data-theme="dark" data-accent="blue" data-glass="liquid">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -13,12 +13,14 @@
       try {
         const r = document.documentElement;
         const t = localStorage.getItem("strut-theme");
-        const d = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme:dark)").matches);
+        const d = t === "light" ? false : t === "system" ? matchMedia("(prefers-color-scheme:dark)").matches : true;
         r.setAttribute("data-theme", d ? "dark" : "light");
         const a = localStorage.getItem("strut-accent");
         if (a === "blue" || a === "graphite" || a === "indigo" || a === "emerald" || a === "orange") r.setAttribute("data-accent", a);
         const l = localStorage.getItem("strut-locale");
         if (l === "id" || l === "en") r.lang = l;
+        const g = localStorage.getItem("strut-glass");
+        if (g === "subtle" || g === "liquid" || g === "spatial") r.setAttribute("data-glass", g);
       } catch {}
     </script>
   </head>

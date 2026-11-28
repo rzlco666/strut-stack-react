@@ -102,6 +102,48 @@ export const DEFAULT_PERMISSIONS: readonly PermissionDefinition[] = [
     action: "manage",
     description: "Manage own profile and sessions",
   },
+  {
+    code: "workspaces:read",
+    resource: "workspaces",
+    action: "read",
+    description: "View workspaces and quotas",
+  },
+  {
+    code: "workspaces:manage",
+    resource: "workspaces",
+    action: "manage",
+    description: "Create and update workspaces",
+  },
+  {
+    code: "approvals:read",
+    resource: "approvals",
+    action: "read",
+    description: "View approval workflows",
+  },
+  {
+    code: "approvals:create",
+    resource: "approvals",
+    action: "create",
+    description: "Submit approval requests",
+  },
+  {
+    code: "approvals:decide",
+    resource: "approvals",
+    action: "decide",
+    description: "Approve or reject governance requests",
+  },
+  {
+    code: "webhooks:read",
+    resource: "webhooks",
+    action: "read",
+    description: "View webhook endpoints and deliveries",
+  },
+  {
+    code: "webhooks:manage",
+    resource: "webhooks",
+    action: "manage",
+    description: "Manage webhook endpoints and secrets",
+  },
   // @strut:gen:permissions
 ] as const;
 

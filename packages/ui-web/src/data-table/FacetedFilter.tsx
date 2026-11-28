@@ -1,4 +1,4 @@
-import { PlusCircle } from "lucide-react";
+import { CirclePlus } from "@gravity-ui/icons";
 import { Badge } from "../primitives/Badge";
 import { Button } from "../primitives/Button";
 import { Checkbox } from "../primitives/Checkbox";
@@ -29,7 +29,7 @@ export function FacetedFilter({
     <Popover
       trigger={
         <Button variant="secondary" size="sm" className="gap-1.5 border-dashed">
-          <PlusCircle className="h-3.5 w-3.5 text-text-muted" />
+          <CirclePlus className="h-3.5 w-3.5 text-text-muted" />
           <span>{title}</span>
           {selected.length > 0 ? (
             <Badge tone="accent" className="px-1.5 py-0 text-[10px]">

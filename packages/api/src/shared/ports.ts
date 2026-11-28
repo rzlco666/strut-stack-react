@@ -12,7 +12,11 @@ export interface AuthContextUser {
 }
 
 export interface AuditLogger {
-  log(entry: Omit<AuditLogEntry, "id" | "createdAt">): Promise<void>;
+  log(
+    entry: Omit<AuditLogEntry, "id" | "createdAt" | "severity"> & {
+      severity?: AuditLogEntry["severity"];
+    },
+  ): Promise<void>;
 }
 
 export interface NotificationDispatcher {

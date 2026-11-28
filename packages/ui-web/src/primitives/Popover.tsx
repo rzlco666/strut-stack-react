@@ -1,5 +1,5 @@
 import { Popover as BasePopover } from "@base-ui/react/popover";
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { cn } from "../foundation/cn";
 
 export interface PopoverProps {
@@ -21,15 +21,19 @@ export function Popover({
 }: PopoverProps) {
   return (
     <BasePopover.Root open={open} onOpenChange={onOpenChange}>
-      <BasePopover.Trigger
-        nativeButton={false}
-        render={<span className="inline-flex">{trigger}</span>}
-      />
+      {isValidElement(trigger) ? (
+        <BasePopover.Trigger render={trigger} />
+      ) : (
+        <BasePopover.Trigger
+          nativeButton={false}
+          render={<span className="inline-flex">{trigger}</span>}
+        />
+      )}
       <BasePopover.Portal>
         <BasePopover.Positioner align={align} sideOffset={6} className="z-50">
           <BasePopover.Popup
             className={cn(
-              "strut-glass rounded-2xl border border-black/8 dark:border-white/10 p-3 shadow-xl text-text-primary",
+              "glass-overlay rounded-2xl p-3 text-text-primary",
               className,
             )}
           >

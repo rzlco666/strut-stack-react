@@ -1,5 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import type { AuditQuery, RecordsQuery, UsersQuery } from "../schemas";
+import type {
+  AnalyticsRange,
+  AuditQuery,
+  RecordsQuery,
+  UsersQuery,
+} from "../schemas";
 import type { StrutApiClient } from "./client";
 
 export const strutKeys = {
@@ -12,7 +17,20 @@ export const strutKeys = {
   audit: (q: Partial<AuditQuery>) => ["strut", "audit", q] as const,
   settings: ["strut", "settings"] as const,
   publicSettings: ["strut", "settings", "public"] as const,
+  apiKeys: ["strut", "settings", "api-keys"] as const,
   notifications: ["strut", "notifications"] as const,
+  notificationPrefs: ["strut", "profile", "notification-prefs"] as const,
+  recordComments: (id: string) => ["strut", "records", id, "comments"] as const,
+  savedViews: ["strut", "records", "views"] as const,
+  workspaces: ["strut", "workspaces"] as const,
+  approvals: (q?: { status?: string; workspaceId?: string }) =>
+    ["strut", "approvals", q ?? {}] as const,
+  webhooks: (workspaceId?: string) =>
+    ["strut", "webhooks", workspaceId ?? "all"] as const,
+  webhookDeliveries: (endpointId: string) =>
+    ["strut", "webhooks", endpointId, "deliveries"] as const,
+  overviewAnalytics: (range: AnalyticsRange, workspaceId?: string) =>
+    ["strut", "analytics", "overview", range, workspaceId ?? "all"] as const,
 };
 
 export interface QueryOpts {
@@ -79,6 +97,66 @@ export function createQueryHooks(client: StrutApiClient) {
       useQuery({
         queryKey: strutKeys.notifications,
         queryFn: () => client.listNotifications(),
+        enabled: opts?.enabled,
+      }),
+    useRecordComments: (recordId: string, opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.recordComments(recordId),
+        queryFn: () => client.listRecordComments(recordId),
+        enabled: opts?.enabled,
+      }),
+    useSavedViews: (opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.savedViews,
+        queryFn: () => client.listSavedViews(),
+        enabled: opts?.enabled,
+      }),
+    useApiKeys: (opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.apiKeys,
+        queryFn: () => client.listApiKeys(),
+        enabled: opts?.enabled,
+      }),
+    useNotificationPrefs: (opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.notificationPrefs,
+        queryFn: () => client.getNotificationPrefs(),
+        enabled: opts?.enabled,
+      }),
+    useWorkspaces: (opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.workspaces,
+        queryFn: () => client.listWorkspaces(),
+        enabled: opts?.enabled,
+      }),
+    useApprovals: (
+      params?: { status?: string; workspaceId?: string },
+      opts?: QueryOpts,
+    ) =>
+      useQuery({
+        queryKey: strutKeys.approvals(params),
+        queryFn: () => client.listApprovals(params),
+        enabled: opts?.enabled,
+      }),
+    useWebhooks: (workspaceId?: string, opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.webhooks(workspaceId),
+        queryFn: () => client.listWebhooks(workspaceId),
+        enabled: opts?.enabled,
+      }),
+    useWebhookDeliveries: (endpointId: string, opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.webhookDeliveries(endpointId),
+        queryFn: () => client.listWebhookDeliveries(endpointId),
+        enabled: opts?.enabled,
+      }),
+    useOverviewAnalytics: (
+      params: { range: AnalyticsRange; workspaceId?: string },
+      opts?: QueryOpts,
+    ) =>
+      useQuery({
+        queryKey: strutKeys.overviewAnalytics(params.range, params.workspaceId),
+        queryFn: () => client.getOverviewAnalytics(params),
         enabled: opts?.enabled,
       }),
   };

@@ -1,3 +1,4 @@
+import { Ellipsis } from "@gravity-ui/icons";
 import type { StrutRecord, TranslationKey } from "@strut/core";
 import {
   Badge,
@@ -7,7 +8,6 @@ import {
   StatusPill,
 } from "@strut/ui-web";
 import type { ColumnDef } from "@tanstack/react-table";
-import { MoreHorizontal } from "lucide-react";
 
 export function buildRecordColumns(opts: {
   t: (k: TranslationKey) => string;
@@ -155,7 +155,7 @@ export function buildRecordColumns(opts: {
                 size="sm"
                 aria-label={t("common.actions")}
               >
-                <MoreHorizontal className="h-4 w-4" />
+                <Ellipsis className="h-4 w-4" />
               </Button>
             }
           />

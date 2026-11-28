@@ -1,3 +1,4 @@
+import { Calendar, ChevronLeft, ChevronRight } from "@gravity-ui/icons";
 import {
   addMonths,
   eachDayOfInterval,
@@ -12,7 +13,6 @@ import {
   subDays,
 } from "date-fns";
 import { enUS, id as idLocale } from "date-fns/locale";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { cn } from "../foundation/cn";
 import { Button } from "../primitives/Button";

@@ -11,6 +11,8 @@ import {
 import { type ApiEnv, parseEnv } from "./lib/env";
 import { handleApiError } from "./lib/errors";
 import { createCorsMiddleware, createCsrfOriginGuard } from "./lib/middleware";
+import { createAnalyticsRoutes } from "./modules/analytics/analytics.routes";
+import { createApprovalsRoutes } from "./modules/approvals/approvals.routes";
 import { AuditService } from "./modules/audit/application/audit.service";
 import { DrizzleAuditRepository } from "./modules/audit/infrastructure/audit.drizzle";
 import { MemoryAuditRepository } from "./modules/audit/infrastructure/audit.memory";
@@ -41,6 +43,8 @@ import { UsersService } from "./modules/users/application/users.service";
 import { DrizzleUsersRepository } from "./modules/users/infrastructure/users.drizzle";
 import { MemoryUsersRepository } from "./modules/users/infrastructure/users.memory";
 import { createUsersRoutes } from "./modules/users/presentation/users.routes";
+import { createWebhooksRoutes } from "./modules/webhooks/webhooks.routes";
+import { createWorkspacesRoutes } from "./modules/workspaces/workspaces.routes";
 import { MemoryStore } from "./shared/memory-store";
 
 export interface AppDeps {
@@ -125,6 +129,8 @@ export function createApp(deps: AppDeps = {}) {
       appName: s.appName,
       tagline: s.tagline,
       allowPublicSignUp: s.allowPublicSignUp,
+      glassIntensity: s.glassIntensity,
+      maintenanceMode: s.maintenanceMode,
     });
   });
 
@@ -162,11 +168,18 @@ export function createApp(deps: AppDeps = {}) {
     "/groups",
     createGroupsRoutes(groupsRepo, auditService, notifService),
   );
-  api.route("/rbac", createRbacRoutes(rbacRepo, auditService));
+  api.route("/rbac", createRbacRoutes(rbacRepo, auditService, store));
   api.route("/profile", createProfileRoutes(profileRepo));
   api.route("/audit", createAuditRoutes(auditService));
   api.route("/settings", createSettingsRoutes(settingsRepo, auditService));
   api.route("/notifications", createNotificationsRoutes(notifService));
+  api.route("/workspaces", createWorkspacesRoutes(store, db, auditService));
+  api.route(
+    "/approvals",
+    createApprovalsRoutes(store, db, auditService, notifService),
+  );
+  api.route("/webhooks", createWebhooksRoutes(store, db, auditService));
+  api.route("/analytics", createAnalyticsRoutes(store));
   // @strut:gen:api-modules
 
   app.route("/api", api);

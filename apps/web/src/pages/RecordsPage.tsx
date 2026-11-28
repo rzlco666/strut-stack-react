@@ -1,3 +1,4 @@
+import { Plus } from "@gravity-ui/icons";
 import {
   RECORD_CATEGORIES,
   RECORD_PRIORITIES,
@@ -10,13 +11,18 @@ import {
   DataTable,
   Dialog,
   exportToCsv,
+  KpiCard,
+  PageHeader,
+  SegmentedControl,
+  Tabs,
   useToast,
 } from "@strut/ui-web";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { StateCard } from "../components/common/RouteFallbacks";
+import { RecordDetailSheet } from "../components/records/RecordDetailSheet";
 import { RecordFormSheet } from "../components/records/RecordFormSheet";
+import { RecordsKanban } from "../components/records/RecordsKanban";
 import { buildRecordColumns } from "../components/records/records-columns";
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
 import { ForbiddenView, useHasPermission } from "../lib/permissions";
@@ -37,7 +43,9 @@ export function RecordsPage() {
   const updateMut = strutHooks.useUpdateRecord();
   const bulkMut = strutHooks.useBulkRecords();
 
+  const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [detailRecord, setDetailRecord] = useState<StrutRecord | null>(null);
   const [editing, setEditing] = useState<StrutRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     ids: string[];
@@ -97,6 +105,12 @@ export function RecordsPage() {
   }
 
   const data = query.data;
+  const activeTab =
+    search.status?.length === 1
+      ? (search.status[0] ?? "all")
+      : search.priority?.includes("high")
+        ? "high"
+        : "all";
   const facets = [
     {
       id: "status",
@@ -151,158 +165,266 @@ export function RecordsPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {t("records.title")}
-          </h1>
-          <p className="text-xs text-text-muted">{t("records.subtitle")}</p>
-        </div>
-        {canCreate ? (
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setSheetOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            {t("records.newRecord")}
-          </Button>
-        ) : null}
-      </div>
-
-      <DataTable
-        data={data?.items ?? []}
-        columns={columns}
-        total={data?.total ?? 0}
-        page={data?.page ?? search.page ?? 1}
-        pageSize={data?.pageSize ?? search.pageSize ?? 15}
-        pageCount={data?.pageCount ?? 1}
-        isLoading={query.isLoading}
-        locale={locale}
-        search={search.search ?? ""}
-        onSearchChange={(v) => setSearch({ search: v || undefined }, true)}
-        sorting={apiToSorting(search.sort ?? ["createdAt.desc"])}
-        onSortingChange={(s) => setSearch({ sort: sortingToApi(s) })}
-        onPageChange={(page) => setSearch({ page })}
-        onPageSizeChange={(pageSize) =>
-          setSearch({ pageSize: pageSize as 10 | 15 | 25 | 50 }, true)
-        }
-        facets={facets}
-        facetValues={{
-          status: search.status ?? [],
-          priority: search.priority ?? [],
-          category: search.category ?? [],
-        }}
-        onFacetChange={(id, vals) =>
-          setSearch(
-            {
-              [id]: vals.length > 0 ? vals : undefined,
-            } as Partial<RecordsQuery>,
-            true,
-          )
-        }
-        dateFrom={search.dateFrom}
-        dateTo={search.dateTo}
-        onDateRangeChange={(r) =>
-          setSearch({ dateFrom: r.dateFrom, dateTo: r.dateTo }, true)
-        }
-        onResetFilters={() =>
-          navigate({
-            search: {
-              page: 1,
-              pageSize: search.pageSize,
-              sort: ["createdAt.desc"],
-            },
-          })
-        }
-        onExportCsv={(selected) => {
-          const rows = (
-            selected.length > 0 ? selected : (data?.items ?? [])
-          ).map((r) => [
-            r.code,
-            r.title,
-            r.status,
-            r.priority,
-            r.category,
-            (r.amountCents / 100).toFixed(2),
-            r.ownerName,
-            r.createdAt,
-          ]);
-          exportToCsv(
-            "records.csv",
-            [
-              "Code",
-              "Title",
-              "Status",
-              "Priority",
-              "Category",
-              "USD",
-              "Owner",
-              "Created",
-            ],
-            rows,
-          );
-        }}
-        labels={{
-          searchPlaceholder: t("table.searchPlaceholder"),
-          clearFilters: t("table.clearFilters"),
-          columns: t("table.columns"),
-          exportCsv: t("table.exportCsv"),
-          noResults: t("common.noResults"),
-          rowsPerPage: t("table.rowsPerPage"),
-          selected: t("table.selected"),
-        }}
-        bulkActions={(selected, clear) => (
-          <>
-            {canUpdate ? (
-              <>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    handleBulk(
-                      selected.map((r) => r.id),
-                      "setStatus",
-                      clear,
-                      "active",
-                    )
-                  }
-                >
-                  {t("common.activate")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    handleBulk(
-                      selected.map((r) => r.id),
-                      "archive",
-                      clear,
-                    )
-                  }
-                >
-                  {t("common.archive")}
-                </Button>
-              </>
-            ) : null}
-            {canDelete ? (
+    <div className="space-y-5">
+      <PageHeader
+        title={t("records.title")}
+        description={t("records.subtitle")}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: "table", label: "Table" },
+                { value: "kanban", label: "Kanban" },
+              ]}
+            />
+            {canCreate ? (
               <Button
                 size="sm"
-                variant="destructive"
-                onClick={() =>
-                  setDeleteTarget({
-                    ids: selected.map((r) => r.id),
-                    clear,
-                  })
-                }
+                pill
+                onClick={() => {
+                  setEditing(null);
+                  setSheetOpen(true);
+                }}
               >
-                {t("common.delete")}
+                <Plus className="h-3.5 w-3.5" />
+                {t("records.newRecord")}
               </Button>
             ) : null}
-          </>
-        )}
+          </div>
+        }
+        tabs={
+          <Tabs
+            value={activeTab}
+            variant="underline"
+            onChange={(v) => {
+              if (v === "all") {
+                setSearch({ status: undefined, priority: undefined }, true);
+              } else if (v === "high") {
+                setSearch(
+                  { status: undefined, priority: ["high", "critical"] },
+                  true,
+                );
+              } else {
+                setSearch(
+                  {
+                    status: [v as "active" | "draft" | "archived"],
+                    priority: undefined,
+                  },
+                  true,
+                );
+              }
+            }}
+            items={[
+              { value: "all", label: t("common.all"), count: data?.total ?? 0 },
+              {
+                value: "active",
+                label: t("status.active"),
+                count: data?.facets.status.active ?? 0,
+              },
+              {
+                value: "high",
+                label: t("priority.high"),
+                count:
+                  (data?.facets.priority.high ?? 0) +
+                  (data?.facets.priority.critical ?? 0),
+              },
+              {
+                value: "draft",
+                label: t("status.draft"),
+                count: data?.facets.status.draft ?? 0,
+              },
+              {
+                value: "archived",
+                label: t("status.archived"),
+                count: data?.facets.status.archived ?? 0,
+              },
+            ]}
+          />
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <KpiCard
+          title={t("overview.totalRecords")}
+          value={data?.total ?? 0}
+          tone="accent"
+        />
+        <KpiCard
+          title={t("overview.activeRecords")}
+          value={data?.summary.activeCount ?? 0}
+          tone="success"
+        />
+        <KpiCard
+          title={t("priority.high")}
+          value={
+            (data?.facets.priority.high ?? 0) +
+            (data?.facets.priority.critical ?? 0)
+          }
+          tone="warning"
+        />
+        <KpiCard
+          title={t("overview.totalValue")}
+          value={formatCurrencyUSD(data?.summary.totalAmountCents ?? 0)}
+        />
+      </div>
+
+      {viewMode === "kanban" ? (
+        <RecordsKanban
+          items={data?.items ?? []}
+          canUpdate={canUpdate}
+          onSelect={(r) => setDetailRecord(r)}
+          onMoveStatus={(r, next) =>
+            updateMut.mutate(
+              { id: r.id, input: { status: next } },
+              { onSuccess: () => toast({ title: t("common.updated") }) },
+            )
+          }
+        />
+      ) : (
+        <DataTable
+          data={data?.items ?? []}
+          columns={columns}
+          total={data?.total ?? 0}
+          page={data?.page ?? search.page ?? 1}
+          pageSize={data?.pageSize ?? search.pageSize ?? 15}
+          pageCount={data?.pageCount ?? 1}
+          isLoading={query.isLoading}
+          locale={locale}
+          search={search.search ?? ""}
+          onSearchChange={(v) => setSearch({ search: v || undefined }, true)}
+          sorting={apiToSorting(search.sort ?? ["createdAt.desc"])}
+          onSortingChange={(s) => setSearch({ sort: sortingToApi(s) })}
+          onPageChange={(page) => setSearch({ page })}
+          onPageSizeChange={(pageSize) =>
+            setSearch({ pageSize: pageSize as 10 | 15 | 25 | 50 }, true)
+          }
+          facets={facets}
+          facetValues={{
+            status: search.status ?? [],
+            priority: search.priority ?? [],
+            category: search.category ?? [],
+          }}
+          onFacetChange={(id, vals) =>
+            setSearch(
+              {
+                [id]: vals.length > 0 ? vals : undefined,
+              } as Partial<RecordsQuery>,
+              true,
+            )
+          }
+          dateFrom={search.dateFrom}
+          dateTo={search.dateTo}
+          onDateRangeChange={(r) =>
+            setSearch({ dateFrom: r.dateFrom, dateTo: r.dateTo }, true)
+          }
+          onResetFilters={() =>
+            navigate({
+              search: {
+                page: 1,
+                pageSize: search.pageSize,
+                sort: ["createdAt.desc"],
+              },
+            })
+          }
+          onExportCsv={(selected) => {
+            const rows = (
+              selected.length > 0 ? selected : (data?.items ?? [])
+            ).map((r) => [
+              r.code,
+              r.title,
+              r.status,
+              r.priority,
+              r.category,
+              (r.amountCents / 100).toFixed(2),
+              r.ownerName,
+              r.createdAt,
+            ]);
+            exportToCsv(
+              "records.csv",
+              [
+                "Code",
+                "Title",
+                "Status",
+                "Priority",
+                "Category",
+                "USD",
+                "Owner",
+                "Created",
+              ],
+              rows,
+            );
+          }}
+          labels={{
+            searchPlaceholder: t("table.searchPlaceholder"),
+            clearFilters: t("table.clearFilters"),
+            columns: t("table.columns"),
+            exportCsv: t("table.exportCsv"),
+            noResults: t("common.noResults"),
+            rowsPerPage: t("table.rowsPerPage"),
+            selected: t("table.selected"),
+          }}
+          bulkActions={(selected, clear) => (
+            <>
+              {canUpdate ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      handleBulk(
+                        selected.map((r) => r.id),
+                        "setStatus",
+                        clear,
+                        "active",
+                      )
+                    }
+                  >
+                    {t("common.activate")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      handleBulk(
+                        selected.map((r) => r.id),
+                        "archive",
+                        clear,
+                      )
+                    }
+                  >
+                    {t("common.archive")}
+                  </Button>
+                </>
+              ) : null}
+              {canDelete ? (
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() =>
+                    setDeleteTarget({
+                      ids: selected.map((r) => r.id),
+                      clear,
+                    })
+                  }
+                >
+                  {t("common.delete")}
+                </Button>
+              ) : null}
+            </>
+          )}
+        />
+      )}
+
+      <RecordDetailSheet
+        record={detailRecord}
+        onClose={() => setDetailRecord(null)}
+        canUpdate={canUpdate}
+        onEdit={(r) => {
+          setEditing(r);
+          setSheetOpen(true);
+        }}
       />
 
       <RecordFormSheet

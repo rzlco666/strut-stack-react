@@ -1,6 +1,7 @@
-import { Search, X } from "lucide-react";
+import { Magnifier, Xmark } from "@gravity-ui/icons";
 import type { InputHTMLAttributes } from "react";
 import { cn } from "../foundation/cn";
+import { Kbd } from "./Kbd";
 
 export interface SearchInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> {
@@ -20,17 +21,20 @@ export function SearchInput({
   const isMac =
     typeof navigator !== "undefined" &&
     /Mac|iPhone|iPad/i.test(navigator.platform);
-  const shortcut = isMac ? "⌘ K" : "Ctrl K";
+  const shortcut = isMac ? "⌘K" : "Ctrl K";
 
   return (
     <div className={cn("relative flex items-center", className)}>
-      <Search className="pointer-events-none absolute left-3 h-4 w-4 text-text-muted" />
+      <Magnifier className="pointer-events-none absolute left-3 h-4 w-4 text-text-muted" />
       <input
-        type="search"
+        type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-9 w-full rounded-xl bg-surface-elevated pl-9 pr-16 text-sm text-text-primary placeholder:text-text-muted border border-black/8 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-accent/40"
+        className={cn(
+          "h-9 w-full rounded-lg bg-field pl-9 text-[13px] text-text-primary placeholder:text-text-muted border border-border-hairline focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-accent/35 transition-[background-color,border-color,box-shadow] duration-150",
+          showShortcut ? "pr-14" : "pr-8",
+        )}
         {...props}
       />
       {value ? (
@@ -38,14 +42,12 @@ export function SearchInput({
           type="button"
           onClick={() => onChange("")}
           aria-label="Clear search"
-          className="absolute right-2.5 rounded-md p-0.5 text-text-muted hover:text-text-primary"
+          className="absolute right-2.5 rounded-md p-0.5 text-text-muted hover:text-text-primary transition-colors"
         >
-          <X className="h-3.5 w-3.5" />
+          <Xmark className="h-3.5 w-3.5" />
         </button>
       ) : showShortcut ? (
-        <kbd className="pointer-events-none absolute right-2.5 rounded-md border border-border-hairline bg-surface px-1.5 py-0.5 text-[10px] font-medium text-text-muted">
-          {shortcut}
-        </kbd>
+        <Kbd className="pointer-events-none absolute right-2.5">{shortcut}</Kbd>
       ) : null}
     </div>
   );

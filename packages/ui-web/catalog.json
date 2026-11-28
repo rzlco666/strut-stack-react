@@ -49,11 +49,20 @@
     {
       "name": "Card",
       "category": "primitive",
-      "summary": "Concentric Apple glass surface card",
+      "summary": "Layered surface card with optional ConcentricFrame",
       "keyProps": ["className", "children"],
       "filePath": "src/primitives/Card.tsx",
       "usage": "<Card><CardContent>...</CardContent></Card>",
-      "rules": ["Nest CardInner inside Card"]
+      "rules": ["Use ConcentricFrame for showcase frames"]
+    },
+    {
+      "name": "Kbd",
+      "category": "primitive",
+      "summary": "Tactile keyboard shortcut keycap",
+      "keyProps": ["children", "className"],
+      "filePath": "src/primitives/Kbd.tsx",
+      "usage": "<Kbd>⌘K</Kbd>",
+      "rules": ["Use for keyboard hints"]
     },
     {
       "name": "Badge",
@@ -243,6 +252,186 @@
       "filePath": "src/data-table/DataTable.tsx",
       "usage": "<DataTable data={items} columns={cols} total={60} page={1} pageSize={15} pageCount={4} />",
       "rules": ["Pass optional labels for i18n"]
+    },
+    {
+      "name": "Avatar",
+      "category": "primitive",
+      "summary": "Initials avatar and AvatarGroup stack",
+      "keyProps": ["name", "size", "tone", "status"],
+      "filePath": "src/primitives/Avatar.tsx",
+      "usage": "<Avatar name=\"Elena Rostova\" size=\"md\" />",
+      "rules": ["Use AvatarGroup for team stacks"]
+    },
+    {
+      "name": "Tabs",
+      "category": "primitive",
+      "summary": "Animated pill or underline tab navigation",
+      "keyProps": ["value", "onChange", "items", "variant"],
+      "filePath": "src/primitives/Tabs.tsx",
+      "usage": "<Tabs value={tab} onChange={setTab} items={items} />",
+      "rules": ["Use underline for page sub-views"]
+    },
+    {
+      "name": "ProgressBar",
+      "category": "primitive",
+      "summary": "Capsule progress track with semantic tones",
+      "keyProps": ["value", "max", "tone", "size"],
+      "filePath": "src/primitives/Progress.tsx",
+      "usage": "<ProgressBar value={67} tone=\"success\" />",
+      "rules": ["Pair with KPI or quota metrics"]
+    },
+    {
+      "name": "TrendChip",
+      "category": "primitive",
+      "summary": "Directional percentage trend pill",
+      "keyProps": ["value", "direction"],
+      "filePath": "src/primitives/TrendChip.tsx",
+      "usage": "<TrendChip value=\"+8.4%\" direction=\"up\" />",
+      "rules": ["Always use tabular-nums"]
+    },
+    {
+      "name": "AlertBanner",
+      "category": "primitive",
+      "summary": "Semantic inline alert banner",
+      "keyProps": ["tone", "title", "description", "action"],
+      "filePath": "src/primitives/AlertBanner.tsx",
+      "usage": "<AlertBanner tone=\"info\" title=\"Protected\" />",
+      "rules": ["Reserve for actionable notices"]
+    },
+    {
+      "name": "EmptyState",
+      "category": "primitive",
+      "summary": "Centered empty state with icon well and action",
+      "keyProps": ["icon", "title", "description", "action"],
+      "filePath": "src/primitives/EmptyState.tsx",
+      "usage": "<EmptyState title=\"No items\" />",
+      "rules": ["Keep copy concise"]
+    },
+    {
+      "name": "Skeleton",
+      "category": "primitive",
+      "summary": "Pulse loading skeleton and CardSkeleton",
+      "keyProps": ["className"],
+      "filePath": "src/primitives/Skeleton.tsx",
+      "usage": "<CardSkeleton rows={3} />",
+      "rules": ["Match target layout dimensions"]
+    },
+    {
+      "name": "Textarea",
+      "category": "primitive",
+      "summary": "Tactile sunken multiline text field",
+      "keyProps": ["value", "onChange", "placeholder"],
+      "filePath": "src/primitives/Textarea.tsx",
+      "usage": "<Textarea placeholder=\"Notes...\" />",
+      "rules": ["Pair with accessible label"]
+    },
+    {
+      "name": "CopyButton",
+      "category": "primitive",
+      "summary": "Instant-tick clipboard copy button",
+      "keyProps": ["value", "label", "size"],
+      "filePath": "src/primitives/CopyButton.tsx",
+      "usage": "<CopyButton value={id} />",
+      "rules": ["Swaps icon immediately without toast"]
+    },
+    {
+      "name": "Accordion",
+      "category": "primitive",
+      "summary": "Expandable hairline-divided accordion",
+      "keyProps": ["items", "defaultOpenIds", "multiple"],
+      "filePath": "src/primitives/Accordion.tsx",
+      "usage": "<Accordion items={items} />",
+      "rules": ["Use for progressive disclosure"]
+    },
+    {
+      "name": "Stepper",
+      "category": "primitive",
+      "summary": "Multi-step progress indicator",
+      "keyProps": ["steps"],
+      "filePath": "src/primitives/Stepper.tsx",
+      "usage": "<Stepper steps={steps} />",
+      "rules": ["Keep 3-5 steps"]
+    },
+    {
+      "name": "KpiCard",
+      "category": "pro",
+      "summary": "Enterprise KPI card with sparkline, progress bar, and trend chip",
+      "keyProps": ["title", "value", "trend", "sparkline", "progress"],
+      "filePath": "src/pro/KpiCard.tsx",
+      "usage": "<KpiCard title=\"Revenue\" value=\"$228,441\" />",
+      "rules": ["Use tabular-nums"]
+    },
+    {
+      "name": "CapsuleBarChart",
+      "category": "pro",
+      "summary": "Semantic OKLCH capsule bar, area spark, donut, and horizontal bar charts",
+      "keyProps": ["data", "height"],
+      "filePath": "src/pro/Charts.tsx",
+      "usage": "<CapsuleBarChart data={data} />",
+      "rules": ["Uses var(--strut-chart-*) only"]
+    },
+    {
+      "name": "Timeline",
+      "category": "pro",
+      "summary": "Vertical activity timeline with status nodes",
+      "keyProps": ["items"],
+      "filePath": "src/pro/Timeline.tsx",
+      "usage": "<Timeline items={items} />",
+      "rules": ["Use for audit and activity feeds"]
+    },
+    {
+      "name": "PageHeader",
+      "category": "pro",
+      "summary": "Unified PageHeader, SettingRow, and KeyValueList",
+      "keyProps": ["title", "description", "actions", "tabs"],
+      "filePath": "src/pro/EnterpriseLayout.tsx",
+      "usage": "<PageHeader title=\"Users\" />",
+      "rules": ["Use across all dashboard routes"]
+    },
+    {
+      "name": "PropertyList",
+      "category": "pro",
+      "summary": "macOS inspector property list with optional mono and copyable values",
+      "keyProps": ["items"],
+      "filePath": "src/pro/PropertyList.tsx",
+      "usage": "<PropertyList items={items} />",
+      "rules": ["Use inside SplitWorkspace inspector"]
+    },
+    {
+      "name": "SplitWorkspace",
+      "category": "pro",
+      "summary": "macOS 3-pane split workspace with docked right inspector and mobile sheet fallback",
+      "keyProps": ["inspector", "inspectorOpen", "onInspectorOpenChange"],
+      "filePath": "src/pro/SplitWorkspace.tsx",
+      "usage": "<SplitWorkspace inspector={...} inspectorOpen={open} onInspectorOpenChange={setOpen}>...</SplitWorkspace>",
+      "rules": ["Use for master-detail enterprise modules"]
+    },
+    {
+      "name": "FileTree",
+      "category": "pro",
+      "summary": "Collapsible hierarchical resource tree",
+      "keyProps": ["nodes"],
+      "filePath": "src/pro/FileTree.tsx",
+      "usage": "<FileTree nodes={nodes} />",
+      "rules": ["Use for monorepo or folder trees"]
+    },
+    {
+      "name": "SquircleIcon",
+      "category": "primitive",
+      "summary": "Apple macOS squircle gradient icon tile",
+      "keyProps": ["tone", "size", "children"],
+      "filePath": "src/primitives/SquircleIcon.tsx",
+      "usage": "<SquircleIcon tone=\"blue\"><Database /></SquircleIcon>",
+      "rules": ["Use for module headers and settings sections"]
+    },
+    {
+      "name": "DiffViewer",
+      "category": "pro",
+      "summary": "Before/after field-level change diff viewer",
+      "keyProps": ["before", "after"],
+      "filePath": "src/pro/DiffViewer.tsx",
+      "usage": "<DiffViewer before={b} after={a} />",
+      "rules": ["Use in audit detail inspectors"]
     }
   ]
 }

@@ -28,5 +28,15 @@ export function createNotificationsRoutes(service: NotificationsService) {
     },
   );
 
+  app.delete("/read", requirePermission("notifications:manage"), async (c) => {
+    const uid = c.get("authUser").id;
+    const all = await service.listByUser(uid);
+    const readIds = new Set(all.filter((n) => n.readAt).map((n) => n.id));
+    if (readIds.size > 0) {
+      await service.clearRead?.(uid);
+    }
+    return c.json({ success: true });
+  });
+
   return app;
 }

@@ -114,6 +114,10 @@ export class MemoryRecordsRepository implements RecordsRepository {
     };
   }
 
+  async findById(id: string): Promise<StrutRecord | null> {
+    return this.store.records.find((r) => r.id === id) ?? null;
+  }
+
   async create(input: CreateRecordInput): Promise<StrutRecord> {
     this.store.recordSeq += 1;
     const now = new Date().toISOString();
@@ -126,6 +130,9 @@ export class MemoryRecordsRepository implements RecordsRepository {
       category: input.category,
       amountCents: input.amountCents,
       ownerName: input.ownerName,
+      department: input.department ?? "General",
+      tags: input.tags ?? [],
+      dueDate: input.dueDate ?? null,
       notes: input.notes ?? null,
       createdAt: now,
       updatedAt: now,
@@ -170,5 +177,63 @@ export class MemoryRecordsRepository implements RecordsRepository {
       }
     }
     return count;
+  }
+
+  async importMany(items: CreateRecordInput[]): Promise<number> {
+    for (const item of items) {
+      await this.create(item);
+    }
+    return items.length;
+  }
+
+  async listComments(recordId: string) {
+    return this.store.recordComments.filter((c) => c.recordId === recordId);
+  }
+
+  async addComment(
+    recordId: string,
+    authorId: string,
+    authorName: string,
+    body: string,
+  ) {
+    const comment = {
+      id: `cmt_${crypto.randomUUID().slice(0, 8)}`,
+      recordId,
+      authorId,
+      authorName,
+      body,
+      createdAt: new Date().toISOString(),
+    };
+    this.store.recordComments.push(comment);
+    return comment;
+  }
+
+  async listViews(userId: string) {
+    return this.store.savedViews.filter((v) => v.userId === userId);
+  }
+
+  async createView(
+    userId: string,
+    name: string,
+    filters: Record<string, unknown>,
+  ) {
+    const view = {
+      id: `view_${crypto.randomUUID().slice(0, 8)}`,
+      userId,
+      name,
+      resource: "records",
+      filters,
+      createdAt: new Date().toISOString(),
+    };
+    this.store.savedViews.push(view);
+    return view;
+  }
+
+  async deleteView(userId: string, viewId: string): Promise<boolean> {
+    const before = this.store.savedViews.length;
+    this.store.savedViews = this.store.savedViews.filter(
+      (v) => !(v.id === viewId && v.userId === userId),
+    );
+    return this.store.savedViews.length < before;
   }
 }

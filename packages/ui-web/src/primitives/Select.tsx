@@ -1,5 +1,5 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "@gravity-ui/icons";
 import { cn } from "../foundation/cn";
 
 export interface SelectOption {
@@ -12,6 +12,7 @@ export interface SelectProps {
   onValueChange: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -19,35 +20,39 @@ export function Select({
   value,
   onValueChange,
   options,
-  placeholder = "Select...",
+  placeholder = "Select…",
+  disabled,
   className,
 }: SelectProps) {
+  const selectedLabel =
+    options.find((opt) => opt.value === value)?.label ?? placeholder;
   return (
     <BaseSelect.Root
       value={value}
+      disabled={disabled}
       onValueChange={(val) => {
         if (val !== null) onValueChange(String(val));
       }}
     >
       <BaseSelect.Trigger
         className={cn(
-          "inline-flex h-9 items-center justify-between gap-2 rounded-xl bg-surface-elevated px-3 text-sm text-text-primary border border-black/8 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-accent/40",
+          "inline-flex h-9 items-center justify-between gap-2 rounded-lg bg-field px-3 text-[13px] text-text-primary border border-border-hairline focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-accent/35 disabled:cursor-not-allowed disabled:opacity-50",
           className,
         )}
       >
-        <BaseSelect.Value placeholder={placeholder} />
+        <span className="truncate">{selectedLabel}</span>
         <BaseSelect.Icon>
-          <ChevronDown className="h-4 w-4 text-text-muted" />
+          <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
         </BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
         <BaseSelect.Positioner sideOffset={4} className="z-50">
-          <BaseSelect.Popup className="min-w-36 strut-glass rounded-xl border border-black/8 dark:border-white/10 p-1 shadow-xl">
+          <BaseSelect.Popup className="min-w-36 glass-overlay rounded-xl p-1">
             {options.map((opt) => (
               <BaseSelect.Item
                 key={opt.value}
                 value={opt.value}
-                className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm text-text-primary outline-none data-[highlighted]:bg-black/5 dark:data-[highlighted]:bg-white/10"
+                className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-text-primary outline-none data-[highlighted]:bg-surface-secondary"
               >
                 <BaseSelect.ItemText>{opt.label}</BaseSelect.ItemText>
                 <BaseSelect.ItemIndicator>

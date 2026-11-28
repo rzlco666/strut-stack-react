@@ -110,6 +110,7 @@ async function main() {
 
   const seedRecs = buildSeedRecords().map((r) => ({
     ...r,
+    dueDate: r.dueDate ? new Date(r.dueDate) : null,
     createdAt: new Date(r.createdAt),
     updatedAt: new Date(r.updatedAt),
   }));

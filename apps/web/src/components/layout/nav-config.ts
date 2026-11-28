@@ -1,21 +1,24 @@
-import type { TranslationKey } from "@strut/core";
 import {
   Bell,
+  CircleCheck,
   Database,
   FileText,
-  FolderKanban,
-  LayoutDashboard,
+  Folder,
+  Gear,
+  House,
+  Layers,
   Palette,
-  Settings,
+  Person,
+  Persons,
+  PlugConnection,
   Shield,
-  UserCog,
-  Users,
-} from "lucide-react";
+} from "@gravity-ui/icons";
+import type { TranslationKey } from "@strut/core";
 
 export interface NavItem {
   to: string;
   labelKey: TranslationKey;
-  icon: typeof LayoutDashboard;
+  icon: typeof House;
   permission?: string;
 }
 
@@ -26,14 +29,20 @@ export interface NavSection {
 
 export const NAV_SECTIONS: NavSection[] = [
   {
-    titleKey: "nav.workspace",
+    titleKey: "nav.section.operations",
     items: [
-      { to: "/dashboard", labelKey: "nav.overview", icon: LayoutDashboard },
+      { to: "/dashboard", labelKey: "nav.overview", icon: House },
       {
         to: "/dashboard/data",
         labelKey: "nav.records",
         icon: Database,
         permission: "records:read",
+      },
+      {
+        to: "/dashboard/approvals",
+        labelKey: "nav.approvals",
+        icon: CircleCheck,
+        permission: "approvals:read",
       },
       {
         to: "/dashboard/notifications",
@@ -45,18 +54,35 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    titleKey: "nav.administration",
+    titleKey: "nav.section.platform",
+    items: [
+      {
+        to: "/dashboard/workspaces",
+        labelKey: "nav.workspaces",
+        icon: Layers,
+        permission: "workspaces:read",
+      },
+      {
+        to: "/dashboard/webhooks",
+        labelKey: "nav.webhooks",
+        icon: PlugConnection,
+        permission: "webhooks:read",
+      },
+    ],
+  },
+  {
+    titleKey: "nav.section.governance",
     items: [
       {
         to: "/dashboard/users",
         labelKey: "nav.users",
-        icon: Users,
+        icon: Persons,
         permission: "users:read",
       },
       {
         to: "/dashboard/groups",
         labelKey: "nav.groups",
-        icon: FolderKanban,
+        icon: Folder,
         permission: "groups:read",
       },
       {
@@ -74,20 +100,15 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         to: "/dashboard/settings",
         labelKey: "nav.settings",
-        icon: Settings,
+        icon: Gear,
         permission: "settings:read",
       },
     ],
   },
   {
-    titleKey: "nav.accountCraft",
+    titleKey: "nav.section.system",
     items: [
-      {
-        to: "/dashboard/profile",
-        labelKey: "nav.profile",
-        icon: UserCog,
-        permission: "profile:manage",
-      },
+      { to: "/dashboard/profile", labelKey: "nav.profile", icon: Person },
       {
         to: "/dashboard/design-system",
         labelKey: "nav.designSystem",

@@ -1,12 +1,18 @@
 import {
   AccentPicker,
+  Avatar,
   Badge,
   Button,
   Card,
   CardContent,
-  CardHeader,
+  CopyButton,
   Input,
   LocaleSwitcher,
+  PageHeader,
+  ProgressBar,
+  SettingRow,
+  StatusPill,
+  Tabs,
   ThemeSwitcher,
   useToast,
 } from "@strut/ui-web";
@@ -14,6 +20,15 @@ import { type FormEvent, useEffect, useState } from "react";
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
 import { ForbiddenView, useHasPermission } from "../lib/permissions";
 import { usePreferences, useT } from "../lib/preferences";
+
+function scorePassword(pw: string): number {
+  let score = 0;
+  if (pw.length >= 8) score += 25;
+  if (/[A-Z]/.test(pw)) score += 25;
+  if (/[0-9]/.test(pw)) score += 25;
+  if (/[^A-Za-z0-9]/.test(pw)) score += 25;
+  return score;
+}
 
 export function ProfilePage() {
   const { t, formatDate } = useT();
@@ -28,6 +43,9 @@ export function ProfilePage() {
   const changePassword = strutHooks.useChangePassword();
   const revokeSession = strutHooks.useRevokeSession();
 
+  const [tab, setTab] = useState<"profile" | "security" | "sessions" | "prefs">(
+    "profile",
+  );
   const [name, setName] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -37,6 +55,8 @@ export function ProfilePage() {
   }, [me?.user.name]);
 
   if (!canManage) return <ForbiddenView />;
+
+  const pwScore = scorePassword(newPassword);
 
   const saveName = (e: FormEvent) => {
     e.preventDefault();
@@ -73,98 +93,163 @@ export function ProfilePage() {
   };
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {t("profile.title")}
-      </h1>
+    <div className="space-y-6">
+      <PageHeader
+        title={t("profile.title")}
+        tabs={
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            variant="underline"
+            items={[
+              { value: "profile", label: t("nav.profile") },
+              { value: "security", label: t("profile.changePassword") },
+              {
+                value: "sessions",
+                label: t("profile.sessions"),
+                count: sessionsQuery.data?.length ?? 0,
+              },
+              { value: "prefs", label: t("profile.preferences") },
+            ]}
+          />
+        }
+      />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <Avatar
+              name={me?.user.name ?? "Account"}
+              size="lg"
+              tone="accent"
+              status="online"
+            />
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold text-text-primary">
+                  {me?.user.name ?? "Account"}
+                </h2>
+                <StatusPill status="active" />
+              </div>
+              <p className="text-xs text-text-muted">{me?.user.email}</p>
+            </div>
+          </div>
+          {me?.user.id ? (
+            <CopyButton value={me.user.id} label="User ID" />
+          ) : null}
+        </div>
+      </Card>
+
+      {tab === "profile" ? (
         <Card>
-          <CardHeader>
-            <h2 className="text-sm font-semibold">
-              {t("profile.displayName")}
-            </h2>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={saveName} className="space-y-3">
-              <Input
-                required
-                minLength={2}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <Button type="submit" disabled={updateProfile.isPending}>
-                {t("common.save")}
-              </Button>
+          <CardContent className="px-5 py-2">
+            <form
+              onSubmit={saveName}
+              className="divide-y divide-border-hairline"
+            >
+              <SettingRow
+                title={t("profile.displayName")}
+                description="Your public name across the workspace."
+              >
+                <Input
+                  required
+                  minLength={2}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="max-w-sm"
+                />
+              </SettingRow>
+              <SettingRow
+                title={t("auth.email")}
+                description="Primary account email address."
+              >
+                <Input
+                  value={me?.user.email ?? ""}
+                  disabled
+                  className="max-w-sm"
+                />
+              </SettingRow>
+              <div className="flex justify-end py-4">
+                <Button type="submit" pill disabled={updateProfile.isPending}>
+                  {t("common.save")}
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
-
+      ) : tab === "security" ? (
         <Card>
-          <CardHeader>
-            <h2 className="text-sm font-semibold">
-              {t("profile.preferences")}
-            </h2>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-3">
-            <ThemeSwitcher value={theme} onChange={setTheme} />
-            <AccentPicker value={accent} onChange={setAccent} />
-            <LocaleSwitcher value={locale} onChange={setLocale} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <h2 className="text-sm font-semibold">
-              {t("profile.changePassword")}
-            </h2>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={savePassword} className="space-y-3">
-              <Input
-                type="password"
-                required
-                placeholder={t("profile.currentPassword")}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-              />
-              <Input
-                type="password"
-                required
-                minLength={8}
-                placeholder={t("profile.newPassword")}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
-              <Button type="submit" disabled={changePassword.isPending}>
-                {t("common.save")}
-              </Button>
+          <CardContent className="px-5 py-2">
+            <form
+              onSubmit={savePassword}
+              className="divide-y divide-border-hairline"
+            >
+              <SettingRow title={t("profile.currentPassword")}>
+                <Input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="max-w-sm"
+                />
+              </SettingRow>
+              <SettingRow
+                title={t("profile.newPassword")}
+                description="Minimum 8 characters with mixed case and numbers."
+              >
+                <div className="max-w-sm space-y-2">
+                  <Input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                  {newPassword ? (
+                    <ProgressBar
+                      value={pwScore}
+                      tone={
+                        pwScore >= 75
+                          ? "success"
+                          : pwScore >= 50
+                            ? "warning"
+                            : "destructive"
+                      }
+                      showValue
+                      label="Strength"
+                    />
+                  ) : null}
+                </div>
+              </SettingRow>
+              <div className="flex justify-end py-4">
+                <Button type="submit" pill disabled={changePassword.isPending}>
+                  {t("common.save")}
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
-
+      ) : tab === "sessions" ? (
         <Card>
-          <CardHeader>
-            <h2 className="text-sm font-semibold">{t("profile.sessions")}</h2>
-          </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="divide-y divide-border-hairline p-0">
             {(sessionsQuery.data ?? []).map((s) => (
               <div
                 key={s.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-border-hairline bg-surface/50 px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="truncate font-medium">
+                    <span className="font-mono font-medium text-text-primary">
                       {s.ipAddress ?? "Unknown IP"}
                     </span>
                     {s.isCurrent ? (
-                      <Badge tone="success">
+                      <Badge tone="success" dot>
                         {t("profile.currentSession")}
                       </Badge>
                     ) : null}
                   </div>
-                  <p className="truncate text-text-muted">
+                  <p className="mt-0.5 truncate text-text-muted">
+                    {s.userAgent ? `${s.userAgent.slice(0, 48)} · ` : ""}
                     {formatDate(s.createdAt)}
                   </p>
                 </div>
@@ -185,7 +270,21 @@ export function ProfilePage() {
             ))}
           </CardContent>
         </Card>
-      </div>
+      ) : (
+        <Card>
+          <CardContent className="divide-y divide-border-hairline px-5 py-1">
+            <SettingRow title="Theme">
+              <ThemeSwitcher value={theme} onChange={setTheme} />
+            </SettingRow>
+            <SettingRow title="Accent">
+              <AccentPicker value={accent} onChange={setAccent} />
+            </SettingRow>
+            <SettingRow title="Language">
+              <LocaleSwitcher value={locale} onChange={setLocale} />
+            </SettingRow>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

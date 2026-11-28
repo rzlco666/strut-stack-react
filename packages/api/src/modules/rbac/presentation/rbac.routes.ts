@@ -8,10 +8,15 @@ import {
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
 import { AppError } from "../../../lib/errors";
+import type { MemoryStore } from "../../../shared/memory-store";
 import type { AuditLogger } from "../../../shared/ports";
 import type { RbacRepository } from "../infrastructure/rbac.memory";
 
-export function createRbacRoutes(repo: RbacRepository, audit: AuditLogger) {
+export function createRbacRoutes(
+  repo: RbacRepository,
+  audit: AuditLogger,
+  store?: MemoryStore,
+) {
   const app = new Hono<AuthEnv>();
 
   app.get("/", requirePermission("rbac:read"), async (c) => {
@@ -36,6 +41,32 @@ export function createRbacRoutes(repo: RbacRepository, audit: AuditLogger) {
       return c.json(created, 201);
     },
   );
+
+  app.post("/roles/:id/clone", requirePermission("rbac:manage"), async (c) => {
+    const actor = c.get("authUser");
+    const { roles } = await repo.list();
+    const source = roles.find((r) => r.id === c.req.param("id"));
+    if (!source) throw new AppError("NOT_FOUND", "Role not found", 404);
+    const suffix = crypto.randomUUID().slice(0, 4);
+    const created = await repo.createRole({
+      slug: `${source.slug}_copy_${suffix}`,
+      name: `${source.name} (Copy)`,
+      description: source.description ?? undefined,
+      permissions: source.permissions.includes(WILDCARD_PERMISSION)
+        ? []
+        : source.permissions,
+    });
+    await audit.log({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: "rbac.role.clone",
+      resource: "rbac",
+      targetId: created.id,
+      metadata: { sourceId: source.id, slug: created.slug },
+    });
+    const updated = (await repo.list()).roles.find((r) => r.id === created.id);
+    return c.json(updated ?? created, 201);
+  });
 
   app.patch(
     "/roles/:id",
@@ -107,6 +138,45 @@ export function createRbacRoutes(repo: RbacRepository, audit: AuditLogger) {
       metadata: { slug: role.slug },
     });
     return c.json({ success: true });
+  });
+
+  app.post("/simulate", requirePermission("rbac:read"), async (c) => {
+    const body = (await c.req.json()) as {
+      userId?: string;
+      permission?: string;
+    };
+    const userId = body.userId ?? "";
+    const permission = body.permission ?? "";
+    const { roles } = await repo.list();
+    const userRoleIds = new Set<string>();
+    if (store && userId) {
+      const direct = store.userRoles.get(userId);
+      if (direct) for (const rid of direct) userRoleIds.add(rid);
+      for (const g of store.groups) {
+        if (g.memberIds.includes(userId)) {
+          for (const rid of g.roleIds) userRoleIds.add(rid);
+        }
+      }
+    }
+    const effectiveRoles =
+      store && userId ? roles.filter((r) => userRoleIds.has(r.id)) : roles;
+    const matchedVia: string[] = [];
+    let isWildcard = false;
+    for (const role of effectiveRoles) {
+      if (role.permissions.includes(WILDCARD_PERMISSION)) {
+        isWildcard = true;
+        matchedVia.push(`${role.name} (*:*)`);
+      } else if (role.permissions.includes(permission)) {
+        matchedVia.push(role.name);
+      }
+    }
+    return c.json({
+      allowed: matchedVia.length > 0,
+      permission,
+      userId,
+      matchedVia,
+      isWildcard,
+    });
   });
 
   return app;

@@ -2,7 +2,7 @@ import type { AuditLogEntry, AuditQuery } from "@strut/core";
 import type { StrutDb } from "@strut/db";
 import { auditLogs } from "@strut/db/schema";
 import { and, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
-import type { AuditRepository } from "../domain/audit.port";
+import type { AuditAppendInput, AuditRepository } from "../domain/audit.port";
 
 export class DrizzleAuditRepository implements AuditRepository {
   constructor(private readonly db: StrutDb) {}
@@ -13,6 +13,7 @@ export class DrizzleAuditRepository implements AuditRepository {
     const conds = [];
     if (query.resource) conds.push(eq(auditLogs.resource, query.resource));
     if (query.action) conds.push(eq(auditLogs.action, query.action));
+    if (query.severity) conds.push(eq(auditLogs.severity, query.severity));
     if (query.actorId) conds.push(eq(auditLogs.actorId, query.actorId));
     if (query.dateFrom) {
       conds.push(
@@ -49,16 +50,18 @@ export class DrizzleAuditRepository implements AuditRepository {
     return {
       items: rows.map((r) => ({
         ...r,
+        severity: (r.severity as AuditLogEntry["severity"]) ?? "info",
         createdAt: r.createdAt.toISOString(),
       })),
       total: cnt?.count ?? 0,
     };
   }
 
-  async append(entry: Omit<AuditLogEntry, "id" | "createdAt">): Promise<void> {
+  async append(entry: AuditAppendInput): Promise<void> {
     await this.db.insert(auditLogs).values({
       id: `aud_${crypto.randomUUID().slice(0, 8)}`,
       ...entry,
+      severity: entry.severity ?? "info",
     });
   }
 }

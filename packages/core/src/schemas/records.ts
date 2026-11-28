@@ -71,6 +71,7 @@ export const RecordsQuerySchema = z.object({
   status: parseCsvEnum(RECORD_STATUSES),
   priority: parseCsvEnum(RECORD_PRIORITIES),
   category: parseCsvEnum(RECORD_CATEGORIES),
+  workspaceId: z.string().optional().catch(undefined),
   dateFrom: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -94,6 +95,9 @@ export const StrutRecordSchema = z.object({
   category: RecordCategorySchema,
   amountCents: z.number().int(),
   ownerName: z.string(),
+  department: z.string().default("General"),
+  tags: z.array(z.string()).default([]),
+  dueDate: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -108,6 +112,9 @@ export const CreateRecordInputSchema = z.object({
   category: RecordCategorySchema.default("operations"),
   amountCents: z.number().int().min(0).max(1_000_000_000),
   ownerName: z.string().trim().min(2).max(100),
+  department: z.string().trim().min(1).max(80).optional(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(10).optional(),
+  dueDate: z.string().nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
 });
 
@@ -115,6 +122,43 @@ export type CreateRecordInput = z.infer<typeof CreateRecordInputSchema>;
 
 export const UpdateRecordInputSchema = CreateRecordInputSchema.partial();
 export type UpdateRecordInput = z.infer<typeof UpdateRecordInputSchema>;
+
+export const RecordCommentSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  authorId: z.string(),
+  authorName: z.string(),
+  body: z.string(),
+  createdAt: z.string(),
+});
+export type RecordComment = z.infer<typeof RecordCommentSchema>;
+
+export const CreateCommentInputSchema = z.object({
+  body: z.string().trim().min(1).max(1000),
+});
+export type CreateCommentInput = z.infer<typeof CreateCommentInputSchema>;
+
+export const SavedViewSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  name: z.string(),
+  resource: z.string(),
+  filters: z.record(z.string(), z.unknown()),
+  createdAt: z.string(),
+});
+export type SavedView = z.infer<typeof SavedViewSchema>;
+
+export const CreateSavedViewInputSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  resource: z.string().default("records"),
+  filters: z.record(z.string(), z.unknown()).default({}),
+});
+export type CreateSavedViewInput = z.infer<typeof CreateSavedViewInputSchema>;
+
+export const ImportRecordsInputSchema = z.object({
+  items: z.array(CreateRecordInputSchema).min(1).max(50),
+});
+export type ImportRecordsInput = z.infer<typeof ImportRecordsInputSchema>;
 
 export const BulkRecordActionInputSchema = z.object({
   ids: z.array(z.string().min(1)).min(1).max(100),

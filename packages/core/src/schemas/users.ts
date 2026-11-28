@@ -8,6 +8,8 @@ export const UserSummarySchema = z.object({
   name: z.string(),
   email: z.email(),
   status: UserStatusSchema,
+  department: z.string().nullable().optional(),
+  jobTitle: z.string().nullable().optional(),
   roles: z.array(
     z.object({ id: z.string(), slug: z.string(), name: z.string() }),
   ),
@@ -30,6 +32,8 @@ export const CreateUserInputSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.email(),
   password: z.string().min(8).max(128),
+  department: z.string().trim().max(80).nullable().optional(),
+  jobTitle: z.string().trim().max(80).nullable().optional(),
   roleIds: z.array(z.string()).default([]),
   groupIds: z.array(z.string()).default([]),
 });
@@ -39,9 +43,17 @@ export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
 export const UpdateUserInputSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   email: z.email().optional(),
+  department: z.string().trim().max(80).nullable().optional(),
+  jobTitle: z.string().trim().max(80).nullable().optional(),
 });
 
 export type UpdateUserInput = z.infer<typeof UpdateUserInputSchema>;
+
+export const BulkUserStatusInputSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(50),
+  status: UserStatusSchema,
+});
+export type BulkUserStatusInput = z.infer<typeof BulkUserStatusInputSchema>;
 
 export const UpdateUserStatusInputSchema = z.object({
   status: UserStatusSchema,

@@ -1,4 +1,5 @@
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
+import { useId } from "react";
 import { cn } from "../foundation/cn";
 
 export interface SwitchProps {
@@ -16,20 +17,31 @@ export function Switch({
   label,
   className,
 }: SwitchProps) {
+  const id = useId();
   return (
-    <div className={cn("inline-flex items-center gap-2.5", className)}>
+    <label
+      htmlFor={id}
+      className={cn(
+        "inline-flex cursor-pointer items-center gap-2.5",
+        disabled && "cursor-not-allowed opacity-60",
+        className,
+      )}
+    >
       <BaseSwitch.Root
+        id={id}
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
         aria-label={label}
-        className="relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border border-black/10 dark:border-white/15 bg-surface transition-colors data-[checked]:bg-accent disabled:opacity-50"
+        className="relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-border-strong bg-surface-tertiary transition-colors data-[checked]:bg-accent data-[checked]:border-accent"
       >
-        <BaseSwitch.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-white shadow-sm transition-transform data-[checked]:translate-x-4" />
+        <BaseSwitch.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-surface-elevated shadow-sm transition-transform data-[checked]:translate-x-4" />
       </BaseSwitch.Root>
       {label ? (
-        <span className="text-sm text-text-primary">{label}</span>
+        <span className="text-[13px] text-text-primary select-none">
+          {label}
+        </span>
       ) : null}
-    </div>
+    </label>
   );
 }

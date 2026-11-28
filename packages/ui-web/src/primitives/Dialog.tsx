@@ -1,6 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
+import { Xmark } from "@gravity-ui/icons";
 import { springs } from "@strut/tokens";
-import { X } from "lucide-react";
 import { m } from "motion/react";
 import type { ReactNode } from "react";
 import { cn } from "../foundation/cn";
@@ -25,17 +25,17 @@ export function Dialog({
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm" />
+        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
         <BaseDialog.Popup
           render={
             <m.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              initial={{ opacity: 0, scale: 0.97, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={springs.fluid}
             />
           }
           className={cn(
-            "fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 strut-glass rounded-2xl border border-black/8 dark:border-white/10 p-6 shadow-2xl",
+            "fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg max-h-[85vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 glass-overlay rounded-[20px] p-6",
             className,
           )}
         >
@@ -54,9 +54,9 @@ export function Dialog({
             </div>
             <BaseDialog.Close
               aria-label="Close"
-              className="rounded-lg p-1 text-text-muted hover:bg-black/5 dark:hover:bg-white/10 hover:text-text-primary"
+              className="rounded-lg p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary transition-colors"
             >
-              <X className="h-4 w-4" />
+              <Xmark className="h-4 w-4" />
             </BaseDialog.Close>
           </div>
           <div className="mt-4">{children}</div>

@@ -38,6 +38,7 @@ export class RecordsService {
   }
 
   async update(actor: AuthContextUser, id: string, input: UpdateRecordInput) {
+    const before = await this.repo.findById(id);
     const updated = await this.repo.update(id, input);
     if (!updated) {
       throw new AppError("RECORD_NOT_FOUND", "Record not found", 404);
@@ -48,9 +49,73 @@ export class RecordsService {
       action: "records.update",
       resource: "records",
       targetId: id,
-      metadata: input as Record<string, unknown>,
+      metadata: {
+        before: before
+          ? {
+              status: before.status,
+              priority: before.priority,
+              title: before.title,
+            }
+          : undefined,
+        after: {
+          status: updated.status,
+          priority: updated.priority,
+          title: updated.title,
+        },
+      },
     });
     return updated;
+  }
+
+  async importMany(actor: AuthContextUser, items: CreateRecordInput[]) {
+    const imported = await this.repo.importMany(items);
+    await this.audit.log({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: "records.import",
+      resource: "records",
+      targetId: "batch",
+      metadata: { count: imported },
+    });
+    return { imported };
+  }
+
+  listComments(recordId: string) {
+    return this.repo.listComments(recordId);
+  }
+
+  async addComment(actor: AuthContextUser, recordId: string, body: string) {
+    const rec = await this.repo.findById(recordId);
+    if (!rec) {
+      throw new AppError("RECORD_NOT_FOUND", "Record not found", 404);
+    }
+    const comment = await this.repo.addComment(
+      recordId,
+      actor.id,
+      actor.name,
+      body,
+    );
+    await this.audit.log({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: "records.comment",
+      resource: "records",
+      targetId: recordId,
+      metadata: { commentId: comment.id },
+    });
+    return comment;
+  }
+
+  listViews(userId: string) {
+    return this.repo.listViews(userId);
+  }
+
+  createView(userId: string, name: string, filters: Record<string, unknown>) {
+    return this.repo.createView(userId, name, filters);
+  }
+
+  deleteView(userId: string, viewId: string) {
+    return this.repo.deleteView(userId, viewId);
   }
 
   async bulk(actor: AuthContextUser, input: BulkRecordActionInput) {

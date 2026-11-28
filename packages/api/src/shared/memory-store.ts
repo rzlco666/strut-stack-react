@@ -1,9 +1,17 @@
 import type {
+  ApiKeyDto,
+  ApprovalItem,
   AppSettings,
   AuditLogEntry,
   NotificationItem,
+  NotificationPrefs,
+  RecordComment,
+  SavedView,
   StrutRecord,
   UserStatus,
+  WebhookDeliveryItem,
+  WebhookEndpointItem,
+  WorkspaceItem,
 } from "@strut/core";
 import {
   buildSeedRecords,
@@ -13,6 +21,12 @@ import {
   SEED_SETTINGS,
   SEED_USERS,
 } from "@strut/db/seed-data";
+import {
+  SEED_APPROVALS,
+  SEED_WEBHOOK_DELIVERIES,
+  SEED_WEBHOOKS,
+  SEED_WORKSPACES,
+} from "@strut/db/seed-enterprise";
 
 export interface MemoryUser {
   id: string;
@@ -20,7 +34,13 @@ export interface MemoryUser {
   email: string;
   passwordHash: string;
   status: UserStatus;
+  department?: string | null;
+  jobTitle?: string | null;
   createdAt: string;
+}
+
+export interface MemoryApiKey extends ApiKeyDto {
+  keyHash: string;
 }
 
 export interface MemorySession {
@@ -71,10 +91,27 @@ export class MemoryStore {
   userRoles = new Map<string, Set<string>>();
   groups: MemoryGroup[] = [];
   records: StrutRecord[] = [];
+  recordComments: RecordComment[] = [];
+  savedViews: SavedView[] = [];
   auditLogs: AuditLogEntry[] = [];
   notifications: NotificationItem[] = [];
+  notificationPrefs = new Map<string, NotificationPrefs>();
+  apiKeys: MemoryApiKey[] = [];
+  workspaces: Omit<
+    WorkspaceItem,
+    "usedSeats" | "usedRecords" | "usedWebhooks" | "usedApiKeys"
+  >[] = SEED_WORKSPACES.map((w) => ({ ...w }));
+  approvals: ApprovalItem[] = SEED_APPROVALS.map((a) => ({ ...a }));
+  webhooks: WebhookEndpointItem[] = SEED_WEBHOOKS.map((w) => ({
+    ...w,
+    events: [...w.events],
+  }));
+  webhookDeliveries: WebhookDeliveryItem[] = SEED_WEBHOOK_DELIVERIES.map(
+    (d) => ({ ...d }),
+  );
   settings: AppSettings = { ...SEED_SETTINGS };
   recordSeq = 60;
+  approvalSeq = 1006;
 
   constructor() {
     this.roles = SEED_ROLES.map((r) => ({
@@ -102,6 +139,8 @@ export class MemoryStore {
         email: u.email,
         passwordHash: getSeedHash(u.passwordPlain),
         status: u.status,
+        department: u.department,
+        jobTitle: u.jobTitle,
         createdAt: "2026-11-01T00:00:00.000Z",
       });
       this.userRoles.set(u.id, new Set(u.roleIds));
@@ -118,6 +157,8 @@ export class MemoryStore {
       action: "seed.init",
       resource: "system",
       targetId: "default",
+      severity: "info",
+      ipAddress: "127.0.0.1",
       metadata: { count: this.records.length },
       createdAt: "2026-11-01T00:00:00.000Z",
     });

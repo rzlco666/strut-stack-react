@@ -1,6 +1,6 @@
 import type { AuditLogEntry, AuditQuery } from "@strut/core";
 import type { AuditLogger } from "../../../shared/ports";
-import type { AuditRepository } from "../domain/audit.port";
+import type { AuditAppendInput, AuditRepository } from "../domain/audit.port";
 
 export class AuditService implements AuditLogger {
   constructor(private readonly repo: AuditRepository) {}
@@ -9,7 +9,7 @@ export class AuditService implements AuditLogger {
     return this.repo.list(query);
   }
 
-  log(entry: Omit<AuditLogEntry, "id" | "createdAt">): Promise<void> {
+  log(entry: AuditAppendInput): Promise<void> {
     return this.repo.append(entry);
   }
 }

@@ -1,35 +1,65 @@
 import type {
   ActiveSessionDto,
+  AnalyticsRange,
+  ApiKeyDto,
+  ApprovalItem,
   AppSettings,
   AuditLogEntry,
   AuditQuery,
   BulkRecordActionInput,
+  BulkUserStatusInput,
   ChangePasswordInput,
+  CreateApiKeyInput,
+  CreateApiKeyResponse,
+  CreateApprovalInput,
+  CreateCommentInput,
   CreateGroupInput,
   CreateRecordInput,
   CreateRoleInput,
+  CreateSavedViewInput,
   CreateUserInput,
+  CreateWebhookInput,
+  CreateWorkspaceInput,
+  DecideApprovalInput,
   GroupDto,
+  ImportRecordsInput,
   NotificationItem,
+  NotificationPrefs,
+  OverviewAnalytics,
   PermissionDto,
   PublicAppSettings,
+  RecordComment,
   RecordsListResponse,
   RecordsQuery,
   RoleDto,
+  SavedView,
   StrutRecord,
   UpdateAppSettingsInput,
   UpdateGroupInput,
+  UpdateNotificationPrefsInput,
   UpdateProfileInput,
   UpdateRecordInput,
   UpdateRoleInput,
   UpdateUserInput,
+  UpdateWebhookInput,
+  UpdateWorkspaceInput,
   UserStatus,
   UserSummary,
   UsersQuery,
+  WebhookDeliveryItem,
+  WebhookEndpointItem,
+  WorkspaceItem,
 } from "../schemas";
 
 export interface StrutMeResponse {
-  user: { id: string; name: string; email: string; status: UserStatus };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    status: UserStatus;
+    department?: string | null;
+    jobTitle?: string | null;
+  };
   roles: { id: string; slug: string; name: string }[];
   groups: { id: string; name: string }[];
   permissions: string[];
@@ -76,4 +106,58 @@ export interface StrutApiClient {
   listNotifications(): Promise<NotificationItem[]>;
   markNotificationRead(id: string): Promise<void>;
   markAllNotificationsRead(): Promise<void>;
+  clearReadNotifications(): Promise<void>;
+  listRecordComments(recordId: string): Promise<RecordComment[]>;
+  createRecordComment(
+    recordId: string,
+    input: CreateCommentInput,
+  ): Promise<RecordComment>;
+  listSavedViews(): Promise<SavedView[]>;
+  createSavedView(input: CreateSavedViewInput): Promise<SavedView>;
+  deleteSavedView(id: string): Promise<void>;
+  importRecords(input: ImportRecordsInput): Promise<{ imported: number }>;
+  bulkUserStatus(input: BulkUserStatusInput): Promise<{ affected: number }>;
+  cloneRole(id: string): Promise<RoleDto>;
+  listApiKeys(): Promise<ApiKeyDto[]>;
+  createApiKey(input: CreateApiKeyInput): Promise<CreateApiKeyResponse>;
+  revokeApiKey(id: string): Promise<void>;
+  revokeOtherSessions(): Promise<void>;
+  getNotificationPrefs(): Promise<NotificationPrefs>;
+  updateNotificationPrefs(
+    input: UpdateNotificationPrefsInput,
+  ): Promise<NotificationPrefs>;
+  listWorkspaces(): Promise<WorkspaceItem[]>;
+  createWorkspace(input: CreateWorkspaceInput): Promise<WorkspaceItem>;
+  updateWorkspace(
+    id: string,
+    input: UpdateWorkspaceInput,
+  ): Promise<WorkspaceItem>;
+  listApprovals(params?: {
+    status?: string;
+    workspaceId?: string;
+  }): Promise<ApprovalItem[]>;
+  createApproval(input: CreateApprovalInput): Promise<ApprovalItem>;
+  decideApproval(id: string, input: DecideApprovalInput): Promise<ApprovalItem>;
+  listWebhooks(workspaceId?: string): Promise<WebhookEndpointItem[]>;
+  createWebhook(input: CreateWebhookInput): Promise<WebhookEndpointItem>;
+  updateWebhook(
+    id: string,
+    input: UpdateWebhookInput,
+  ): Promise<WebhookEndpointItem>;
+  deleteWebhook(id: string): Promise<void>;
+  rotateWebhookSecret(id: string): Promise<WebhookEndpointItem>;
+  sendTestWebhook(id: string): Promise<WebhookDeliveryItem>;
+  listWebhookDeliveries(endpointId: string): Promise<WebhookDeliveryItem[]>;
+  replayWebhookDelivery(deliveryId: string): Promise<WebhookDeliveryItem>;
+  getOverviewAnalytics(params: {
+    range: AnalyticsRange;
+    workspaceId?: string;
+  }): Promise<OverviewAnalytics>;
+  simulateRbac(input: { userId: string; permission: string }): Promise<{
+    allowed: boolean;
+    permission: string;
+    userId: string;
+    matchedVia: string[];
+    isWildcard: boolean;
+  }>;
 }

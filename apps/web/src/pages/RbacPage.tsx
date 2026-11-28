@@ -1,3 +1,4 @@
+import { Lock, Plus } from "@gravity-ui/icons";
 import type { RoleDto } from "@strut/core";
 import {
   Badge,
@@ -6,15 +7,21 @@ import {
   CardContent,
   cn,
   Dialog,
+  KpiCard,
+  PageHeader,
   useToast,
 } from "@strut/ui-web";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { StateCard } from "../components/common/RouteFallbacks";
 import { PermissionMatrix } from "../components/rbac/PermissionMatrix";
+import { RbacPolicySimulator } from "../components/rbac/RbacPolicySimulator";
 import { RoleFormSheet } from "../components/rbac/RoleFormSheet";
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
-import { ForbiddenView, useHasPermission } from "../lib/permissions";
+import {
+  ForbiddenView,
+  useHasPermission,
+  useRolePreview,
+} from "../lib/permissions";
 import { useT } from "../lib/preferences";
 
 export function RbacPage() {
@@ -24,6 +31,8 @@ export function RbacPage() {
   const canManage = useHasPermission("rbac:manage");
   const rbacQuery = strutHooks.useRbac({ enabled: canRead });
   const deleteMut = strutHooks.useDeleteRole();
+  const cloneMut = strutHooks.useCloneRole();
+  const { setPreviewRole } = useRolePreview();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -43,25 +52,39 @@ export function RbacPage() {
   }
 
   const roles = rbacQuery.data?.roles ?? [];
+  const allPerms = rbacQuery.data?.permissions ?? [];
   const activeRole = roles.find((r) => r.id === selectedId) ?? roles[0] ?? null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("rbac.title")}
-        </h1>
-        {canManage ? (
-          <Button
-            onClick={() => {
-              setEditingRole(null);
-              setSheetOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            {t("rbac.newRole")}
-          </Button>
-        ) : null}
+    <div className="space-y-5">
+      <PageHeader
+        title={t("rbac.title")}
+        description={`${roles.length} roles · ${allPerms.length} permissions`}
+        actions={
+          canManage ? (
+            <Button
+              size="sm"
+              pill
+              onClick={() => {
+                setEditingRole(null);
+                setSheetOpen(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t("rbac.newRole")}
+            </Button>
+          ) : null
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <KpiCard title={t("rbac.title")} value={roles.length} tone="accent" />
+        <KpiCard
+          title={t("rbac.systemRole")}
+          value={roles.filter((r) => r.isSystem).length}
+          tone="success"
+        />
+        <KpiCard title={t("rbac.matrix")} value={allPerms.length} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -73,8 +96,8 @@ export function RbacPage() {
                 className={cn(
                   "flex items-center justify-between gap-1 rounded-xl px-3 py-2 text-sm transition-colors",
                   activeRole?.id === r.id
-                    ? "bg-accent-soft text-accent"
-                    : "hover:bg-black/5 dark:hover:bg-white/8",
+                    ? "bg-surface-secondary text-text-primary"
+                    : "text-text-muted hover:bg-surface-secondary/50 hover:text-text-primary",
                 )}
               >
                 <button
@@ -84,7 +107,10 @@ export function RbacPage() {
                 >
                   <span>{r.name}</span>
                   {r.isSystem ? (
-                    <Badge tone="neutral">{t("rbac.systemRole")}</Badge>
+                    <Badge tone="neutral">
+                      <Lock className="h-3 w-3" />
+                      {t("rbac.systemRole")}
+                    </Badge>
                   ) : null}
                 </button>
                 {canManage && !r.isSystem ? (
@@ -115,13 +141,47 @@ export function RbacPage() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardContent className="p-4">
+          <CardContent className="space-y-4 p-4">
             {activeRole ? (
-              <PermissionMatrix
-                role={activeRole}
-                permissions={rbacQuery.data?.permissions ?? []}
-                canManage={canManage}
-              />
+              <>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setPreviewRole({
+                        id: activeRole.id,
+                        name: activeRole.name,
+                        permissions: activeRole.permissions,
+                      })
+                    }
+                  >
+                    Preview UI as {activeRole.name}
+                  </Button>
+                  {canManage ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={cloneMut.isPending}
+                      onClick={() =>
+                        cloneMut.mutate(activeRole.id, {
+                          onSuccess: (cloned) => {
+                            setSelectedId(cloned.id);
+                            toast({ title: t("common.created") });
+                          },
+                        })
+                      }
+                    >
+                      Clone role
+                    </Button>
+                  ) : null}
+                </div>
+                <PermissionMatrix
+                  role={activeRole}
+                  permissions={rbacQuery.data?.permissions ?? []}
+                  canManage={canManage}
+                />
+              </>
             ) : null}
           </CardContent>
         </Card>
@@ -167,6 +227,13 @@ export function RbacPage() {
           </Button>
         </div>
       </Dialog>
+
+      <div className="space-y-3">
+        <h2 className="text-[14px] font-semibold text-text-primary">
+          {t("rbac.simulator")}
+        </h2>
+        <RbacPolicySimulator permissions={rbacQuery.data?.permissions ?? []} />
+      </div>
     </div>
   );
 }
