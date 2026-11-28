@@ -1,12 +1,12 @@
-import { Lock, Plus } from "@gravity-ui/icons";
+import { CircleCheck, Lock, Plus, Shield } from "@gravity-ui/icons";
 import type { RoleDto } from "@strut/core";
 import {
+  AlertDialog,
   Badge,
   Button,
   Card,
   CardContent,
   cn,
-  Dialog,
   MetricStrip,
   PageHeader,
   useToast,
@@ -78,13 +78,26 @@ export function RbacPage() {
 
       <MetricStrip
         items={[
-          { label: t("rbac.title"), value: roles.length },
+          {
+            label: t("rbac.title"),
+            value: roles.length,
+            icon: <Shield className="h-3.5 w-3.5" />,
+          },
           {
             label: t("rbac.systemRole"),
             value: roles.filter((r) => r.isSystem).length,
+            icon: <Lock className="h-3.5 w-3.5" />,
           },
-          { label: t("rbac.matrix"), value: allPerms.length },
-          { label: "Lockout guard", value: "Active" },
+          {
+            label: t("rbac.matrix"),
+            value: allPerms.length,
+            icon: <CircleCheck className="h-3.5 w-3.5" />,
+          },
+          {
+            label: "Lockout guard",
+            value: "Active",
+            icon: <CircleCheck className="h-3.5 w-3.5 text-success" />,
+          },
         ]}
       />
 
@@ -195,39 +208,33 @@ export function RbacPage() {
         onCreated={(id) => setSelectedId(id)}
       />
 
-      <Dialog
+      <AlertDialog
         open={Boolean(deleteRole)}
         onOpenChange={(o) => {
           if (!o) setDeleteRole(null);
         }}
         title={t("common.confirmDeleteTitle")}
         description={t("common.confirmDeleteDesc")}
-      >
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setDeleteRole(null)}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              if (!deleteRole) return;
-              deleteMut.mutate(deleteRole.id, {
-                onSuccess: () => {
-                  toast({ title: t("common.deleted") });
-                  setDeleteRole(null);
-                },
-                onError: (err) =>
-                  toast({
-                    title: t("common.errorTitle"),
-                    description: resolveErrorMessage(err, t),
-                  }),
-              });
-            }}
-          >
-            {t("common.delete")}
-          </Button>
-        </div>
-      </Dialog>
+        tone="destructive"
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        pending={deleteMut.isPending}
+        onConfirm={() => {
+          if (!deleteRole) return;
+          deleteMut.mutate(deleteRole.id, {
+            onSuccess: () => {
+              toast({ title: t("common.deleted"), tone: "success" });
+              setDeleteRole(null);
+            },
+            onError: (err) =>
+              toast({
+                title: t("common.errorTitle"),
+                description: resolveErrorMessage(err, t),
+                tone: "destructive",
+              }),
+          });
+        }}
+      />
 
       <div className="space-y-3">
         <h2 className="text-[14px] font-semibold text-text-primary">

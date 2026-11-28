@@ -1,4 +1,14 @@
-import { Bars, Magnifier, Moon, Sun } from "@gravity-ui/icons";
+import {
+  Bars,
+  Database,
+  Globe,
+  Layers,
+  Magnifier,
+  Moon,
+  Palette,
+  Shield,
+  Sun,
+} from "@gravity-ui/icons";
 import { Button, DropdownMenu, Kbd, StrutLogo } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -28,10 +38,26 @@ export function LandingNavbar({ appName, onOpenPalette }: LandingNavbarProps) {
       window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   const navLinks = [
-    { href: "#workspace", label: t("landing.navWorkspace") },
-    { href: "#rbac", label: t("landing.navRbac") },
-    { href: "#generator", label: t("landing.navGenerator") },
-    { href: "#components", label: t("landing.navComponents") },
+    {
+      href: "#workspace",
+      label: t("landing.navWorkspace"),
+      icon: <Layers className="h-3.5 w-3.5" />,
+    },
+    {
+      href: "#rbac",
+      label: t("landing.navRbac"),
+      icon: <Shield className="h-3.5 w-3.5" />,
+    },
+    {
+      href: "#generator",
+      label: t("landing.navGenerator"),
+      icon: <Database className="h-3.5 w-3.5" />,
+    },
+    {
+      href: "#components",
+      label: t("landing.navComponents"),
+      icon: <Palette className="h-3.5 w-3.5" />,
+    },
   ];
 
   return (
@@ -134,6 +160,7 @@ export function LandingNavbar({ appName, onOpenPalette }: LandingNavbarProps) {
                 ...navLinks.map((item) => ({
                   id: item.href,
                   label: item.label,
+                  icon: item.icon,
                   onSelect: () => {
                     window.location.hash = item.href;
                   },
@@ -141,6 +168,8 @@ export function LandingNavbar({ appName, onOpenPalette }: LandingNavbarProps) {
                 {
                   id: "locale",
                   label: locale === "en" ? "Bahasa Indonesia" : "English",
+                  icon: <Globe className="h-3.5 w-3.5" />,
+                  separatorBefore: true,
                   onSelect: () => setLocale(locale === "en" ? "id" : "en"),
                 },
               ]}

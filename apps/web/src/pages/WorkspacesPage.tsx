@@ -1,3 +1,11 @@
+import {
+  CircleCheck,
+  Database,
+  Eye,
+  Globe,
+  Layers,
+  Persons,
+} from "@gravity-ui/icons";
 import type { WorkspaceItem } from "@strut/core";
 import {
   Badge,
@@ -108,21 +116,25 @@ export function WorkspacesPage() {
             label: t("workspaces.title"),
             value: items.length,
             detail: "Provisioned tenants",
+            icon: <Layers className="h-3.5 w-3.5" />,
           },
           {
             label: "Verified domains",
             value: items.filter((w) => w.domainVerified).length,
             detail: "DNS & TLS active",
+            icon: <Globe className="h-3.5 w-3.5 text-success" />,
           },
           {
             label: "Total seats",
             value: items.reduce((acc, w) => acc + w.usedSeats, 0),
             detail: "Across all orgs",
+            icon: <Persons className="h-3.5 w-3.5" />,
           },
           {
             label: t("nav.records"),
             value: items.reduce((acc, w) => acc + w.usedRecords, 0),
             detail: "Scoped ledger rows",
+            icon: <Database className="h-3.5 w-3.5" />,
           },
         ]}
       />
@@ -243,6 +255,7 @@ export function WorkspacesPage() {
                   {
                     id: "inspect",
                     label: "Inspect workspace",
+                    icon: <Eye className="h-3.5 w-3.5" />,
                     onSelect: () => {
                       setSelected(ws);
                       setInspectorOpen(true);
@@ -251,6 +264,7 @@ export function WorkspacesPage() {
                   {
                     id: "activate",
                     label: t("workspaces.setActive"),
+                    icon: <CircleCheck className="h-3.5 w-3.5" />,
                     onSelect: () => {
                       setActiveWorkspaceId(ws.id);
                       toast({

@@ -11,11 +11,13 @@ export type KpiTone =
   | "destructive";
 
 const iconTone: Record<KpiTone, string> = {
-  neutral: "bg-surface-secondary text-text-secondary",
-  accent: "bg-accent-soft text-accent",
-  success: "bg-success-soft text-success",
-  warning: "bg-warning-soft text-warning",
-  destructive: "bg-destructive-soft text-destructive",
+  neutral:
+    "border border-border-hairline bg-surface-secondary text-text-secondary",
+  accent: "border border-accent/20 bg-accent-soft text-accent",
+  success: "border border-success/20 bg-success-soft text-success",
+  warning: "border border-warning/20 bg-warning-soft text-warning",
+  destructive:
+    "border border-destructive/20 bg-destructive-soft text-destructive",
 };
 
 export interface KpiCardProps {
@@ -76,7 +78,7 @@ export function KpiCard({
   return (
     <div
       className={cn(
-        "flex flex-col justify-between tactile-card p-4 sm:p-5",
+        "@container flex flex-col justify-between overflow-hidden tactile-card p-4 sm:p-5",
         className,
       )}
     >
@@ -97,13 +99,20 @@ export function KpiCard({
           </span>
         </div>
         {trend ? (
-          <TrendChip value={trend.value} direction={trend.direction} />
+          <TrendChip
+            value={trend.value}
+            direction={trend.direction}
+            className="shrink-0"
+          />
         ) : null}
       </div>
 
-      <div className="mt-3 flex items-end justify-between gap-3">
+      <div className="mt-3 flex flex-col gap-2 @[220px]:flex-row @[220px]:items-end @[220px]:justify-between">
         <div className="min-w-0">
-          <p className="text-[22px] leading-7 font-semibold tracking-[-0.03em] tabular-nums text-text-primary sm:text-[26px] sm:leading-8">
+          <p
+            title={String(value)}
+            className="truncate text-[clamp(1.125rem,8cqw,1.5rem)] leading-7 font-semibold tracking-[-0.03em] tabular-nums text-text-primary"
+          >
             {value}
           </p>
           {subText ? (

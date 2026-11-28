@@ -1,4 +1,4 @@
-import { Display, Moon, Sun } from "@gravity-ui/icons";
+import { Check, Display, Globe, Moon, Sun } from "@gravity-ui/icons";
 import {
   ACCENTS,
   type AccentName,
@@ -63,7 +63,7 @@ export function ThemeSwitcher({
   return (
     <div
       className={cn(
-        "inline-flex items-center rounded-full bg-surface-secondary p-1 border border-border-hairline",
+        "inline-flex items-center rounded-[10px] border border-border-hairline bg-surface-secondary p-1",
         className,
       )}
     >
@@ -77,9 +77,9 @@ export function ThemeSwitcher({
             aria-label={m.label}
             onClick={() => onChange(m.value)}
             className={cn(
-              "rounded-full p-1.5 transition-colors",
+              "rounded-control p-1.5 transition-colors",
               active
-                ? "bg-surface-tertiary text-text-primary strut-surface-button"
+                ? "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)]"
                 : "text-text-muted hover:text-text-primary",
             )}
           >
@@ -109,22 +109,29 @@ export function AccentPicker({
   }, [value]);
 
   return (
-    <div className={cn("inline-flex items-center gap-1.5", className)}>
-      {ACCENTS.map((acc) => (
-        <button
-          key={acc}
-          type="button"
-          aria-label={`Accent ${acc}`}
-          data-accent-swatch={acc}
-          onClick={() => onChange(acc)}
-          className={cn(
-            "h-5 w-5 rounded-full transition-transform",
-            value === acc
-              ? "ring-2 ring-text-primary ring-offset-2 ring-offset-surface scale-110"
-              : "opacity-80 hover:opacity-100",
-          )}
-        />
-      ))}
+    <div className={cn("inline-flex items-center gap-2.5", className)}>
+      {ACCENTS.map((acc) => {
+        const active = value === acc;
+        return (
+          <button
+            key={acc}
+            type="button"
+            aria-label={`Accent ${acc}`}
+            data-accent-swatch={acc}
+            onClick={() => onChange(acc)}
+            className={cn(
+              "flex h-5 w-5 items-center justify-center rounded-full transition-shadow",
+              active
+                ? "ring-2 ring-text-primary ring-offset-2 ring-offset-overlay"
+                : "opacity-85 hover:opacity-100",
+            )}
+          >
+            {active ? (
+              <Check className="h-3 w-3 text-accent-foreground" />
+            ) : null}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -143,7 +150,7 @@ export function GlassIntensityPicker({
   return (
     <div
       className={cn(
-        "inline-flex items-center rounded-full bg-surface-secondary p-1 border border-border-hairline",
+        "inline-flex items-center rounded-[10px] border border-border-hairline bg-surface-secondary p-1",
         className,
       )}
     >
@@ -153,9 +160,9 @@ export function GlassIntensityPicker({
           type="button"
           onClick={() => onChange(g)}
           className={cn(
-            "rounded-full px-2.5 py-1 text-[11px] font-medium capitalize transition-colors",
+            "rounded-control px-2.5 py-1 text-[11px] font-medium capitalize transition-colors",
             value === g
-              ? "bg-surface-tertiary text-text-primary strut-surface-button"
+              ? "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)]"
               : "text-text-muted hover:text-text-primary",
           )}
         >
@@ -182,11 +189,12 @@ export function LocaleSwitcher({
       type="button"
       onClick={() => onChange(value === "en" ? "id" : "en")}
       className={cn(
-        "inline-flex h-8 items-center rounded-xl border border-border-hairline bg-surface-elevated px-2.5 text-xs font-medium text-text-primary hover:bg-surface",
+        "inline-flex h-8 items-center gap-1.5 rounded-control bg-surface-elevated px-2.5 text-meta font-medium text-text-primary shadow-[var(--strut-shadow-button)] transition-colors hover:bg-surface-secondary",
         className,
       )}
     >
-      {value.toUpperCase()}
+      <Globe className="h-3.5 w-3.5 text-text-muted" />
+      <span>{value.toUpperCase()}</span>
     </button>
   );
 }

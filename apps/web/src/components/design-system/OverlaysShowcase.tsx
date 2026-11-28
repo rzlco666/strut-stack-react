@@ -1,4 +1,4 @@
-import { Gear, TrashBin } from "@gravity-ui/icons";
+import { FileText, Gear, TrashBin } from "@gravity-ui/icons";
 import {
   AlertDialog,
   Badge,
@@ -139,10 +139,16 @@ export function OverlaysShowcase() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <ContextMenu
             items={[
-              { id: "copy", label: "Copy resource ID", onSelect: () => {} },
+              {
+                id: "copy",
+                label: "Copy resource ID",
+                icon: <FileText className="h-3.5 w-3.5" />,
+                onSelect: () => {},
+              },
               {
                 id: "delete",
                 label: "Delete",
+                icon: <TrashBin className="h-3.5 w-3.5" />,
                 destructive: true,
                 separatorBefore: true,
                 onSelect: () => setAlertOpen(true),

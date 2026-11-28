@@ -123,25 +123,25 @@ export function SettingsPage() {
         <Card>
           <CardContent className="divide-y divide-border-hairline px-5 py-1">
             <SettingRow
-              title="Theme"
+              title={t("prefs.theme")}
               description="Switch between dark, light, or system."
             >
               <ThemeSwitcher value={theme} onChange={setTheme} />
             </SettingRow>
             <SettingRow
-              title="Glass intensity"
+              title={t("prefs.glass")}
               description="Adjust Liquid Glass blur and translucency."
             >
               <GlassIntensityPicker value={glass} onChange={setGlass} />
             </SettingRow>
             <SettingRow
-              title="Accent"
+              title={t("prefs.accent")}
               description="Primary highlight color across the workspace."
             >
               <AccentPicker value={accent} onChange={setAccent} />
             </SettingRow>
             <SettingRow
-              title="Language"
+              title={t("prefs.language")}
               description="Switch between English and Indonesian."
             >
               <LocaleSwitcher value={locale} onChange={setLocale} />

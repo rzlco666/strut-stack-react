@@ -1,12 +1,21 @@
-import { Ellipsis, Folder, Plus } from "@gravity-ui/icons";
+import {
+  CircleCheck,
+  Ellipsis,
+  Folder,
+  Pencil,
+  Persons,
+  Plus,
+  Shield,
+  TrashBin,
+} from "@gravity-ui/icons";
 import type { GroupDto } from "@strut/core";
 import {
+  AlertDialog,
   AvatarGroup,
   Badge,
   Button,
   Card,
   CardContent,
-  Dialog,
   DropdownMenu,
   EmptyState,
   MetricStrip,
@@ -98,10 +107,26 @@ export function GroupsPage() {
 
       <MetricStrip
         items={[
-          { label: t("groups.title"), value: allGroups.length },
-          { label: t("groups.members"), value: totalMemberships },
-          { label: t("groups.roles"), value: totalRoleGrants },
-          { label: "Coverage", value: "100%" },
+          {
+            label: t("groups.title"),
+            value: allGroups.length,
+            icon: <Folder className="h-3.5 w-3.5" />,
+          },
+          {
+            label: t("groups.members"),
+            value: totalMemberships,
+            icon: <Persons className="h-3.5 w-3.5" />,
+          },
+          {
+            label: t("groups.roles"),
+            value: totalRoleGrants,
+            icon: <Shield className="h-3.5 w-3.5" />,
+          },
+          {
+            label: "Coverage",
+            value: "100%",
+            icon: <CircleCheck className="h-3.5 w-3.5 text-success" />,
+          },
         ]}
       />
 
@@ -154,11 +179,13 @@ export function GroupsPage() {
                           {
                             id: "manage",
                             label: `${t("groups.members")} & ${t("groups.roles")}`,
+                            icon: <Persons className="h-3.5 w-3.5" />,
                             onSelect: () => setManaging(g),
                           },
                           {
                             id: "edit",
                             label: t("common.edit"),
+                            icon: <Pencil className="h-3.5 w-3.5" />,
                             onSelect: () => {
                               setEditing(g);
                               setFormOpen(true);
@@ -167,6 +194,8 @@ export function GroupsPage() {
                           {
                             id: "delete",
                             label: t("common.delete"),
+                            icon: <TrashBin className="h-3.5 w-3.5" />,
+                            separatorBefore: true,
                             destructive: true,
                             onSelect: () => setDeleteId(g.id),
                           },
@@ -207,39 +236,33 @@ export function GroupsPage() {
         users={usersQuery.data?.items ?? []}
         roles={rbacQuery.data?.roles ?? []}
       />
-      <Dialog
+      <AlertDialog
         open={Boolean(deleteId)}
         onOpenChange={(o) => {
           if (!o) setDeleteId(null);
         }}
         title={t("common.confirmDeleteTitle")}
         description={t("common.confirmDeleteDesc")}
-      >
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setDeleteId(null)}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              if (!deleteId) return;
-              deleteMut.mutate(deleteId, {
-                onSuccess: () => {
-                  toast({ title: t("common.deleted") });
-                  setDeleteId(null);
-                },
-                onError: (err) =>
-                  toast({
-                    title: t("common.errorTitle"),
-                    description: resolveErrorMessage(err, t),
-                  }),
-              });
-            }}
-          >
-            {t("common.delete")}
-          </Button>
-        </div>
-      </Dialog>
+        tone="destructive"
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        pending={deleteMut.isPending}
+        onConfirm={() => {
+          if (!deleteId) return;
+          deleteMut.mutate(deleteId, {
+            onSuccess: () => {
+              toast({ title: t("common.deleted"), tone: "success" });
+              setDeleteId(null);
+            },
+            onError: (err) =>
+              toast({
+                title: t("common.errorTitle"),
+                description: resolveErrorMessage(err, t),
+                tone: "destructive",
+              }),
+          });
+        }}
+      />
     </div>
   );
 }

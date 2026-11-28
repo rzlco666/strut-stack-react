@@ -74,7 +74,6 @@ export function NotificationsPage() {
               <Button
                 size="sm"
                 variant="secondary"
-                pill
                 onClick={() => markAll.mutate()}
               >
                 <Check className="h-3.5 w-3.5" />
@@ -85,7 +84,6 @@ export function NotificationsPage() {
               <Button
                 size="sm"
                 variant="ghost"
-                pill
                 onClick={() => clearRead.mutate()}
               >
                 Clear read
@@ -116,8 +114,8 @@ export function NotificationsPage() {
                   <span
                     className={
                       n.readAt
-                        ? "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-surface-secondary text-text-muted"
-                        : "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-accent/25 bg-accent-soft text-accent"
+                        ? "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-border-hairline bg-surface-secondary text-text-muted"
+                        : "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-accent/25 bg-accent-soft text-accent"
                     }
                   >
                     <Bell className="h-4 w-4" />

@@ -1,3 +1,12 @@
+import {
+  ChartColumn,
+  ChartLine,
+  CircleCheck,
+  Database,
+  FileText,
+  Layers,
+  PlugConnection,
+} from "@gravity-ui/icons";
 import type { AnalyticsRange, StrutRecord } from "@strut/core";
 import {
   AreaSparkChart,
@@ -44,7 +53,7 @@ export function OverviewPage() {
     <div className="space-y-8">
       <PageHeader
         title={t("nav.overview")}
-        description="Operations and governance telemetry across active workspaces."
+        description={t("overview.subtitle")}
         actions={
           <SegmentedControl<AnalyticsRange>
             value={range}
@@ -95,11 +104,13 @@ export function OverviewPage() {
           ) : null
         }
       >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
           <KpiCard
+            icon={<Database className="h-4 w-4" />}
+            tone="accent"
             title={t("overview.totalRecords")}
             value={String(kpis?.totalRecords ?? 0)}
-            detail={`${kpis?.activeRecords ?? 0} ${t("overview.activeCount")} · ${kpis?.criticalRecords ?? 0} high priority`}
+            detail={`${kpis?.activeRecords ?? 0} ${t("overview.activeCount")} · ${kpis?.criticalRecords ?? 0} ${t("overview.highPriority")}`}
             sparkline={(data?.series ?? []).map((s) => s.count)}
             trend={
               kpis
@@ -111,9 +122,11 @@ export function OverviewPage() {
             }
           />
           <KpiCard
+            icon={<Layers className="h-4 w-4" />}
+            tone="success"
             title={t("overview.portfolioValue")}
             value={formatCurrencyUSD(kpis?.totalAmountCents ?? 0)}
-            detail="Scoped workspace ledger"
+            detail={t("overview.scopedLedger")}
             sparkline={(data?.series ?? []).map((s) => s.amountCents)}
             trend={
               kpis
@@ -125,15 +138,17 @@ export function OverviewPage() {
             }
           />
           <KpiCard
+            icon={<CircleCheck className="h-4 w-4" />}
             title={t("nav.approvals")}
             value={String(kpis?.pendingApprovals ?? 0)}
-            detail="Awaiting governance review"
+            detail={t("overview.awaitingReview")}
             tone={(kpis?.pendingApprovals ?? 0) > 0 ? "warning" : "success"}
           />
           <KpiCard
+            icon={<PlugConnection className="h-4 w-4" />}
             title={t("nav.webhooks")}
             value={`${kpis?.webhookSuccessRate ?? 100}%`}
-            detail="24h HMAC delivery rate"
+            detail={t("overview.webhookDelivery")}
             progress={{ value: kpis?.webhookSuccessRate ?? 100, max: 100 }}
             tone={
               (kpis?.webhookSuccessRate ?? 100) >= 90 ? "success" : "warning"
@@ -145,8 +160,11 @@ export function OverviewPage() {
           <Card className="lg:col-span-2">
             <CardContent className="space-y-4 p-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-title font-semibold text-text-primary">
-                  {t("overview.velocity")} ({range})
+                <h2 className="flex items-center gap-2 text-title font-semibold text-text-primary">
+                  <ChartLine className="h-4 w-4 text-text-muted" />
+                  <span>
+                    {t("overview.velocity")} ({range})
+                  </span>
                 </h2>
                 <span className="text-body text-text-muted tabular-nums">
                   {kpis?.activeRecords ?? 0} {t("overview.activeCount")}
@@ -164,10 +182,23 @@ export function OverviewPage() {
 
           <Card>
             <CardContent className="space-y-4 p-5">
-              <h2 className="text-title font-semibold text-text-primary">
-                {t("overview.statusMix")}
+              <h2 className="flex items-center gap-2 text-title font-semibold text-text-primary">
+                <ChartColumn className="h-4 w-4 text-text-muted" />
+                <span>{t("overview.statusMix")}</span>
               </h2>
-              <HorizontalBarList data={data?.byStatus ?? []} />
+              <HorizontalBarList
+                data={(data?.byStatus ?? []).map((item) => ({
+                  ...item,
+                  label:
+                    item.label === "active"
+                      ? t("status.active")
+                      : item.label === "draft"
+                        ? t("status.draft")
+                        : item.label === "archived"
+                          ? t("status.archived")
+                          : item.label,
+                }))}
+              />
             </CardContent>
           </Card>
         </div>
@@ -175,8 +206,9 @@ export function OverviewPage() {
         <Card className="overflow-hidden">
           <CardContent className="p-0">
             <div className="flex items-center justify-between border-b border-border-hairline px-5 py-3.5">
-              <h2 className="text-title font-semibold text-text-primary">
-                {t("overview.recentOperations")}
+              <h2 className="flex items-center gap-2 text-title font-semibold text-text-primary">
+                <FileText className="h-4 w-4 text-text-muted" />
+                <span>{t("overview.recentOperations")}</span>
               </h2>
               <Link
                 to="/dashboard/data"
@@ -207,7 +239,7 @@ export function OverviewPage() {
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="hidden text-meta font-medium text-accent opacity-0 transition-opacity duration-150 group-hover:opacity-100 sm:inline">
-                      Inspect
+                      {t("overview.inspect")}
                     </span>
                     <span className="text-body text-text-secondary tabular-nums">
                       {formatCurrencyUSD(rec.amountCents)}

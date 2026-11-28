@@ -114,6 +114,7 @@ export interface MetricStripItem {
   label: string;
   value: string | number;
   detail?: string;
+  icon?: ReactNode;
 }
 
 export function MetricStrip({
@@ -126,14 +127,22 @@ export function MetricStrip({
   return (
     <div
       className={cn(
-        "grid grid-cols-2 divide-y divide-border-hairline tactile-card overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0",
+        "grid grid-cols-[repeat(auto-fit,minmax(175px,1fr))] gap-px overflow-hidden tactile-card bg-border-hairline",
         className,
       )}
     >
       {items.map((item) => (
-        <div key={item.label} className="px-5 py-3.5">
-          <p className="text-meta font-medium text-text-muted">{item.label}</p>
-          <p className="mt-1 text-[20px] leading-7 font-semibold tracking-tight tabular-nums text-text-primary">
+        <div
+          key={item.label}
+          className="min-w-0 bg-surface-elevated px-5 py-3.5"
+        >
+          <div className="flex items-center gap-1.5 text-meta font-medium text-text-muted">
+            {item.icon ? (
+              <span className="shrink-0 opacity-80">{item.icon}</span>
+            ) : null}
+            <span className="truncate">{item.label}</span>
+          </div>
+          <p className="mt-1 truncate text-[20px] leading-7 font-semibold tracking-tight tabular-nums text-text-primary">
             {item.value}
           </p>
           {item.detail ? (

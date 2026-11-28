@@ -1,4 +1,14 @@
-import { ArrowDownToLine } from "@gravity-ui/icons";
+import {
+  ArrowDownToLine,
+  Database,
+  FileText,
+  Folder,
+  Gear,
+  Layers,
+  Lock,
+  Persons,
+  Shield,
+} from "@gravity-ui/icons";
 import type { AuditLogEntry } from "@strut/core";
 import {
   Avatar,
@@ -72,7 +82,7 @@ export function AuditPage() {
     <div className="space-y-5">
       <PageHeader
         title={t("audit.title")}
-        description={`${total} events recorded`}
+        description={t("audit.eventsRecorded", { count: total })}
         actions={
           <div className="flex items-center gap-2">
             <SegmentedControl
@@ -115,11 +125,31 @@ export function AuditPage() {
             }}
             items={[
               { value: "all", label: t("common.all") },
-              { value: "records", label: "records" },
-              { value: "users", label: "users" },
-              { value: "groups", label: "groups" },
-              { value: "rbac", label: "rbac" },
-              { value: "settings", label: "settings" },
+              {
+                value: "records",
+                label: t("nav.records"),
+                icon: <Database className="h-3.5 w-3.5" />,
+              },
+              {
+                value: "users",
+                label: t("nav.users"),
+                icon: <Persons className="h-3.5 w-3.5" />,
+              },
+              {
+                value: "groups",
+                label: t("nav.groups"),
+                icon: <Folder className="h-3.5 w-3.5" />,
+              },
+              {
+                value: "rbac",
+                label: t("nav.rbac"),
+                icon: <Shield className="h-3.5 w-3.5" />,
+              },
+              {
+                value: "settings",
+                label: t("nav.settings"),
+                icon: <Gear className="h-3.5 w-3.5" />,
+              },
             ]}
           />
         }
@@ -127,10 +157,26 @@ export function AuditPage() {
 
       <MetricStrip
         items={[
-          { label: t("audit.title"), value: total },
-          { label: "Page events", value: items.length },
-          { label: t("audit.resource"), value: distinctResources },
-          { label: "Integrity", value: "Immutable" },
+          {
+            label: t("audit.title"),
+            value: total,
+            icon: <FileText className="h-3.5 w-3.5" />,
+          },
+          {
+            label: t("audit.pageEvents"),
+            value: items.length,
+            icon: <Layers className="h-3.5 w-3.5" />,
+          },
+          {
+            label: t("audit.resource"),
+            value: distinctResources,
+            icon: <Database className="h-3.5 w-3.5" />,
+          },
+          {
+            label: t("audit.integrity"),
+            value: t("audit.immutable"),
+            icon: <Lock className="h-3.5 w-3.5 text-success" />,
+          },
         ]}
       />
 

@@ -1,10 +1,17 @@
 import {
+  ArrowRightFromSquare,
+  Check,
   ChevronLeft,
   ChevronRight,
   ChevronsExpandVertical,
   Gear,
+  Globe,
+  House,
+  Layers,
   Magnifier,
   Palette,
+  Person,
+  Sun,
 } from "@gravity-ui/icons";
 import { hasPermission } from "@strut/core";
 import {
@@ -179,21 +186,36 @@ function DashboardShellInner() {
               {
                 id: "ws-all",
                 label: t("shell.allWorkspaces"),
+                icon:
+                  activeWorkspaceId === "all" ? (
+                    <Check className="h-3.5 w-3.5 text-accent" />
+                  ) : (
+                    <Layers className="h-3.5 w-3.5" />
+                  ),
                 onSelect: () => setActiveWorkspaceId("all"),
               },
               ...(workspacesQuery.data ?? []).map((ws) => ({
                 id: `ws-${ws.id}`,
                 label: ws.name,
+                icon:
+                  activeWorkspaceId === ws.id ? (
+                    <Check className="h-3.5 w-3.5 text-accent" />
+                  ) : (
+                    <Layers className="h-3.5 w-3.5" />
+                  ),
                 onSelect: () => setActiveWorkspaceId(ws.id),
               })),
               {
                 id: "landing",
                 label: t("common.backHome"),
+                icon: <House className="h-3.5 w-3.5" />,
+                separatorBefore: true,
                 onSelect: () => navigate({ to: "/" }),
               },
               {
                 id: "ds",
                 label: t("nav.designSystem"),
+                icon: <Palette className="h-3.5 w-3.5" />,
                 onSelect: () => navigate({ to: "/dashboard/design-system" }),
               },
             ]}
@@ -296,11 +318,14 @@ function DashboardShellInner() {
               {
                 id: "profile",
                 label: t("nav.profile"),
+                icon: <Person className="h-3.5 w-3.5" />,
                 onSelect: () => navigate({ to: "/dashboard/profile" }),
               },
               {
                 id: "signout",
                 label: t("nav.signOut"),
+                icon: <ArrowRightFromSquare className="h-3.5 w-3.5" />,
+                separatorBefore: true,
                 destructive: true,
                 onSelect: handleSignOut,
               },
@@ -356,7 +381,7 @@ function DashboardShellInner() {
             <NotificationBell />
             <Popover
               align="end"
-              className="w-64 space-y-3 p-3"
+              className="w-72 space-y-3.5 p-3.5"
               trigger={
                 <button
                   type="button"
@@ -367,27 +392,31 @@ function DashboardShellInner() {
                 </button>
               }
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-text-secondary">
-                  Theme
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2 text-meta font-medium text-text-secondary">
+                  <Sun className="h-3.5 w-3.5 text-text-muted" />
+                  {t("prefs.theme")}
                 </span>
                 <ThemeSwitcher value={theme} onChange={setTheme} />
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-text-secondary">
-                  Accent
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2 text-meta font-medium text-text-secondary">
+                  <Palette className="h-3.5 w-3.5 text-text-muted" />
+                  {t("prefs.accent")}
                 </span>
                 <AccentPicker value={accent} onChange={setAccent} />
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-text-secondary">
-                  Glass
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2 text-meta font-medium text-text-secondary">
+                  <Layers className="h-3.5 w-3.5 text-text-muted" />
+                  {t("prefs.glass")}
                 </span>
                 <GlassIntensityPicker value={glass} onChange={setGlass} />
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-text-secondary">
-                  Language
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2 text-meta font-medium text-text-secondary">
+                  <Globe className="h-3.5 w-3.5 text-text-muted" />
+                  {t("prefs.language")}
                 </span>
                 <LocaleSwitcher value={locale} onChange={setLocale} />
               </div>

@@ -21,7 +21,7 @@ export function Stepper({
         <li
           key={step.id}
           className={cn(
-            "flex items-start gap-2.5 rounded-xl border p-3",
+            "flex items-start gap-2.5 rounded-card border p-3",
             step.status === "current"
               ? "border-accent/40 bg-accent-soft/40"
               : "border-border-hairline bg-surface-elevated",

@@ -1,4 +1,15 @@
-import { Ellipsis, Plus } from "@gravity-ui/icons";
+import {
+  CircleCheck,
+  CircleXmark,
+  Ellipsis,
+  Eye,
+  Folder,
+  Key,
+  Pencil,
+  Persons,
+  Plus,
+  Shield,
+} from "@gravity-ui/icons";
 import type { UserStatus, UserSummary } from "@strut/core";
 import {
   Avatar,
@@ -109,22 +120,30 @@ export function UsersPage() {
 
       <MetricStrip
         items={[
-          { label: t("users.title"), value: total, detail: "Directory seats" },
+          {
+            label: t("users.title"),
+            value: total,
+            detail: "Directory seats",
+            icon: <Persons className="h-3.5 w-3.5" />,
+          },
           {
             label: t("status.active"),
             value: `${activePct}%`,
             detail: `${activeCount} / ${users.length} active`,
+            icon: <CircleCheck className="h-3.5 w-3.5 text-success" />,
           },
           {
             label: t("status.suspended"),
             value: suspendedCount,
             detail: "Revoked access",
+            icon: <CircleXmark className="h-3.5 w-3.5 text-destructive" />,
           },
           {
             label: t("groups.title"),
             value: new Set(users.flatMap((u) => u.groups.map((g) => g.id)))
               .size,
             detail: "Active teams",
+            icon: <Folder className="h-3.5 w-3.5" />,
           },
         ]}
       />
@@ -260,11 +279,13 @@ export function UsersPage() {
                               {
                                 id: "inspect",
                                 label: t("nav.profile"),
+                                icon: <Eye className="h-3.5 w-3.5" />,
                                 onSelect: () => setDetailUser(u),
                               },
                               {
                                 id: "edit",
                                 label: t("common.edit"),
+                                icon: <Pencil className="h-3.5 w-3.5" />,
                                 onSelect: () => {
                                   setEditing(u);
                                   setFormOpen(true);
@@ -273,11 +294,13 @@ export function UsersPage() {
                               {
                                 id: "assign",
                                 label: t("users.assignRoles"),
+                                icon: <Shield className="h-3.5 w-3.5" />,
                                 onSelect: () => setAssignUser(u),
                               },
                               {
                                 id: "reset",
                                 label: t("users.resetPassword"),
+                                icon: <Key className="h-3.5 w-3.5" />,
                                 onSelect: () => setResetUser(u),
                               },
                               {
@@ -286,6 +309,13 @@ export function UsersPage() {
                                   u.status === "active"
                                     ? t("users.suspend")
                                     : t("users.activate"),
+                                icon:
+                                  u.status === "active" ? (
+                                    <CircleXmark className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <CircleCheck className="h-3.5 w-3.5" />
+                                  ),
+                                separatorBefore: true,
                                 destructive: u.status === "active",
                                 onSelect: () => toggleStatus(u),
                               },

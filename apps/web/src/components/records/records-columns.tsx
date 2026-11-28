@@ -1,4 +1,4 @@
-import { Ellipsis } from "@gravity-ui/icons";
+import { Archive, Ellipsis, Pencil, TrashBin } from "@gravity-ui/icons";
 import type { StrutRecord, TranslationKey } from "@strut/core";
 import {
   Badge,
@@ -125,11 +125,13 @@ export function buildRecordColumns(opts: {
                 {
                   id: "edit",
                   label: t("common.edit"),
+                  icon: <Pencil className="h-3.5 w-3.5" />,
                   onSelect: () => onEdit(row.original),
                 },
                 {
                   id: "archive",
                   label: t("common.archive"),
+                  icon: <Archive className="h-3.5 w-3.5" />,
                   onSelect: () => onArchive(row.original),
                 },
               ]
@@ -139,6 +141,8 @@ export function buildRecordColumns(opts: {
                 {
                   id: "delete",
                   label: t("common.delete"),
+                  icon: <TrashBin className="h-3.5 w-3.5" />,
+                  separatorBefore: canUpdate,
                   destructive: true,
                   onSelect: () => onDelete(row.original),
                 },

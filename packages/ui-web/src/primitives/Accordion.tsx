@@ -35,7 +35,7 @@ export function Accordion({
   return (
     <div
       className={cn(
-        "divide-y divide-border-hairline rounded-2xl border border-border-hairline bg-surface-elevated",
+        "divide-y divide-border-hairline rounded-card border border-border-hairline bg-surface-elevated",
         className,
       )}
     >

@@ -1,4 +1,10 @@
-import { Plus } from "@gravity-ui/icons";
+import {
+  CircleCheck,
+  Database,
+  Layers,
+  Plus,
+  TriangleExclamation,
+} from "@gravity-ui/icons";
 import {
   RECORD_CATEGORIES,
   RECORD_PRIORITIES,
@@ -244,18 +250,21 @@ export function RecordsPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(210px,1fr))]">
         <KpiCard
+          icon={<Database className="h-4 w-4" />}
           title={t("overview.totalRecords")}
           value={data?.total ?? 0}
           tone="accent"
         />
         <KpiCard
+          icon={<CircleCheck className="h-4 w-4" />}
           title={t("overview.activeRecords")}
           value={data?.summary.activeCount ?? 0}
           tone="success"
         />
         <KpiCard
+          icon={<TriangleExclamation className="h-4 w-4" />}
           title={t("priority.high")}
           value={
             (data?.facets.priority.high ?? 0) +
@@ -264,6 +273,7 @@ export function RecordsPage() {
           tone="warning"
         />
         <KpiCard
+          icon={<Layers className="h-4 w-4" />}
           title={t("overview.totalValue")}
           value={formatCurrencyUSD(data?.summary.totalAmountCents ?? 0)}
         />
