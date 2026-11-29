@@ -1,20 +1,17 @@
 import { Calendar, ChevronLeft, ChevronRight } from "@gravity-ui/icons";
-import {
-  addMonths,
-  eachDayOfInterval,
-  endOfMonth,
-  endOfWeek,
-  format,
-  isSameDay,
-  isSameMonth,
-  isWithinInterval,
-  startOfMonth,
-  startOfWeek,
-  subDays,
-} from "date-fns";
-import { enUS, id as idLocale } from "date-fns/locale";
 import { useState } from "react";
 import { cn } from "../foundation/cn";
+import {
+  addMonths,
+  formatIsoDate,
+  formatMonthYear,
+  getCalendarGrid,
+  isSameDay,
+  isSameMonth,
+  isWithinRange,
+  startOfMonth,
+  subDays,
+} from "../foundation/date-utils";
 import { Button } from "../primitives/Button";
 import { Popover } from "../primitives/Popover";
 
@@ -34,23 +31,18 @@ export function DateRangePicker({
   onChange,
 }: DateRangePickerProps) {
   const [month, setMonth] = useState(() => new Date());
-  const dfLocale = locale === "id" ? idLocale : enUS;
   const from = dateFrom ? new Date(`${dateFrom}T00:00:00`) : undefined;
   const to = dateTo ? new Date(`${dateTo}T00:00:00`) : undefined;
-
-  const days = eachDayOfInterval({
-    start: startOfWeek(startOfMonth(month), { locale: dfLocale }),
-    end: endOfWeek(endOfMonth(month), { locale: dfLocale }),
-  });
+  const days = getCalendarGrid(month, locale === "id" ? 1 : 0);
 
   const handleDayClick = (day: Date) => {
-    const iso = format(day, "yyyy-MM-dd");
+    const iso = formatIsoDate(day);
     if (!from || (from && to)) {
       onChange({ dateFrom: iso });
     } else if (day < from) {
-      onChange({ dateFrom: iso, dateTo: format(from, "yyyy-MM-dd") });
+      onChange({ dateFrom: iso, dateTo: formatIsoDate(from) });
     } else {
-      onChange({ dateFrom: format(from, "yyyy-MM-dd"), dateTo: iso });
+      onChange({ dateFrom: formatIsoDate(from), dateTo: iso });
     }
   };
 
@@ -59,8 +51,8 @@ export function DateRangePicker({
     const start =
       daysBack === "month" ? startOfMonth(now) : subDays(now, daysBack);
     onChange({
-      dateFrom: format(start, "yyyy-MM-dd"),
-      dateTo: format(now, "yyyy-MM-dd"),
+      dateFrom: formatIsoDate(start),
+      dateTo: formatIsoDate(now),
     });
   };
 
@@ -91,16 +83,18 @@ export function DateRangePicker({
       <div className="flex items-center justify-between mb-2">
         <button
           type="button"
+          aria-label="Previous month"
           onClick={() => setMonth((m) => addMonths(m, -1))}
           className="rounded-control p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <span className="text-xs font-semibold">
-          {format(month, "MMMM yyyy", { locale: dfLocale })}
+          {formatMonthYear(month, locale)}
         </span>
         <button
           type="button"
+          aria-label="Next month"
           onClick={() => setMonth((m) => addMonths(m, 1))}
           className="rounded-control p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary"
         >
@@ -111,8 +105,7 @@ export function DateRangePicker({
         {days.map((d) => {
           const selected =
             (from && isSameDay(d, from)) || (to && isSameDay(d, to));
-          const inRange =
-            from && to && isWithinInterval(d, { start: from, end: to });
+          const inRange = from && to && isWithinRange(d, from, to);
           return (
             <button
               key={d.toISOString()}
@@ -126,7 +119,7 @@ export function DateRangePicker({
                 !selected && !inRange && "hover:bg-surface-secondary",
               )}
             >
-              {format(d, "d")}
+              {d.getDate()}
             </button>
           );
         })}

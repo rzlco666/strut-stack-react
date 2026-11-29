@@ -1,18 +1,15 @@
 import { Calendar, ChevronLeft, ChevronRight } from "@gravity-ui/icons";
-import {
-  addMonths,
-  eachDayOfInterval,
-  endOfMonth,
-  endOfWeek,
-  format,
-  isSameDay,
-  isSameMonth,
-  startOfMonth,
-  startOfWeek,
-} from "date-fns";
-import { enUS, id as idLocale } from "date-fns/locale";
 import { useState } from "react";
 import { cn } from "../foundation/cn";
+import {
+  addMonths,
+  formatIsoDate,
+  formatMonthYear,
+  formatShortDate,
+  getCalendarGrid,
+  isSameDay,
+  isSameMonth,
+} from "../foundation/date-utils";
 import { Button } from "./Button";
 import { Popover } from "./Popover";
 
@@ -37,13 +34,8 @@ export function DatePicker({
   const [month, setMonth] = useState(() =>
     value ? new Date(`${value}T00:00:00`) : new Date(),
   );
-  const dfLocale = locale === "id" ? idLocale : enUS;
   const selected = value ? new Date(`${value}T00:00:00`) : undefined;
-
-  const days = eachDayOfInterval({
-    start: startOfWeek(startOfMonth(month), { locale: dfLocale }),
-    end: endOfWeek(endOfMonth(month), { locale: dfLocale }),
-  });
+  const days = getCalendarGrid(month, locale === "id" ? 1 : 0);
 
   return (
     <Popover
@@ -61,9 +53,7 @@ export function DatePicker({
         >
           <Calendar className="h-4 w-4 text-text-muted" />
           <span className={cn(!value && "text-text-muted")}>
-            {selected
-              ? format(selected, "PP", { locale: dfLocale })
-              : placeholder}
+            {selected ? formatShortDate(selected, locale) : placeholder}
           </span>
         </Button>
       }
@@ -71,16 +61,18 @@ export function DatePicker({
       <div className="mb-2 flex items-center justify-between">
         <button
           type="button"
+          aria-label="Previous month"
           onClick={() => setMonth((m) => addMonths(m, -1))}
           className="rounded-control p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <span className="text-meta font-semibold text-text-primary">
-          {format(month, "MMMM yyyy", { locale: dfLocale })}
+          {formatMonthYear(month, locale)}
         </span>
         <button
           type="button"
+          aria-label="Next month"
           onClick={() => setMonth((m) => addMonths(m, 1))}
           className="rounded-control p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary"
         >
@@ -95,7 +87,7 @@ export function DatePicker({
               key={d.toISOString()}
               type="button"
               onClick={() => {
-                onChange(format(d, "yyyy-MM-dd"));
+                onChange(formatIsoDate(d));
                 setOpen(false);
               }}
               className={cn(
@@ -106,7 +98,7 @@ export function DatePicker({
                   : "hover:bg-surface-secondary",
               )}
             >
-              {format(d, "d")}
+              {d.getDate()}
             </button>
           );
         })}
@@ -116,7 +108,7 @@ export function DatePicker({
           size="sm"
           variant="ghost"
           onClick={() => {
-            onChange(format(new Date(), "yyyy-MM-dd"));
+            onChange(formatIsoDate(new Date()));
             setOpen(false);
           }}
         >
