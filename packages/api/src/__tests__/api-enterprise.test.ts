@@ -47,11 +47,21 @@ describe("@strut/api enterprise modules", () => {
 
   it("creates and decides an approval workflow", async () => {
     const app = makeTestApp();
-    const cookie = await signInAdmin(app);
+    const mgrRes = await app.request("/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "member@strut.dev",
+        password: "Member123!",
+      }),
+    });
+    const memberCookie =
+      (mgrRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const adminCookie = await signInAdmin(app);
 
     const createRes = await app.request("/api/approvals", {
       method: "POST",
-      headers: { cookie, "content-type": "application/json" },
+      headers: { cookie: memberCookie, "content-type": "application/json" },
       body: JSON.stringify({
         title: "Approve test release",
         targetId: "rec_01",
@@ -61,9 +71,19 @@ describe("@strut/api enterprise modules", () => {
     const created = (await createRes.json()) as { id: string; status: string };
     expect(created.status).toBe("pending");
 
+    const selfDecide = await app.request(
+      `/api/approvals/${created.id}/decide`,
+      {
+        method: "POST",
+        headers: { cookie: memberCookie, "content-type": "application/json" },
+        body: JSON.stringify({ decision: "approved" }),
+      },
+    );
+    expect(selfDecide.status).toBe(403);
+
     const decideRes = await app.request(`/api/approvals/${created.id}/decide`, {
       method: "POST",
-      headers: { cookie, "content-type": "application/json" },
+      headers: { cookie: adminCookie, "content-type": "application/json" },
       body: JSON.stringify({
         decision: "approved",
         decisionNote: "Verified in test",
@@ -72,6 +92,13 @@ describe("@strut/api enterprise modules", () => {
     expect(decideRes.status).toBe(200);
     const decided = (await decideRes.json()) as { status: string };
     expect(decided.status).toBe("approved");
+
+    const reDecide = await app.request(`/api/approvals/${created.id}/decide`, {
+      method: "POST",
+      headers: { cookie: adminCookie, "content-type": "application/json" },
+      body: JSON.stringify({ decision: "rejected" }),
+    });
+    expect(reDecide.status).toBe(409);
   });
 
   it("sends HMAC test webhook delivery and replays it", async () => {

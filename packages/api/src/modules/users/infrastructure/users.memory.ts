@@ -53,10 +53,17 @@ export class MemoryUsersRepository implements UsersRepository {
   }
 
   async countActiveSuperAdmins() {
+    const superRole = this.store.roles.find((r) => r.slug === "super_admin");
+    if (!superRole) return 0;
+    const superGroupUsers = new Set(
+      this.store.groups
+        .filter((g) => g.roleIds.includes(superRole.id))
+        .flatMap((g) => g.memberIds),
+    );
     return this.store.users.filter((u) => {
       if (u.status !== "active") return false;
       const rIds = this.store.userRoles.get(u.id);
-      return rIds?.has("role_super_admin") ?? false;
+      return (rIds?.has(superRole.id) ?? false) || superGroupUsers.has(u.id);
     }).length;
   }
 
@@ -132,6 +139,7 @@ export class MemoryUsersRepository implements UsersRepository {
       algorithm: "bcrypt",
       cost: 4,
     });
+    this.store.sessions = this.store.sessions.filter((s) => s.userId !== id);
     return true;
   }
 }

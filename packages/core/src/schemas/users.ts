@@ -34,8 +34,8 @@ export const CreateUserInputSchema = z.object({
   password: z.string().min(8).max(128),
   department: z.string().trim().max(80).nullable().optional(),
   jobTitle: z.string().trim().max(80).nullable().optional(),
-  roleIds: z.array(z.string()).default([]),
-  groupIds: z.array(z.string()).default([]),
+  roleIds: z.array(z.string()).max(50).default([]),
+  groupIds: z.array(z.string()).max(50).default([]),
 });
 
 export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
@@ -60,11 +60,11 @@ export const UpdateUserStatusInputSchema = z.object({
 });
 
 export const AssignUserRolesInputSchema = z.object({
-  roleIds: z.array(z.string()),
+  roleIds: z.array(z.string()).max(50),
 });
 
 export const AssignUserGroupsInputSchema = z.object({
-  groupIds: z.array(z.string()),
+  groupIds: z.array(z.string()).max(50),
 });
 
 export const ResetUserPasswordInputSchema = z.object({

@@ -1,12 +1,16 @@
-import { zValidator } from "@hono/zod-validator";
 import { CreateWebhookSchema, UpdateWebhookSchema } from "@strut/core";
 import { type createDb, webhookDeliveries, webhookEndpoints } from "@strut/db";
 import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../lib/auth-middleware";
 import { AppError } from "../../lib/errors";
+import { validate } from "../../lib/validate";
 import type { MemoryStore } from "../../shared/memory-store";
 import type { AuditLogger } from "../../shared/ports";
+
+function maskSecret(secret: string): string {
+  return secret.length <= 15 ? "whsec_••••" : `${secret.slice(0, 15)}••••`;
+}
 
 type DbClient = ReturnType<typeof createDb>;
 
@@ -51,6 +55,7 @@ export function createWebhooksRoutes(
           )
           .map((w) => ({
             ...w,
+            secret: maskSecret(w.secret),
             lastDeliveryAt: w.lastDeliveryAt?.toISOString() ?? null,
             createdAt: w.createdAt.toISOString(),
             updatedAt: w.updatedAt.toISOString(),
@@ -58,18 +63,20 @@ export function createWebhooksRoutes(
       );
     }
     return c.json(
-      store.webhooks.filter((w) =>
-        !workspaceId || workspaceId === "all"
-          ? true
-          : w.workspaceId === workspaceId,
-      ),
+      store.webhooks
+        .filter((w) =>
+          !workspaceId || workspaceId === "all"
+            ? true
+            : w.workspaceId === workspaceId,
+        )
+        .map((w) => ({ ...w, secret: maskSecret(w.secret) })),
     );
   });
 
   app.post(
     "/",
     requirePermission("webhooks:manage"),
-    zValidator("json", CreateWebhookSchema),
+    validate("json", CreateWebhookSchema),
     async (c) => {
       const actor = c.get("authUser");
       const input = c.req.valid("json");
@@ -134,7 +141,7 @@ export function createWebhooksRoutes(
   app.patch(
     "/:id",
     requirePermission("webhooks:manage"),
-    zValidator("json", UpdateWebhookSchema),
+    validate("json", UpdateWebhookSchema),
     async (c) => {
       const id = c.req.param("id");
       const input = c.req.valid("json");
@@ -147,6 +154,7 @@ export function createWebhooksRoutes(
         if (!updated) throw new AppError("NOT_FOUND", "Webhook not found", 404);
         return c.json({
           ...updated,
+          secret: maskSecret(updated.secret),
           lastDeliveryAt: updated.lastDeliveryAt?.toISOString() ?? null,
           createdAt: updated.createdAt.toISOString(),
           updatedAt: updated.updatedAt.toISOString(),
@@ -162,7 +170,7 @@ export function createWebhooksRoutes(
         updatedAt: new Date().toISOString(),
       };
       store.webhooks[idx] = updated;
-      return c.json(updated);
+      return c.json({ ...updated, secret: maskSecret(updated.secret) });
     },
   );
 

@@ -16,6 +16,20 @@ export function createBetterAuth(
     secret,
     baseURL: baseUrl,
     trustedOrigins: [webOrigin],
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 30,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 10 },
+        "/sign-up/email": { window: 60, max: 5 },
+      },
+    },
+    advanced: {
+      ipAddress: {
+        ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"],
+      },
+    },
     database: drizzleAdapter(db, {
       provider: "pg",
       schema,

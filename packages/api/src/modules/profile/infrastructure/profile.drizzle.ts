@@ -42,7 +42,12 @@ export class DrizzleProfileRepository implements ProfileRepository {
     return u;
   }
 
-  async changePassword(userId: string, current: string, next: string) {
+  async changePassword(
+    userId: string,
+    current: string,
+    next: string,
+    currentSessionId?: string,
+  ) {
     const [acc] = await this.db
       .select()
       .from(account)
@@ -60,6 +65,9 @@ export class DrizzleProfileRepository implements ProfileRepository {
       .update(account)
       .set({ password: hash, updatedAt: new Date() })
       .where(eq(account.id, acc.id));
+    if (currentSessionId) {
+      await this.revokeOtherSessions(userId, currentSessionId);
+    }
   }
 
   async listSessions(userId: string, currentSessionId: string) {

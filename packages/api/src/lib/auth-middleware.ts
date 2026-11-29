@@ -15,7 +15,7 @@ import { getCookie } from "hono/cookie";
 import type { MemoryStore } from "../shared/memory-store";
 import type { AuthContextUser } from "../shared/ports";
 import type { StrutBetterAuth } from "./auth-better";
-import { SESSION_COOKIE_NAME } from "./auth-memory";
+import { SESSION_COOKIE_NAME, safeTokenEqual } from "./auth-memory";
 import { AppError } from "./errors";
 
 export type AuthEnv = {
@@ -31,7 +31,8 @@ export function resolveMemoryUser(
   if (!token)
     throw new AppError("UNAUTHORIZED", "Authentication required", 401);
   const sess = store.sessions.find(
-    (s) => s.token === token && Date.parse(s.expiresAt) > Date.now(),
+    (s) =>
+      safeTokenEqual(s.token, token) && Date.parse(s.expiresAt) > Date.now(),
   );
   if (!sess) throw new AppError("UNAUTHORIZED", "Authentication required", 401);
   const u = store.users.find((x) => x.id === sess.userId);
@@ -61,6 +62,7 @@ export function resolveMemoryUser(
     status: u.status,
     roles: directRoles.map((r) => ({ id: r.id, slug: r.slug, name: r.name })),
     groups: userGroupList.map((g) => ({ id: g.id, name: g.name })),
+    effectiveRoleIds: Array.from(new Set([...directRoleIds, ...groupRoleIds])),
     permissions,
     sessionId: sess.id,
   };
@@ -127,6 +129,7 @@ export async function resolveDbUser(
     status: u.status === "suspended" ? "suspended" : "active",
     roles: uRoles,
     groups: uGroups,
+    effectiveRoleIds: allRoleIds,
     permissions: resolveEffectivePermissions(
       perms.map((p) => p.code),
       [],

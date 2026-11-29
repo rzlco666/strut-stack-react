@@ -1,4 +1,3 @@
-import { zValidator } from "@hono/zod-validator";
 import {
   ChangePasswordInputSchema,
   UpdateNotificationPrefsInputSchema,
@@ -6,15 +5,22 @@ import {
 } from "@strut/core";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
+import { createSimpleRateLimit } from "../../../lib/middleware";
+import { validate } from "../../../lib/validate";
 import type { ProfileRepository } from "../infrastructure/profile.memory";
 
 export function createProfileRoutes(repo: ProfileRepository) {
   const app = new Hono<AuthEnv>();
+  const passwordRateLimit = createSimpleRateLimit({
+    windowMs: 60_000,
+    max: 10,
+    keyFn: (c) => c.get("authUser")?.id ?? "anon",
+  });
 
   app.patch(
     "/",
     requirePermission("profile:manage"),
-    zValidator("json", UpdateProfileInputSchema),
+    validate("json", UpdateProfileInputSchema),
     async (c) => {
       const body = c.req.valid("json");
       return c.json(
@@ -29,13 +35,16 @@ export function createProfileRoutes(repo: ProfileRepository) {
   app.post(
     "/password",
     requirePermission("profile:manage"),
-    zValidator("json", ChangePasswordInputSchema),
+    passwordRateLimit,
+    validate("json", ChangePasswordInputSchema),
     async (c) => {
       const { currentPassword, newPassword } = c.req.valid("json");
+      const u = c.get("authUser");
       await repo.changePassword(
-        c.get("authUser").id,
+        u.id,
         currentPassword,
         newPassword,
+        u.sessionId,
       );
       return c.json({ success: true });
     },
@@ -72,7 +81,7 @@ export function createProfileRoutes(repo: ProfileRepository) {
   app.patch(
     "/notification-prefs",
     requirePermission("profile:manage"),
-    zValidator("json", UpdateNotificationPrefsInputSchema),
+    validate("json", UpdateNotificationPrefsInputSchema),
     async (c) => {
       return c.json(
         await repo.updateNotificationPrefs(

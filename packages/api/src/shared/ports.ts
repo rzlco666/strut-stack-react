@@ -7,6 +7,7 @@ export interface AuthContextUser {
   status: "active" | "suspended";
   roles: { id: string; slug: string; name: string }[];
   groups: { id: string; name: string }[];
+  effectiveRoleIds?: string[];
   permissions: string[];
   sessionId: string;
 }

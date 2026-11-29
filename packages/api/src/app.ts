@@ -1,5 +1,7 @@
 import { createDb } from "@strut/db";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { secureHeaders } from "hono/secure-headers";
 import { createBetterAuth } from "./lib/auth-better";
 import { createMemoryAuthRoutes } from "./lib/auth-memory";
 import {
@@ -53,9 +55,17 @@ export interface AppDeps {
 }
 
 export function createApp(deps: AppDeps = {}) {
-  const env = deps.env ?? parseEnv(process.env);
+  const env: ApiEnv =
+    deps.env ??
+    (deps.store
+      ? {
+          NODE_ENV: "test",
+          USE_MEMORY_REPO: true,
+          PORT: 3001,
+          WEB_ORIGIN: "http://localhost:5173",
+        }
+      : parseEnv(process.env));
   const store = deps.store ?? new MemoryStore();
-  const mode = env.USE_MEMORY_REPO ? "memory" : "postgres";
 
   const db =
     env.USE_MEMORY_REPO || !env.DATABASE_URL
@@ -90,17 +100,19 @@ export function createApp(deps: AppDeps = {}) {
     notifService,
   );
 
-  const usersService = new UsersService(
-    db ? new DrizzleUsersRepository(db) : new MemoryUsersRepository(store),
-    auditService,
-    notifService,
-  );
   const groupsRepo = db
     ? new DrizzleGroupsRepository(db)
     : new MemoryGroupsRepository(store);
   const rbacRepo = db
     ? new DrizzleRbacRepository(db)
     : new MemoryRbacRepository(store);
+  const usersService = new UsersService(
+    db ? new DrizzleUsersRepository(db) : new MemoryUsersRepository(store),
+    auditService,
+    notifService,
+    rbacRepo,
+    groupsRepo,
+  );
   const profileRepo = db
     ? new DrizzleProfileRepository(db)
     : new MemoryProfileRepository(store);
@@ -116,11 +128,31 @@ export function createApp(deps: AppDeps = {}) {
 
   const app = new Hono<AuthEnv>();
   app.onError(handleApiError);
+  app.use("*", secureHeaders());
   app.use("*", createCorsMiddleware(env.WEB_ORIGIN));
-  app.use("/api/*", createCsrfOriginGuard(env.WEB_ORIGIN));
+  app.use(
+    "/api/*",
+    bodyLimit({
+      maxSize: 1024 * 1024,
+      onError: (c) =>
+        c.json(
+          {
+            error: {
+              code: "PAYLOAD_TOO_LARGE",
+              message: "Request body too large",
+            },
+          },
+          413,
+        ),
+    }),
+  );
+  app.use(
+    "/api/*",
+    createCsrfOriginGuard(env.WEB_ORIGIN, env.NODE_ENV === "production"),
+  );
 
   app.get("/api/health", (c) =>
-    c.json({ status: "ok", mode, timestamp: new Date().toISOString() }),
+    c.json({ status: "ok", timestamp: new Date().toISOString() }),
   );
 
   app.get("/api/settings/public", async (c) => {
@@ -147,7 +179,7 @@ export function createApp(deps: AppDeps = {}) {
   if (betterAuth) {
     app.all("/api/auth/*", (c) => betterAuth.handler(c.req.raw));
   } else {
-    app.route("/api/auth", createMemoryAuthRoutes(store));
+    app.route("/api/auth", createMemoryAuthRoutes(store, env.WEB_ORIGIN));
   }
 
   app.get("/api/me", requireAuth, (c) => {
@@ -166,12 +198,15 @@ export function createApp(deps: AppDeps = {}) {
   api.route("/users", createUsersRoutes(usersService));
   api.route(
     "/groups",
-    createGroupsRoutes(groupsRepo, auditService, notifService),
+    createGroupsRoutes(groupsRepo, auditService, notifService, rbacRepo),
   );
   api.route("/rbac", createRbacRoutes(rbacRepo, auditService, store));
   api.route("/profile", createProfileRoutes(profileRepo));
   api.route("/audit", createAuditRoutes(auditService));
-  api.route("/settings", createSettingsRoutes(settingsRepo, auditService));
+  api.route(
+    "/settings",
+    createSettingsRoutes(settingsRepo, auditService, rbacRepo),
+  );
   api.route("/notifications", createNotificationsRoutes(notifService));
   api.route("/workspaces", createWorkspacesRoutes(store, db, auditService));
   api.route(

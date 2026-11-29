@@ -40,7 +40,6 @@ export const CreateWorkspaceSchema = z.object({
 });
 
 export const UpdateWorkspaceSchema = CreateWorkspaceSchema.partial().extend({
-  domainVerified: z.boolean().optional(),
   status: WorkspaceStatusSchema.optional(),
 });
 

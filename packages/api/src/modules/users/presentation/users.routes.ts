@@ -1,4 +1,3 @@
-import { zValidator } from "@hono/zod-validator";
 import {
   AssignUserGroupsInputSchema,
   AssignUserRolesInputSchema,
@@ -11,6 +10,7 @@ import {
 } from "@strut/core";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
+import { validate } from "../../../lib/validate";
 import type { UsersService } from "../application/users.service";
 
 export function createUsersRoutes(service: UsersService) {
@@ -24,7 +24,7 @@ export function createUsersRoutes(service: UsersService) {
   app.post(
     "/",
     requirePermission("users:manage"),
-    zValidator("json", CreateUserInputSchema),
+    validate("json", CreateUserInputSchema),
     async (c) => {
       return c.json(
         await service.create(c.get("authUser"), c.req.valid("json")),
@@ -36,7 +36,7 @@ export function createUsersRoutes(service: UsersService) {
   app.post(
     "/bulk-status",
     requirePermission("users:manage"),
-    zValidator("json", BulkUserStatusInputSchema),
+    validate("json", BulkUserStatusInputSchema),
     async (c) => {
       const actor = c.get("authUser");
       const { ids, status } = c.req.valid("json");
@@ -52,7 +52,7 @@ export function createUsersRoutes(service: UsersService) {
   app.patch(
     "/:id",
     requirePermission("users:manage"),
-    zValidator("json", UpdateUserInputSchema),
+    validate("json", UpdateUserInputSchema),
     async (c) => {
       return c.json(
         await service.update(
@@ -67,7 +67,7 @@ export function createUsersRoutes(service: UsersService) {
   app.patch(
     "/:id/status",
     requirePermission("users:manage"),
-    zValidator("json", UpdateUserStatusInputSchema),
+    validate("json", UpdateUserStatusInputSchema),
     async (c) => {
       return c.json(
         await service.setStatus(
@@ -82,7 +82,7 @@ export function createUsersRoutes(service: UsersService) {
   app.put(
     "/:id/roles",
     requirePermission("users:manage"),
-    zValidator("json", AssignUserRolesInputSchema),
+    validate("json", AssignUserRolesInputSchema),
     async (c) => {
       return c.json(
         await service.assignRoles(
@@ -97,7 +97,7 @@ export function createUsersRoutes(service: UsersService) {
   app.put(
     "/:id/groups",
     requirePermission("users:manage"),
-    zValidator("json", AssignUserGroupsInputSchema),
+    validate("json", AssignUserGroupsInputSchema),
     async (c) => {
       return c.json(
         await service.assignGroups(
@@ -112,7 +112,7 @@ export function createUsersRoutes(service: UsersService) {
   app.post(
     "/:id/reset-password",
     requirePermission("users:manage"),
-    zValidator("json", ResetUserPasswordInputSchema),
+    validate("json", ResetUserPasswordInputSchema),
     async (c) => {
       await service.resetPassword(
         c.get("authUser"),

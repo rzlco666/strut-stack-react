@@ -1,4 +1,3 @@
-import { zValidator } from "@hono/zod-validator";
 import {
   CreateRoleInputSchema,
   UpdateRoleInputSchema,
@@ -8,6 +7,8 @@ import {
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
 import { AppError } from "../../../lib/errors";
+import { assertCanGrantPermissions } from "../../../lib/privilege-guard";
+import { validate } from "../../../lib/validate";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { AuditLogger } from "../../../shared/ports";
 import type { RbacRepository } from "../infrastructure/rbac.memory";
@@ -26,10 +27,12 @@ export function createRbacRoutes(
   app.post(
     "/roles",
     requirePermission("rbac:manage"),
-    zValidator("json", CreateRoleInputSchema),
+    validate("json", CreateRoleInputSchema),
     async (c) => {
       const actor = c.get("authUser");
-      const created = await repo.createRole(c.req.valid("json"));
+      const input = c.req.valid("json");
+      assertCanGrantPermissions(actor, input.permissions);
+      const created = await repo.createRole(input);
       await audit.log({
         actorId: actor.id,
         actorEmail: actor.email,
@@ -71,12 +74,13 @@ export function createRbacRoutes(
   app.patch(
     "/roles/:id",
     requirePermission("rbac:manage"),
-    zValidator("json", UpdateRoleInputSchema),
+    validate("json", UpdateRoleInputSchema),
     async (c) => {
-      const updated = await repo.updateRole(
-        c.req.param("id"),
-        c.req.valid("json"),
-      );
+      const actor = c.get("authUser");
+      const existing = await repo.findRole(c.req.param("id"));
+      if (!existing) throw new AppError("NOT_FOUND", "Role not found", 404);
+      assertCanGrantPermissions(actor, existing.permissions);
+      const updated = await repo.updateRole(existing.id, c.req.valid("json"));
       if (!updated) throw new AppError("NOT_FOUND", "Role not found", 404);
       return c.json(updated);
     },
@@ -85,24 +89,22 @@ export function createRbacRoutes(
   app.put(
     "/roles/:id/permissions",
     requirePermission("rbac:manage"),
-    zValidator("json", UpdateRolePermissionsInputSchema),
+    validate("json", UpdateRolePermissionsInputSchema),
     async (c) => {
       const actor = c.get("authUser");
       const id = c.req.param("id");
       const role = await repo.findRole(id);
       if (!role) throw new AppError("NOT_FOUND", "Role not found", 404);
       const perms = c.req.valid("json").permissions;
-      if (
-        role.slug === "super_admin" &&
-        !perms.includes(WILDCARD_PERMISSION) &&
-        !perms.includes("rbac:manage")
-      ) {
+      if (role.slug === "super_admin" && !perms.includes(WILDCARD_PERMISSION)) {
         throw new AppError(
           "SYSTEM_ROLE_PROTECTED",
           "Cannot remove core permissions from super_admin",
           400,
         );
       }
+      assertCanGrantPermissions(actor, role.permissions);
+      assertCanGrantPermissions(actor, perms);
       const updated = await repo.updateRolePermissions(id, perms);
       await audit.log({
         actorId: actor.id,
@@ -128,6 +130,7 @@ export function createRbacRoutes(
         400,
       );
     }
+    assertCanGrantPermissions(actor, role.permissions);
     await repo.deleteRole(id);
     await audit.log({
       actorId: actor.id,

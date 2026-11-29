@@ -59,26 +59,36 @@ export class DrizzleGroupsRepository implements GroupsRepository {
   }
 
   async setMembers(id: string, userIds: string[]) {
-    const [row] = await this.db.select().from(groups).where(eq(groups.id, id));
+    const uniqueIds = Array.from(new Set(userIds));
+    const row = await this.db.transaction(async (tx) => {
+      const [found] = await tx.select().from(groups).where(eq(groups.id, id));
+      if (!found) return null;
+      await tx.delete(userGroups).where(eq(userGroups.groupId, id));
+      if (uniqueIds.length > 0) {
+        await tx
+          .insert(userGroups)
+          .values(uniqueIds.map((userId) => ({ groupId: id, userId })));
+      }
+      return found;
+    });
     if (!row) return null;
-    await this.db.delete(userGroups).where(eq(userGroups.groupId, id));
-    if (userIds.length > 0) {
-      await this.db
-        .insert(userGroups)
-        .values(userIds.map((userId) => ({ groupId: id, userId })));
-    }
     return (await this.hydrate([row]))[0] ?? null;
   }
 
   async setRoles(id: string, roleIds: string[]) {
-    const [row] = await this.db.select().from(groups).where(eq(groups.id, id));
+    const uniqueIds = Array.from(new Set(roleIds));
+    const row = await this.db.transaction(async (tx) => {
+      const [found] = await tx.select().from(groups).where(eq(groups.id, id));
+      if (!found) return null;
+      await tx.delete(groupRoles).where(eq(groupRoles.groupId, id));
+      if (uniqueIds.length > 0) {
+        await tx
+          .insert(groupRoles)
+          .values(uniqueIds.map((roleId) => ({ groupId: id, roleId })));
+      }
+      return found;
+    });
     if (!row) return null;
-    await this.db.delete(groupRoles).where(eq(groupRoles.groupId, id));
-    if (roleIds.length > 0) {
-      await this.db
-        .insert(groupRoles)
-        .values(roleIds.map((roleId) => ({ groupId: id, roleId })));
-    }
     return (await this.hydrate([row]))[0] ?? null;
   }
 }

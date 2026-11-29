@@ -1,4 +1,3 @@
-import { zValidator } from "@hono/zod-validator";
 import {
   CreateGroupInputSchema,
   SetGroupMembersInputSchema,
@@ -8,16 +7,20 @@ import {
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
 import { AppError } from "../../../lib/errors";
+import { assertCanAssignRoles } from "../../../lib/privilege-guard";
+import { validate } from "../../../lib/validate";
 import type {
   AuditLogger,
   NotificationDispatcher,
 } from "../../../shared/ports";
+import type { RbacRepository } from "../../rbac/infrastructure/rbac.memory";
 import type { GroupsRepository } from "../infrastructure/groups.memory";
 
 export function createGroupsRoutes(
   repo: GroupsRepository,
   audit: AuditLogger,
   notifications: NotificationDispatcher,
+  rbacRepo: RbacRepository,
 ) {
   const app = new Hono<AuthEnv>();
 
@@ -28,7 +31,7 @@ export function createGroupsRoutes(
   app.post(
     "/",
     requirePermission("groups:manage"),
-    zValidator("json", CreateGroupInputSchema),
+    validate("json", CreateGroupInputSchema),
     async (c) => {
       const actor = c.get("authUser");
       const created = await repo.create(c.req.valid("json"));
@@ -47,7 +50,7 @@ export function createGroupsRoutes(
   app.patch(
     "/:id",
     requirePermission("groups:manage"),
-    zValidator("json", UpdateGroupInputSchema),
+    validate("json", UpdateGroupInputSchema),
     async (c) => {
       const updated = await repo.update(c.req.param("id"), c.req.valid("json"));
       if (!updated) throw new AppError("NOT_FOUND", "Group not found", 404);
@@ -64,7 +67,7 @@ export function createGroupsRoutes(
   app.put(
     "/:id/members",
     requirePermission("groups:manage"),
-    zValidator("json", SetGroupMembersInputSchema),
+    validate("json", SetGroupMembersInputSchema),
     async (c) => {
       const actor = c.get("authUser");
       const updated = await repo.setMembers(
@@ -87,13 +90,13 @@ export function createGroupsRoutes(
   app.put(
     "/:id/roles",
     requirePermission("groups:manage"),
-    zValidator("json", SetGroupRolesInputSchema),
+    validate("json", SetGroupRolesInputSchema),
     async (c) => {
       const actor = c.get("authUser");
-      const updated = await repo.setRoles(
-        c.req.param("id"),
-        c.req.valid("json").roleIds,
-      );
+      const roleIds = c.req.valid("json").roleIds;
+      const { roles: allRoles } = await rbacRepo.list();
+      assertCanAssignRoles(actor, roleIds, allRoles);
+      const updated = await repo.setRoles(c.req.param("id"), roleIds);
       if (!updated) throw new AppError("NOT_FOUND", "Group not found", 404);
       await audit.log({
         actorId: actor.id,

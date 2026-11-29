@@ -32,6 +32,10 @@ export function WebhooksPage() {
   const replayMut = strutHooks.useReplayWebhookDelivery();
 
   const [selected, setSelected] = useState<WebhookEndpointItem | null>(null);
+  const [revealedSecret, setRevealedSecret] = useState<{
+    id: string;
+    secret: string;
+  } | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
@@ -65,6 +69,7 @@ export function WebhooksPage() {
           setName("");
           setUrl("");
           setSelected(created);
+          setRevealedSecret({ id: created.id, secret: created.secret });
           setInspectorOpen(true);
         },
         onError: (err) =>
@@ -126,6 +131,10 @@ export function WebhooksPage() {
                         rotateMut.mutate(activeItem.id, {
                           onSuccess: (updated) => {
                             setSelected(updated);
+                            setRevealedSecret({
+                              id: updated.id,
+                              secret: updated.secret,
+                            });
                             toast({
                               title: t("webhooks.rotateSecret"),
                               tone: "success",
@@ -143,9 +152,13 @@ export function WebhooksPage() {
               <InspectorSection title="Signing secret">
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-border-hairline bg-surface-secondary/50 px-3 py-2">
                   <code className="truncate font-mono text-xs text-text-primary">
-                    {activeItem.secret}
+                    {revealedSecret?.id === activeItem.id
+                      ? revealedSecret.secret
+                      : activeItem.secret}
                   </code>
-                  <CopyButton value={activeItem.secret} />
+                  {revealedSecret?.id === activeItem.id ? (
+                    <CopyButton value={revealedSecret.secret} />
+                  ) : null}
                 </div>
               </InspectorSection>
 

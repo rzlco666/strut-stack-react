@@ -78,16 +78,22 @@ export class DrizzleRbacRepository implements RbacRepository {
   }
 
   async updateRolePermissions(id: string, perms: string[]) {
-    const [row] = await this.db.select().from(roles).where(eq(roles.id, id));
-    if (!row) return null;
-    await this.db.delete(rolePermissions).where(eq(rolePermissions.roleId, id));
-    if (perms.length > 0) {
-      await this.db
-        .insert(rolePermissions)
-        .values(
-          perms.map((permissionCode) => ({ roleId: id, permissionCode })),
+    const uniquePerms = Array.from(new Set(perms));
+    const row = await this.db.transaction(async (tx) => {
+      const [found] = await tx.select().from(roles).where(eq(roles.id, id));
+      if (!found) return null;
+      await tx.delete(rolePermissions).where(eq(rolePermissions.roleId, id));
+      if (uniquePerms.length > 0) {
+        await tx.insert(rolePermissions).values(
+          uniquePerms.map((permissionCode) => ({
+            roleId: id,
+            permissionCode,
+          })),
         );
-    }
+      }
+      return found;
+    });
+    if (!row) return null;
     return (await this.hydrate([row]))[0] ?? null;
   }
 

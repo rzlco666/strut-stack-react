@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { MemoryStore } from "../shared/memory-store";
@@ -5,14 +6,26 @@ import { AppError } from "./errors";
 
 export const SESSION_COOKIE_NAME = "better-auth.session_token";
 
-export function createMemoryAuthRoutes(store: MemoryStore) {
+export function safeTokenEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+export function createMemoryAuthRoutes(
+  store: MemoryStore,
+  webOrigin = "http://localhost:5173",
+) {
   const auth = new Hono();
+  const isSecure = webOrigin.startsWith("https://");
 
   auth.get("/get-session", (c) => {
     const token = getCookie(c, SESSION_COOKIE_NAME);
     if (!token) return c.json(null);
     const sess = store.sessions.find(
-      (s) => s.token === token && Date.parse(s.expiresAt) > Date.now(),
+      (s) =>
+        safeTokenEqual(s.token, token) && Date.parse(s.expiresAt) > Date.now(),
     );
     if (!sess) return c.json(null);
     const u = store.users.find((x) => x.id === sess.userId);
@@ -40,7 +53,8 @@ export function createMemoryAuthRoutes(store: MemoryStore) {
     }
     const token = crypto.randomUUID();
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 7 * 86_400_000).toISOString();
+    const ttlMs = store.settings.sessionTtlHours * 3600_000;
+    const expiresAt = new Date(now.getTime() + ttlMs).toISOString();
     store.sessions.push({
       id: `sess_${crypto.randomUUID().slice(0, 8)}`,
       token,
@@ -52,12 +66,12 @@ export function createMemoryAuthRoutes(store: MemoryStore) {
     });
     setCookie(c, SESSION_COOKIE_NAME, token, {
       httpOnly: true,
+      secure: isSecure,
       sameSite: "Lax",
       path: "/",
-      maxAge: 7 * 86_400,
+      maxAge: store.settings.sessionTtlHours * 3600,
     });
     return c.json({
-      token,
       user: { id: u.id, name: u.name, email: u.email, status: u.status },
     });
   });
@@ -78,7 +92,11 @@ export function createMemoryAuthRoutes(store: MemoryStore) {
     const name = body.name?.trim() ?? "";
     const email = body.email?.trim().toLowerCase() ?? "";
     const password = body.password ?? "";
-    if (name.length < 2 || !email.includes("@") || password.length < 8) {
+    if (
+      name.length < 2 ||
+      !email.includes("@") ||
+      password.length < store.settings.minPasswordLength
+    ) {
       throw new AppError("VALIDATION_ERROR", "Invalid sign-up payload", 400);
     }
     if (store.users.some((x) => x.email.toLowerCase() === email)) {
@@ -100,30 +118,34 @@ export function createMemoryAuthRoutes(store: MemoryStore) {
     });
     store.userRoles.set(id, new Set([store.settings.defaultSignupRoleId]));
     const token = crypto.randomUUID();
+    const ttlMs = store.settings.sessionTtlHours * 3600_000;
     store.sessions.push({
       id: `sess_${crypto.randomUUID().slice(0, 8)}`,
       token,
       userId: id,
       ipAddress: c.req.header("x-forwarded-for") ?? "127.0.0.1",
       userAgent: c.req.header("user-agent") ?? null,
-      expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      expiresAt: new Date(Date.now() + ttlMs).toISOString(),
       createdAt: now,
     });
     setCookie(c, SESSION_COOKIE_NAME, token, {
       httpOnly: true,
+      secure: isSecure,
       sameSite: "Lax",
       path: "/",
-      maxAge: 7 * 86_400,
+      maxAge: store.settings.sessionTtlHours * 3600,
     });
-    return c.json({ token, user: { id, name, email, status: "active" } }, 201);
+    return c.json({ user: { id, name, email, status: "active" } }, 201);
   });
 
   auth.post("/sign-out", (c) => {
     const token = getCookie(c, SESSION_COOKIE_NAME);
     if (token) {
-      store.sessions = store.sessions.filter((s) => s.token !== token);
+      store.sessions = store.sessions.filter(
+        (s) => !safeTokenEqual(s.token, token),
+      );
     }
-    deleteCookie(c, SESSION_COOKIE_NAME, { path: "/" });
+    deleteCookie(c, SESSION_COOKIE_NAME, { path: "/", secure: isSecure });
     return c.json({ success: true });
   });
 

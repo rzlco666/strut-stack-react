@@ -1,16 +1,20 @@
-import { zValidator } from "@hono/zod-validator";
 import {
   CreateApiKeyInputSchema,
   UpdateAppSettingsInputSchema,
 } from "@strut/core";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
+import { AppError } from "../../../lib/errors";
+import { actorHoldsAllPermissions } from "../../../lib/privilege-guard";
+import { validate } from "../../../lib/validate";
 import type { AuditLogger } from "../../../shared/ports";
+import type { RbacRepository } from "../../rbac/infrastructure/rbac.memory";
 import type { SettingsRepository } from "../infrastructure/settings.repo";
 
 export function createSettingsRoutes(
   repo: SettingsRepository,
   audit: AuditLogger,
+  rbacRepo: RbacRepository,
 ) {
   const app = new Hono<AuthEnv>();
 
@@ -21,10 +25,26 @@ export function createSettingsRoutes(
   app.patch(
     "/",
     requirePermission("settings:manage"),
-    zValidator("json", UpdateAppSettingsInputSchema),
+    validate("json", UpdateAppSettingsInputSchema),
     async (c) => {
       const actor = c.get("authUser");
       const input = c.req.valid("json");
+      if (input.defaultSignupRoleId !== undefined) {
+        const role = await rbacRepo.findRole(input.defaultSignupRoleId);
+        if (!role) {
+          throw new AppError("VALIDATION_ERROR", "Invalid default role", 400);
+        }
+        if (
+          role.slug === "super_admin" ||
+          !actorHoldsAllPermissions(actor.permissions, role.permissions)
+        ) {
+          throw new AppError(
+            "FORBIDDEN",
+            "Cannot set default sign-up role above your permissions",
+            403,
+          );
+        }
+      }
       const updated = await repo.update(input);
       await audit.log({
         actorId: actor.id,
@@ -45,7 +65,7 @@ export function createSettingsRoutes(
   app.post(
     "/api-keys",
     requirePermission("settings:manage"),
-    zValidator("json", CreateApiKeyInputSchema),
+    validate("json", CreateApiKeyInputSchema),
     async (c) => {
       const actor = c.get("authUser");
       const created = await repo.createApiKey(c.req.valid("json"), actor.email);

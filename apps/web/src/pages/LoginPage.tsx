@@ -250,29 +250,31 @@ function LoginForm() {
             </Button>
           </form>
 
-          <div className="mt-6 rounded-card border border-border-hairline bg-surface-secondary/50 p-3">
-            <p className="mb-2 text-meta font-medium text-text-muted">
-              {t("auth.quickDev")}
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={pending}
-                onClick={() => signInWith("admin@strut.dev", "Admin123!")}
-              >
-                {t("auth.signInAdmin")}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={pending}
-                onClick={() => signInWith("member@strut.dev", "Member123!")}
-              >
-                {t("auth.signInMember")}
-              </Button>
+          {import.meta.env.DEV ? (
+            <div className="mt-6 rounded-card border border-border-hairline bg-surface-secondary/50 p-3">
+              <p className="mb-2 text-meta font-medium text-text-muted">
+                {t("auth.quickDev")}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => signInWith("admin@strut.dev", "Admin123!")}
+                >
+                  {t("auth.signInAdmin")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => signInWith("member@strut.dev", "Member123!")}
+                >
+                  {t("auth.signInMember")}
+                </Button>
+              </div>
             </div>
-          </div>
+          ) : null}
         </main>
 
         <footer className="text-meta text-text-muted">

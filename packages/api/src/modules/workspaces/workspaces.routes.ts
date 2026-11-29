@@ -1,10 +1,10 @@
-import { zValidator } from "@hono/zod-validator";
 import { CreateWorkspaceSchema, UpdateWorkspaceSchema } from "@strut/core";
 import { type createDb, workspaces } from "@strut/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../lib/auth-middleware";
 import { AppError } from "../../lib/errors";
+import { validate } from "../../lib/validate";
 import type { MemoryStore } from "../../shared/memory-store";
 import type { AuditLogger } from "../../shared/ports";
 
@@ -51,7 +51,7 @@ export function createWorkspacesRoutes(
   app.post(
     "/",
     requirePermission("workspaces:manage"),
-    zValidator("json", CreateWorkspaceSchema),
+    validate("json", CreateWorkspaceSchema),
     async (c) => {
       const actor = c.get("authUser");
       const input = c.req.valid("json");
@@ -125,7 +125,7 @@ export function createWorkspacesRoutes(
   app.patch(
     "/:id",
     requirePermission("workspaces:manage"),
-    zValidator("json", UpdateWorkspaceSchema),
+    validate("json", UpdateWorkspaceSchema),
     async (c) => {
       const actor = c.get("authUser");
       const id = c.req.param("id");

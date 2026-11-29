@@ -8,8 +8,10 @@ import type {
 import type { StrutDb } from "@strut/db";
 import {
   account,
+  groupRoles,
   groups,
   roles,
+  session,
   userGroups,
   userRoles,
   user as userTable,
@@ -86,15 +88,29 @@ export class DrizzleUsersRepository implements UsersRepository {
   }
 
   async countActiveSuperAdmins() {
-    const [cnt] = await this.db
-      .select({ count: sql<number>`count(distinct ${userTable.id})::int` })
-      .from(userTable)
-      .innerJoin(userRoles, eq(userTable.id, userRoles.userId))
-      .innerJoin(roles, eq(userRoles.roleId, roles.id))
-      .where(
-        and(eq(userTable.status, "active"), eq(roles.slug, "super_admin")),
-      );
-    return cnt?.count ?? 0;
+    const [directRows, groupRows] = await Promise.all([
+      this.db
+        .select({ id: userTable.id })
+        .from(userTable)
+        .innerJoin(userRoles, eq(userTable.id, userRoles.userId))
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .where(
+          and(eq(userTable.status, "active"), eq(roles.slug, "super_admin")),
+        ),
+      this.db
+        .select({ id: userTable.id })
+        .from(userTable)
+        .innerJoin(userGroups, eq(userTable.id, userGroups.userId))
+        .innerJoin(groupRoles, eq(userGroups.groupId, groupRoles.groupId))
+        .innerJoin(roles, eq(groupRoles.roleId, roles.id))
+        .where(
+          and(eq(userTable.status, "active"), eq(roles.slug, "super_admin")),
+        ),
+    ]);
+    return new Set([
+      ...directRows.map((r) => r.id),
+      ...groupRows.map((r) => r.id),
+    ]).size;
   }
 
   async create(input: CreateUserInput) {
@@ -149,22 +165,28 @@ export class DrizzleUsersRepository implements UsersRepository {
   }
 
   async assignRoles(id: string, roleIds: string[]) {
-    await this.db.delete(userRoles).where(eq(userRoles.userId, id));
-    if (roleIds.length > 0) {
-      await this.db
-        .insert(userRoles)
-        .values(roleIds.map((roleId) => ({ userId: id, roleId })));
-    }
+    const uniqueRoleIds = Array.from(new Set(roleIds));
+    await this.db.transaction(async (tx) => {
+      await tx.delete(userRoles).where(eq(userRoles.userId, id));
+      if (uniqueRoleIds.length > 0) {
+        await tx
+          .insert(userRoles)
+          .values(uniqueRoleIds.map((roleId) => ({ userId: id, roleId })));
+      }
+    });
     return this.findById(id);
   }
 
   async assignGroups(id: string, groupIds: string[]) {
-    await this.db.delete(userGroups).where(eq(userGroups.userId, id));
-    if (groupIds.length > 0) {
-      await this.db
-        .insert(userGroups)
-        .values(groupIds.map((groupId) => ({ userId: id, groupId })));
-    }
+    const uniqueGroupIds = Array.from(new Set(groupIds));
+    await this.db.transaction(async (tx) => {
+      await tx.delete(userGroups).where(eq(userGroups.userId, id));
+      if (uniqueGroupIds.length > 0) {
+        await tx
+          .insert(userGroups)
+          .values(uniqueGroupIds.map((groupId) => ({ userId: id, groupId })));
+      }
+    });
     return this.findById(id);
   }
 
@@ -173,11 +195,18 @@ export class DrizzleUsersRepository implements UsersRepository {
       algorithm: "bcrypt",
       cost: 10,
     });
-    const res = await this.db
-      .update(account)
-      .set({ password: hash, updatedAt: new Date() })
-      .where(and(eq(account.userId, id), eq(account.providerId, "credential")))
-      .returning({ id: account.id });
-    return res.length > 0;
+    return this.db.transaction(async (tx) => {
+      const res = await tx
+        .update(account)
+        .set({ password: hash, updatedAt: new Date() })
+        .where(
+          and(eq(account.userId, id), eq(account.providerId, "credential")),
+        )
+        .returning({ id: account.id });
+      if (res.length > 0) {
+        await tx.delete(session).where(eq(session.userId, id));
+      }
+      return res.length > 0;
+    });
   }
 }

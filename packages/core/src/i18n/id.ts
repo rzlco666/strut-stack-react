@@ -55,6 +55,8 @@ export const id: Record<TranslationKey, string> = {
   "error.CONFLICT": "Sumber daya sudah ada",
   "error.VALIDATION_ERROR": "Validasi gagal",
   "error.CSRF_ORIGIN_MISMATCH": "Asal permintaan tidak diizinkan",
+  "error.PAYLOAD_TOO_LARGE": "Ukuran payload permintaan terlalu besar",
+  "error.RATE_LIMITED": "Terlalu banyak permintaan, coba lagi nanti",
   "error.INTERNAL_ERROR": "Terjadi kesalahan tak terduga",
   "nav.overview": "Ringkasan",
   "nav.designSystem": "Sistem desain",

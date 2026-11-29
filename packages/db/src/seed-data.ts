@@ -282,10 +282,17 @@ export function buildSeedRecords() {
       TAG_POOL[(idx + 2) % TAG_POOL.length] ?? "q4",
     ];
     const daysAgo = ORGANIC_DAYS_AGO[idx % ORGANIC_DAYS_AGO.length] ?? 14;
-    const createdAt =
-      idx >= 48 && idx <= 50
-        ? new Date(Date.UTC(2026, 9, idx - 47, 9, 0, 0)).toISOString()
-        : new Date(nowMs - daysAgo * 86_400_000).toISOString();
+    let createdAt: string;
+    if (idx >= 48 && idx <= 50) {
+      createdAt = new Date(Date.UTC(2026, 9, idx - 47, 9, 0, 0)).toISOString();
+    } else {
+      let ts = nowMs - daysAgo * 86_400_000;
+      const isoDay = new Date(ts).toISOString().slice(0, 10);
+      if (isoDay >= "2026-10-01" && isoDay <= "2026-10-03") {
+        ts -= 4 * 86_400_000;
+      }
+      createdAt = new Date(ts).toISOString();
+    }
     const dueDate = new Date(
       nowMs + ((idx % 21) + 2) * 86_400_000,
     ).toISOString();

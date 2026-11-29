@@ -1,4 +1,3 @@
-import { zValidator } from "@hono/zod-validator";
 import {
   BulkRecordActionInputSchema,
   CreateCommentInputSchema,
@@ -10,6 +9,7 @@ import {
 } from "@strut/core";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
+import { validate } from "../../../lib/validate";
 import type { RecordsService } from "../application/records.service";
 
 export function createRecordsRoutes(service: RecordsService) {
@@ -29,7 +29,7 @@ export function createRecordsRoutes(service: RecordsService) {
   app.post(
     "/views",
     requirePermission("records:read"),
-    zValidator("json", CreateSavedViewInputSchema),
+    validate("json", CreateSavedViewInputSchema),
     async (c) => {
       const body = c.req.valid("json");
       const view = await service.createView(
@@ -49,7 +49,7 @@ export function createRecordsRoutes(service: RecordsService) {
   app.post(
     "/import",
     requirePermission("records:create"),
-    zValidator("json", ImportRecordsInputSchema),
+    validate("json", ImportRecordsInputSchema),
     async (c) => {
       const result = await service.importMany(
         c.get("authUser"),
@@ -67,7 +67,7 @@ export function createRecordsRoutes(service: RecordsService) {
   app.post(
     "/:id/comments",
     requirePermission("records:update"),
-    zValidator("json", CreateCommentInputSchema),
+    validate("json", CreateCommentInputSchema),
     async (c) => {
       const comment = await service.addComment(
         c.get("authUser"),
@@ -81,7 +81,7 @@ export function createRecordsRoutes(service: RecordsService) {
   app.post(
     "/",
     requirePermission("records:create"),
-    zValidator("json", CreateRecordInputSchema),
+    validate("json", CreateRecordInputSchema),
     async (c) => {
       const created = await service.create(
         c.get("authUser"),
@@ -94,7 +94,7 @@ export function createRecordsRoutes(service: RecordsService) {
   app.patch(
     "/:id",
     requirePermission("records:update"),
-    zValidator("json", UpdateRecordInputSchema),
+    validate("json", UpdateRecordInputSchema),
     async (c) => {
       const updated = await service.update(
         c.get("authUser"),
@@ -108,7 +108,7 @@ export function createRecordsRoutes(service: RecordsService) {
   app.post(
     "/bulk",
     requirePermission("records:update"),
-    zValidator("json", BulkRecordActionInputSchema),
+    validate("json", BulkRecordActionInputSchema),
     async (c) => {
       const res = await service.bulk(c.get("authUser"), c.req.valid("json"));
       return c.json(res);

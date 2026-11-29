@@ -20,7 +20,12 @@ export interface ProfileRepository {
     name: string,
     extra?: Pick<UpdateProfileInput, "department" | "jobTitle">,
   ): Promise<{ id: string; name: string; email: string }>;
-  changePassword(userId: string, current: string, next: string): Promise<void>;
+  changePassword(
+    userId: string,
+    current: string,
+    next: string,
+    currentSessionId?: string,
+  ): Promise<void>;
   listSessions(
     userId: string,
     currentSessionId: string,
@@ -50,7 +55,12 @@ export class MemoryProfileRepository implements ProfileRepository {
     return { id: u.id, name: u.name, email: u.email };
   }
 
-  async changePassword(userId: string, current: string, next: string) {
+  async changePassword(
+    userId: string,
+    current: string,
+    next: string,
+    currentSessionId?: string,
+  ) {
     const u = this.store.users.find((x) => x.id === userId);
     if (!u) throw new AppError("NOT_FOUND", "User not found", 404);
     if (!(await Bun.password.verify(current, u.passwordHash))) {
@@ -60,6 +70,9 @@ export class MemoryProfileRepository implements ProfileRepository {
       algorithm: "bcrypt",
       cost: 4,
     });
+    if (currentSessionId) {
+      await this.revokeOtherSessions(userId, currentSessionId);
+    }
   }
 
   async listSessions(userId: string, currentSessionId: string) {

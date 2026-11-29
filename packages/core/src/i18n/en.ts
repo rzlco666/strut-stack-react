@@ -53,6 +53,8 @@ export const en = {
   "error.CONFLICT": "Resource already exists",
   "error.VALIDATION_ERROR": "Validation failed",
   "error.CSRF_ORIGIN_MISMATCH": "Request origin is not allowed",
+  "error.PAYLOAD_TOO_LARGE": "Request body is too large",
+  "error.RATE_LIMITED": "Too many requests, please try again later",
   "error.INTERNAL_ERROR": "An unexpected error occurred",
   "nav.overview": "Overview",
   "nav.designSystem": "Design system",

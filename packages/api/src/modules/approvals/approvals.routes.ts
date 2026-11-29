@@ -1,12 +1,52 @@
-import { zValidator } from "@hono/zod-validator";
-import { CreateApprovalSchema, DecideApprovalSchema } from "@strut/core";
+import {
+  CreateApprovalSchema,
+  DecideApprovalSchema,
+  hasPermission,
+  WILDCARD_PERMISSION,
+} from "@strut/core";
 import { approvalRequests, type createDb } from "@strut/db";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../lib/auth-middleware";
 import { AppError } from "../../lib/errors";
+import { validate } from "../../lib/validate";
 import type { MemoryStore } from "../../shared/memory-store";
-import type { AuditLogger, NotificationDispatcher } from "../../shared/ports";
+import type {
+  AuditLogger,
+  AuthContextUser,
+  NotificationDispatcher,
+} from "../../shared/ports";
+
+function assertCanDecideApproval(
+  actor: AuthContextUser,
+  existing: { requesterId: string; assigneeRoleId: string; status: string },
+) {
+  if (existing.requesterId === actor.id) {
+    throw new AppError(
+      "FORBIDDEN",
+      "You cannot decide your own approval request",
+      403,
+    );
+  }
+  const actorRoleIds = actor.effectiveRoleIds ?? actor.roles.map((r) => r.id);
+  if (
+    !hasPermission(actor.permissions, WILDCARD_PERMISSION) &&
+    !actorRoleIds.includes(existing.assigneeRoleId)
+  ) {
+    throw new AppError(
+      "FORBIDDEN",
+      "You do not hold the assigned approver role",
+      403,
+    );
+  }
+  if (existing.status !== "pending") {
+    throw new AppError(
+      "CONFLICT",
+      "Approval request has already been decided",
+      409,
+    );
+  }
+}
 
 type DbClient = ReturnType<typeof createDb>;
 
@@ -64,7 +104,7 @@ export function createApprovalsRoutes(
   app.post(
     "/",
     requirePermission("approvals:create"),
-    zValidator("json", CreateApprovalSchema),
+    validate("json", CreateApprovalSchema),
     async (c) => {
       const actor = c.get("authUser");
       const input = c.req.valid("json");
@@ -156,7 +196,7 @@ export function createApprovalsRoutes(
   app.post(
     "/:id/decide",
     requirePermission("approvals:decide"),
-    zValidator("json", DecideApprovalSchema),
+    validate("json", DecideApprovalSchema),
     async (c) => {
       const actor = c.get("authUser");
       const id = c.req.param("id");
@@ -170,6 +210,7 @@ export function createApprovalsRoutes(
           .where(eq(approvalRequests.id, id));
         if (!existing)
           throw new AppError("NOT_FOUND", "Approval not found", 404);
+        assertCanDecideApproval(actor, existing);
         const [updated] = await db
           .update(approvalRequests)
           .set({
@@ -179,10 +220,19 @@ export function createApprovalsRoutes(
             decidedAt: now,
             updatedAt: now,
           })
-          .where(eq(approvalRequests.id, id))
+          .where(
+            and(
+              eq(approvalRequests.id, id),
+              eq(approvalRequests.status, "pending"),
+            ),
+          )
           .returning();
         if (!updated)
-          throw new AppError("NOT_FOUND", "Approval not found", 404);
+          throw new AppError(
+            "CONFLICT",
+            "Approval request has already been decided",
+            409,
+          );
         await audit.log({
           actorId: actor.id,
           actorEmail: actor.email,
@@ -214,6 +264,7 @@ export function createApprovalsRoutes(
       if (idx < 0) throw new AppError("NOT_FOUND", "Approval not found", 404);
       const existing = store.approvals[idx];
       if (!existing) throw new AppError("NOT_FOUND", "Approval not found", 404);
+      assertCanDecideApproval(actor, existing);
       const updated = {
         ...existing,
         status: decision,

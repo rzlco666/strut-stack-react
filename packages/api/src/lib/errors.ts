@@ -14,6 +14,18 @@ export class AppError extends Error {
   }
 }
 
+export function formatZodFieldErrors(err: {
+  issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}): Record<string, string[]> {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of err.issues) {
+    const key = issue.path.map(String).join(".") || "_root";
+    fieldErrors[key] ??= [];
+    fieldErrors[key].push(issue.message);
+  }
+  return fieldErrors;
+}
+
 export function handleApiError(err: unknown, c: Context) {
   if (err instanceof AppError) {
     return c.json(
@@ -28,24 +40,25 @@ export function handleApiError(err: unknown, c: Context) {
     );
   }
   if (err instanceof ZodError) {
-    const fieldErrors: Record<string, string[]> = {};
-    for (const issue of err.issues) {
-      const key = issue.path.join(".") || "_root";
-      fieldErrors[key] ??= [];
-      fieldErrors[key].push(issue.message);
-    }
     return c.json(
       {
         error: {
           code: "VALIDATION_ERROR",
           message: "Validation failed",
-          fieldErrors,
+          fieldErrors: formatZodFieldErrors(err),
         },
       },
       400,
     );
   }
-  const message =
-    err instanceof Error ? err.message : "An unexpected error occurred";
-  return c.json({ error: { code: "INTERNAL_ERROR", message } }, 500);
+  console.error("[api:error]", err);
+  return c.json(
+    {
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "An unexpected error occurred",
+      },
+    },
+    500,
+  );
 }

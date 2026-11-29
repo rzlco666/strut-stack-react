@@ -30,7 +30,7 @@ export const CreateRoleInputSchema = z.object({
     .regex(/^[a-z0-9_]+$/),
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().max(300).nullable().optional(),
-  permissions: z.array(z.string()).default([]),
+  permissions: z.array(z.string()).max(100).default([]),
 });
 
 export type CreateRoleInput = z.infer<typeof CreateRoleInputSchema>;
@@ -42,5 +42,5 @@ export const UpdateRoleInputSchema = z.object({
 export type UpdateRoleInput = z.infer<typeof UpdateRoleInputSchema>;
 
 export const UpdateRolePermissionsInputSchema = z.object({
-  permissions: z.array(z.string()),
+  permissions: z.array(z.string()).max(100),
 });
