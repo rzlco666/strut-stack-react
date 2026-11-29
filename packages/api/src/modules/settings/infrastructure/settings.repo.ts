@@ -25,8 +25,7 @@ function mapSettingsRow(row?: typeof appSettings.$inferSelect): AppSettings {
     appName: row?.appName ?? "Strut Stack",
     tagline: row?.tagline ?? "Ship admin apps on day one",
     supportEmail: row?.supportEmail ?? "ops@strut.dev",
-    glassIntensity:
-      (row?.glassIntensity as AppSettings["glassIntensity"]) ?? "liquid",
+    glassIntensity: row?.glassIntensity ?? "liquid",
     allowPublicSignUp: row?.allowPublicSignUp ?? true,
     defaultSignupRoleId: row?.defaultSignupRoleId ?? "role_member",
     minPasswordLength: row?.minPasswordLength ?? 8,

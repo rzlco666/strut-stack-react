@@ -1,3 +1,8 @@
+import type {
+  ApprovalItem,
+  WebhookEndpointItem,
+  WorkspaceItem,
+} from "@strut/core";
 import {
   boolean,
   index,
@@ -12,14 +17,20 @@ export const workspaces = pgTable("workspaces", {
   id: text("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
-  plan: text("plan").notNull().default("enterprise"),
+  plan: text("plan")
+    .$type<WorkspaceItem["plan"]>()
+    .notNull()
+    .default("enterprise"),
   domain: text("domain").notNull(),
   domainVerified: boolean("domain_verified").notNull().default(true),
   region: text("region").notNull().default("us-east-1"),
   seatLimit: integer("seat_limit").notNull().default(50),
   recordLimit: integer("record_limit").notNull().default(5000),
   webhookLimit: integer("webhook_limit").notNull().default(20),
-  status: text("status").notNull().default("active"),
+  status: text("status")
+    .$type<WorkspaceItem["status"]>()
+    .notNull()
+    .default("active"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -36,8 +47,14 @@ export const approvalRequests = pgTable(
     code: text("code").notNull().unique(),
     title: text("title").notNull(),
     type: text("type").notNull(),
-    status: text("status").notNull().default("pending"),
-    priority: text("priority").notNull().default("medium"),
+    status: text("status")
+      .$type<ApprovalItem["status"]>()
+      .notNull()
+      .default("pending"),
+    priority: text("priority")
+      .$type<ApprovalItem["priority"]>()
+      .notNull()
+      .default("medium"),
     requesterId: text("requester_id").notNull(),
     requesterName: text("requester_name").notNull(),
     assigneeRoleId: text("assignee_role_id").notNull().default("role_admin"),
@@ -71,7 +88,10 @@ export const webhookEndpoints = pgTable(
     url: text("url").notNull(),
     secret: text("secret").notNull(),
     events: jsonb("events").$type<string[]>().notNull(),
-    status: text("status").notNull().default("active"),
+    status: text("status")
+      .$type<WebhookEndpointItem["status"]>()
+      .notNull()
+      .default("active"),
     description: text("description"),
     lastDeliveryAt: timestamp("last_delivery_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })

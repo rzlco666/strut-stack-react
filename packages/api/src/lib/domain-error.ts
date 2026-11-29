@@ -29,11 +29,15 @@ export type DbError = Extract<
 
 function extractPgCode(e: unknown): string | undefined {
   if (typeof e !== "object" || e === null) return undefined;
-  const rec = e as { code?: unknown; cause?: unknown };
-  if (typeof rec.code === "string") return rec.code;
-  if (typeof rec.cause === "object" && rec.cause !== null) {
-    const cause = rec.cause as { code?: unknown };
-    if (typeof cause.code === "string") return cause.code;
+  if ("code" in e && typeof e.code === "string") return e.code;
+  if (
+    "cause" in e &&
+    typeof e.cause === "object" &&
+    e.cause !== null &&
+    "code" in e.cause &&
+    typeof e.cause.code === "string"
+  ) {
+    return e.cause.code;
   }
   return undefined;
 }

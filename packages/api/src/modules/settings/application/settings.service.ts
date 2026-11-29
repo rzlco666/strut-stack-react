@@ -54,7 +54,7 @@ export class SettingsService {
       action: "settings.update",
       resource: "settings",
       targetId: "default",
-      metadata: input as Record<string, unknown>,
+      metadata: { ...input },
     });
     return res;
   }

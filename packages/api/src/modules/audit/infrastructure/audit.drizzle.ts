@@ -55,7 +55,7 @@ export class DrizzleAuditRepository implements AuditRepository {
       return {
         items: rows.map((r) => ({
           ...r,
-          severity: (r.severity as AuditLogEntry["severity"]) ?? "info",
+          severity: r.severity,
           createdAt: r.createdAt.toISOString(),
         })),
         total: cnt?.count ?? 0,

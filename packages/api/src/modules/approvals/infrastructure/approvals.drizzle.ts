@@ -13,8 +13,6 @@ import type { ApprovalsRepository } from "../domain/approvals.port";
 function mapApproval(r: typeof approvalRequests.$inferSelect): ApprovalItem {
   return {
     ...r,
-    status: r.status as ApprovalItem["status"],
-    priority: r.priority as ApprovalItem["priority"],
     decidedAt: r.decidedAt?.toISOString() ?? null,
     slaDueAt: r.slaDueAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
@@ -30,8 +28,15 @@ export class DrizzleApprovalsRepository implements ApprovalsRepository {
     workspaceId?: string;
   }): Promise<Result<ApprovalItem[], DbError>> {
     const conds: SQL[] = [];
-    if (filters.status && filters.status !== "all") {
-      conds.push(eq(approvalRequests.status, filters.status));
+    const APPROVAL_STATUSES = [
+      "pending",
+      "approved",
+      "rejected",
+      "changes_requested",
+    ] as const;
+    const validStatus = APPROVAL_STATUSES.find((s) => s === filters.status);
+    if (validStatus) {
+      conds.push(eq(approvalRequests.status, validStatus));
     }
     if (filters.workspaceId && filters.workspaceId !== "all") {
       conds.push(eq(approvalRequests.workspaceId, filters.workspaceId));

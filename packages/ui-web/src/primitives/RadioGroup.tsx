@@ -33,7 +33,10 @@ export function RadioGroup<T extends string>({
     <BaseRadioGroup
       value={value}
       disabled={disabled}
-      onValueChange={(next) => onValueChange(next as T)}
+      onValueChange={(next) => {
+        const match = options.find((o) => o.value === next);
+        if (match) onValueChange(match.value);
+      }}
       className={cn(
         variant === "cards"
           ? cn(

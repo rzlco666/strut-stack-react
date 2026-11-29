@@ -50,7 +50,7 @@ export class DrizzleUsersRepository implements UsersRepository {
       id: u.id,
       name: u.name,
       email: u.email,
-      status: (u.status === "suspended" ? "suspended" : "active") as UserStatus,
+      status: u.status,
       roles: uRoles
         .filter((r) => r.userId === u.id)
         .map(({ id, slug, name }) => ({ id, slug, name })),

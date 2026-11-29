@@ -1,3 +1,4 @@
+import type { UserStatus } from "@strut/core";
 import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const user = pgTable(
@@ -8,7 +9,7 @@ export const user = pgTable(
     email: text("email").notNull().unique(),
     emailVerified: boolean("email_verified").notNull().default(false),
     image: text("image"),
-    status: text("status").notNull().default("active"),
+    status: text("status").$type<UserStatus>().notNull().default("active"),
     department: text("department"),
     jobTitle: text("job_title"),
     createdAt: timestamp("created_at", { withTimezone: true })

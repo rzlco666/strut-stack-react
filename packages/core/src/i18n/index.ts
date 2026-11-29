@@ -10,6 +10,10 @@ const dictionaries: Record<Locale, Record<TranslationKey, string>> = {
   id,
 };
 
+export function isTranslationKey(key: string): key is TranslationKey {
+  return key in en;
+}
+
 export function createTranslator(locale: Locale) {
   const dict = dictionaries[locale] ?? en;
   return function t(

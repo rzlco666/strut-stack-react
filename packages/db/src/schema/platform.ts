@@ -1,3 +1,4 @@
+import type { AppSettings, AuditLogEntry } from "@strut/core";
 import {
   boolean,
   index,
@@ -18,7 +19,10 @@ export const auditLogs = pgTable(
     action: text("action").notNull(),
     resource: text("resource").notNull(),
     targetId: text("target_id"),
-    severity: text("severity").notNull().default("info"),
+    severity: text("severity")
+      .$type<AuditLogEntry["severity"]>()
+      .notNull()
+      .default("info"),
     ipAddress: text("ip_address"),
     metadata: jsonb("metadata").$type<Record<string, unknown> | null>(),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -38,7 +42,10 @@ export const appSettings = pgTable("app_settings", {
   appName: text("app_name").notNull(),
   tagline: text("tagline").notNull(),
   supportEmail: text("support_email").notNull().default("ops@strut.dev"),
-  glassIntensity: text("glass_intensity").notNull().default("liquid"),
+  glassIntensity: text("glass_intensity")
+    .$type<AppSettings["glassIntensity"]>()
+    .notNull()
+    .default("liquid"),
   allowPublicSignUp: boolean("allow_public_sign_up").notNull().default(true),
   defaultSignupRoleId: text("default_signup_role_id").notNull(),
   minPasswordLength: integer("min_password_length").notNull().default(8),

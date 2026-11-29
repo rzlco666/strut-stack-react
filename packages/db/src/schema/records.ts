@@ -1,3 +1,4 @@
+import type { StrutRecord } from "@strut/core";
 import {
   index,
   integer,
@@ -15,9 +16,18 @@ export const records = pgTable(
     workspaceId: text("workspace_id").notNull().default("ws_core"),
     code: text("code").notNull().unique(),
     title: text("title").notNull(),
-    status: text("status").notNull().default("draft"),
-    priority: text("priority").notNull().default("medium"),
-    category: text("category").notNull().default("operations"),
+    status: text("status")
+      .$type<StrutRecord["status"]>()
+      .notNull()
+      .default("draft"),
+    priority: text("priority")
+      .$type<StrutRecord["priority"]>()
+      .notNull()
+      .default("medium"),
+    category: text("category")
+      .$type<StrutRecord["category"]>()
+      .notNull()
+      .default("operations"),
     amountCents: integer("amount_cents").notNull().default(0),
     ownerName: text("owner_name").notNull(),
     department: text("department").notNull().default("General"),

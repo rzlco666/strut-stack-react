@@ -159,13 +159,13 @@ export class DrizzleAnalyticsRepository implements AnalyticsRepository {
             amountCents: slice.reduce((s, r) => s + r.amountCents, 0),
           };
         }),
-        byStatus: ["active", "draft", "archived"].map((s) => ({
+        byStatus: (["active", "draft", "archived"] as const).map((s) => ({
           label: s,
           value: statusMap.get(s) ?? 0,
         })),
-        byCategory: ["operations", "engineering", "finance", "security"].map(
-          (c) => ({ label: c, value: catMap.get(c) ?? 0 }),
-        ),
+        byCategory: (
+          ["operations", "engineering", "finance", "security"] as const
+        ).map((c) => ({ label: c, value: catMap.get(c) ?? 0 })),
       };
     });
   }

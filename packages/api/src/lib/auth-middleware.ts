@@ -165,7 +165,7 @@ export async function resolveDbUser(
     id: u.id,
     name: u.name,
     email: u.email,
-    status: u.status === "suspended" ? "suspended" : "active",
+    status: u.status,
     roles: uRoles,
     groups: uGroups,
     effectiveRoleIds: allRoleIds,
