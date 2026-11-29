@@ -47,7 +47,7 @@ export function WebhooksPage() {
 
   const deliveriesQuery = strutHooks.useWebhookDeliveries(
     activeItem?.id ?? "",
-    { enabled: canRead && Boolean(activeItem?.id) },
+    { enabled: canRead && inspectorOpen && Boolean(activeItem?.id) },
   );
 
   if (!canRead) return <ForbiddenView />;

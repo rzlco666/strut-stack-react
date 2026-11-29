@@ -2,7 +2,7 @@ import { ShieldExclamation } from "@gravity-ui/icons";
 import { hasPermission } from "@strut/core";
 import { Button } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, use, useMemo, useState } from "react";
 import { strutHooks } from "./api-client";
 import { useT } from "./preferences";
 
@@ -21,15 +21,12 @@ const RolePreviewContext = createContext<RolePreviewState>({
 export function RolePreviewProvider({ children }: { children: ReactNode }) {
   const [previewRole, setPreviewRole] =
     useState<RolePreviewState["previewRole"]>(null);
-  return (
-    <RolePreviewContext.Provider value={{ previewRole, setPreviewRole }}>
-      {children}
-    </RolePreviewContext.Provider>
-  );
+  const value = useMemo(() => ({ previewRole, setPreviewRole }), [previewRole]);
+  return <RolePreviewContext value={value}>{children}</RolePreviewContext>;
 }
 
 export function useRolePreview() {
-  return useContext(RolePreviewContext);
+  return use(RolePreviewContext);
 }
 
 export function useHasPermission(permission: string): boolean {

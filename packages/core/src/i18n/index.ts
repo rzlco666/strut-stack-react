@@ -25,22 +25,39 @@ export function createTranslator(locale: Locale) {
   };
 }
 
-export function formatCurrencyUSD(amountCents: number, locale: Locale): string {
-  const intlLocale = locale === "id" ? "id-ID" : "en-US";
-  return new Intl.NumberFormat(intlLocale, {
+const usdFormatters: Record<Locale, Intl.NumberFormat> = {
+  en: new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amountCents / 100);
-}
+  }),
+  id: new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }),
+};
 
-export function formatDate(iso: string | Date, locale: Locale): string {
-  const intlLocale = locale === "id" ? "id-ID" : "en-US";
-  const date = typeof iso === "string" ? new Date(iso) : iso;
-  return new Intl.DateTimeFormat(intlLocale, {
+const dateFormatters: Record<Locale, Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
-  }).format(date);
+  }),
+  id: new Intl.DateTimeFormat("id-ID", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }),
+};
+
+export function formatCurrencyUSD(amountCents: number, locale: Locale): string {
+  return usdFormatters[locale].format(amountCents / 100);
+}
+
+export function formatDate(iso: string | Date, locale: Locale): string {
+  const date = typeof iso === "string" ? new Date(iso) : iso;
+  return dateFormatters[locale].format(date);
 }

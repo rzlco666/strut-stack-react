@@ -7,6 +7,7 @@ import {
   err,
   ok,
   type RecordsQuery,
+  type RequestOpts,
   type Result,
   type StrutApiClient,
   type TranslationKey,
@@ -92,17 +93,20 @@ const jsonInit = (method: string, body?: unknown): RequestInit => ({
   ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
 });
 
+const signalInit = (opts?: RequestOpts): RequestInit | undefined =>
+  opts?.signal ? { signal: opts.signal } : undefined;
+
 export const strutApiClient: StrutApiClient = {
-  getMe: () => apiRequest("/api/auth/me"),
-  listRecords: (q: Partial<RecordsQuery>) =>
-    apiRequest(`/api/records${toQueryString(q)}`),
+  getMe: (opts) => apiRequest("/api/auth/me", signalInit(opts)),
+  listRecords: (q: Partial<RecordsQuery>, opts) =>
+    apiRequest(`/api/records${toQueryString(q)}`, signalInit(opts)),
   createRecord: (input) => apiRequest("/api/records", jsonInit("POST", input)),
   updateRecord: (id, input) =>
     apiRequest(`/api/records/${id}`, jsonInit("PATCH", input)),
   bulkRecords: (input) =>
     apiRequest("/api/records/bulk", jsonInit("POST", input)),
-  listUsers: (q: Partial<UsersQuery>) =>
-    apiRequest(`/api/users${toQueryString(q)}`),
+  listUsers: (q: Partial<UsersQuery>, opts) =>
+    apiRequest(`/api/users${toQueryString(q)}`, signalInit(opts)),
   createUser: (input) => apiRequest("/api/users", jsonInit("POST", input)),
   updateUser: (id, input) =>
     apiRequest(`/api/users/${id}`, jsonInit("PATCH", input)),
@@ -117,7 +121,7 @@ export const strutApiClient: StrutApiClient = {
       `/api/users/${id}/reset-password`,
       jsonInit("POST", { newPassword }),
     ),
-  listGroups: () => apiRequest("/api/groups"),
+  listGroups: (opts) => apiRequest("/api/groups", signalInit(opts)),
   createGroup: (input) => apiRequest("/api/groups", jsonInit("POST", input)),
   updateGroup: (id, input) =>
     apiRequest(`/api/groups/${id}`, jsonInit("PATCH", input)),
@@ -126,7 +130,7 @@ export const strutApiClient: StrutApiClient = {
     apiRequest(`/api/groups/${id}/members`, jsonInit("PUT", { userIds })),
   setGroupRoles: (id, roleIds) =>
     apiRequest(`/api/groups/${id}/roles`, jsonInit("PUT", { roleIds })),
-  listRbac: () => apiRequest("/api/rbac"),
+  listRbac: (opts) => apiRequest("/api/rbac", signalInit(opts)),
   createRole: (input) => apiRequest("/api/rbac/roles", jsonInit("POST", input)),
   updateRole: (id, input) =>
     apiRequest(`/api/rbac/roles/${id}`, jsonInit("PATCH", input)),
@@ -140,27 +144,30 @@ export const strutApiClient: StrutApiClient = {
     apiRequest("/api/profile", jsonInit("PATCH", input)),
   changePassword: (input) =>
     apiRequest("/api/profile/password", jsonInit("POST", input)),
-  listSessions: () => apiRequest("/api/profile/sessions"),
+  listSessions: (opts) => apiRequest("/api/profile/sessions", signalInit(opts)),
   revokeSession: (id) =>
     apiRequest(`/api/profile/sessions/${id}`, { method: "DELETE" }),
-  listAudit: (q: Partial<AuditQuery>) =>
-    apiRequest(`/api/audit${toQueryString(q)}`),
-  getPublicSettings: () => apiRequest("/api/settings/public"),
-  getSettings: (): Promise<AppSettings> => apiRequest("/api/settings"),
+  listAudit: (q: Partial<AuditQuery>, opts) =>
+    apiRequest(`/api/audit${toQueryString(q)}`, signalInit(opts)),
+  getPublicSettings: (opts) =>
+    apiRequest("/api/settings/public", signalInit(opts)),
+  getSettings: (opts): Promise<AppSettings> =>
+    apiRequest("/api/settings", signalInit(opts)),
   updateSettings: (input) =>
     apiRequest("/api/settings", jsonInit("PATCH", input)),
-  listNotifications: () => apiRequest("/api/notifications"),
+  listNotifications: (opts) =>
+    apiRequest("/api/notifications", signalInit(opts)),
   markNotificationRead: (id) =>
     apiRequest(`/api/notifications/${id}/read`, { method: "POST" }),
   markAllNotificationsRead: () =>
     apiRequest("/api/notifications/read-all", { method: "POST" }),
   clearReadNotifications: () =>
     apiRequest("/api/notifications/read", { method: "DELETE" }),
-  listRecordComments: (recordId) =>
-    apiRequest(`/api/records/${recordId}/comments`),
+  listRecordComments: (recordId, opts) =>
+    apiRequest(`/api/records/${recordId}/comments`, signalInit(opts)),
   createRecordComment: (recordId, input) =>
     apiRequest(`/api/records/${recordId}/comments`, jsonInit("POST", input)),
-  listSavedViews: () => apiRequest("/api/records/views"),
+  listSavedViews: (opts) => apiRequest("/api/records/views", signalInit(opts)),
   createSavedView: (input) =>
     apiRequest("/api/records/views", jsonInit("POST", input)),
   deleteSavedView: (id) =>
@@ -171,30 +178,35 @@ export const strutApiClient: StrutApiClient = {
     apiRequest("/api/users/bulk-status", jsonInit("POST", input)),
   cloneRole: (id) =>
     apiRequest(`/api/rbac/roles/${id}/clone`, { method: "POST" }),
-  listApiKeys: () => apiRequest("/api/settings/api-keys"),
+  listApiKeys: (opts) => apiRequest("/api/settings/api-keys", signalInit(opts)),
   createApiKey: (input) =>
     apiRequest("/api/settings/api-keys", jsonInit("POST", input)),
   revokeApiKey: (id) =>
     apiRequest(`/api/settings/api-keys/${id}`, { method: "DELETE" }),
   revokeOtherSessions: () =>
     apiRequest("/api/profile/sessions", { method: "DELETE" }),
-  getNotificationPrefs: () => apiRequest("/api/profile/notification-prefs"),
+  getNotificationPrefs: (opts) =>
+    apiRequest("/api/profile/notification-prefs", signalInit(opts)),
   updateNotificationPrefs: (input) =>
     apiRequest("/api/profile/notification-prefs", jsonInit("PATCH", input)),
-  listWorkspaces: () => apiRequest("/api/workspaces"),
+  listWorkspaces: (opts) => apiRequest("/api/workspaces", signalInit(opts)),
   createWorkspace: (input) =>
     apiRequest("/api/workspaces", jsonInit("POST", input)),
   updateWorkspace: (id, input) =>
     apiRequest(`/api/workspaces/${id}`, jsonInit("PATCH", input)),
-  listApprovals: (params) =>
-    apiRequest(`/api/approvals${toQueryString(params ?? {})}`),
+  listApprovals: (params, opts) =>
+    apiRequest(
+      `/api/approvals${toQueryString(params ?? {})}`,
+      signalInit(opts),
+    ),
   createApproval: (input) =>
     apiRequest("/api/approvals", jsonInit("POST", input)),
   decideApproval: (id, input) =>
     apiRequest(`/api/approvals/${id}/decide`, jsonInit("POST", input)),
-  listWebhooks: (workspaceId) =>
+  listWebhooks: (workspaceId, opts) =>
     apiRequest(
       `/api/webhooks${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`,
+      signalInit(opts),
     ),
   createWebhook: (input) =>
     apiRequest("/api/webhooks", jsonInit("POST", input)),
@@ -206,14 +218,17 @@ export const strutApiClient: StrutApiClient = {
     apiRequest(`/api/webhooks/${id}/rotate-secret`, { method: "POST" }),
   sendTestWebhook: (id) =>
     apiRequest(`/api/webhooks/${id}/test`, { method: "POST" }),
-  listWebhookDeliveries: (endpointId) =>
-    apiRequest(`/api/webhooks/${endpointId}/deliveries`),
+  listWebhookDeliveries: (endpointId, opts) =>
+    apiRequest(`/api/webhooks/${endpointId}/deliveries`, signalInit(opts)),
   replayWebhookDelivery: (deliveryId) =>
     apiRequest(`/api/webhooks/deliveries/${deliveryId}/replay`, {
       method: "POST",
     }),
-  getOverviewAnalytics: (params) =>
-    apiRequest(`/api/analytics/overview${toQueryString(params)}`),
+  getOverviewAnalytics: (params, opts) =>
+    apiRequest(
+      `/api/analytics/overview${toQueryString(params)}`,
+      signalInit(opts),
+    ),
   simulateRbac: (input) =>
     apiRequest("/api/rbac/simulate", jsonInit("POST", input)),
 };

@@ -1,5 +1,5 @@
 import { strutKeys } from "@strut/core";
-import { MotionProvider } from "@strut/ui-web";
+import { MotionProvider, ToastProvider } from "@strut/ui-web";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createRootRoute,
@@ -23,7 +23,9 @@ const rootRoute = createRootRoute({
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
         <MotionProvider>
-          <Outlet />
+          <ToastProvider>
+            <Outlet />
+          </ToastProvider>
         </MotionProvider>
       </PreferencesProvider>
     </QueryClientProvider>

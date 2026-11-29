@@ -1,5 +1,5 @@
 import type { CommandItem } from "@strut/ui-web";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 
 const CommandPalette = lazy(() =>
   import("@strut/ui-web").then((m) => ({ default: m.CommandPalette })),
@@ -16,16 +16,19 @@ export function LazyCommandPalette({
   onOpenChange: (open: boolean) => void;
   placeholder?: string;
 }) {
+  const stateRef = useRef({ open, onOpenChange });
+  stateRef.current = { open, onOpenChange };
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        onOpenChange(!open);
+        stateRef.current.onOpenChange(!stateRef.current.open);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onOpenChange]);
+  }, []);
 
   if (!open) return null;
   return (
@@ -35,6 +38,7 @@ export function LazyCommandPalette({
         open={open}
         onOpenChange={onOpenChange}
         placeholder={placeholder}
+        disableGlobalShortcut
       />
     </Suspense>
   );

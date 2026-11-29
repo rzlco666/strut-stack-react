@@ -65,14 +65,22 @@ export interface StrutMeResponse {
   permissions: string[];
 }
 
+export interface RequestOpts {
+  signal?: AbortSignal | undefined;
+}
+
 export interface StrutApiClient {
-  getMe(): Promise<StrutMeResponse>;
-  listRecords(query: Partial<RecordsQuery>): Promise<RecordsListResponse>;
+  getMe(opts?: RequestOpts): Promise<StrutMeResponse>;
+  listRecords(
+    query: Partial<RecordsQuery>,
+    opts?: RequestOpts,
+  ): Promise<RecordsListResponse>;
   createRecord(input: CreateRecordInput): Promise<StrutRecord>;
   updateRecord(id: string, input: UpdateRecordInput): Promise<StrutRecord>;
   bulkRecords(input: BulkRecordActionInput): Promise<{ affected: number }>;
   listUsers(
     query: Partial<UsersQuery>,
+    opts?: RequestOpts,
   ): Promise<{ items: UserSummary[]; total: number }>;
   createUser(input: CreateUserInput): Promise<UserSummary>;
   updateUser(id: string, input: UpdateUserInput): Promise<UserSummary>;
@@ -80,13 +88,15 @@ export interface StrutApiClient {
   assignUserRoles(id: string, roleIds: string[]): Promise<UserSummary>;
   assignUserGroups(id: string, groupIds: string[]): Promise<UserSummary>;
   resetUserPassword(id: string, newPassword: string): Promise<void>;
-  listGroups(): Promise<GroupDto[]>;
+  listGroups(opts?: RequestOpts): Promise<GroupDto[]>;
   createGroup(input: CreateGroupInput): Promise<GroupDto>;
   updateGroup(id: string, input: UpdateGroupInput): Promise<GroupDto>;
   deleteGroup(id: string): Promise<void>;
   setGroupMembers(id: string, userIds: string[]): Promise<GroupDto>;
   setGroupRoles(id: string, roleIds: string[]): Promise<GroupDto>;
-  listRbac(): Promise<{ roles: RoleDto[]; permissions: PermissionDto[] }>;
+  listRbac(
+    opts?: RequestOpts,
+  ): Promise<{ roles: RoleDto[]; permissions: PermissionDto[] }>;
   createRole(input: CreateRoleInput): Promise<RoleDto>;
   updateRole(id: string, input: UpdateRoleInput): Promise<RoleDto>;
   updateRolePermissions(id: string, permissions: string[]): Promise<RoleDto>;
@@ -95,50 +105,60 @@ export interface StrutApiClient {
     input: UpdateProfileInput,
   ): Promise<{ id: string; name: string; email: string }>;
   changePassword(input: ChangePasswordInput): Promise<void>;
-  listSessions(): Promise<ActiveSessionDto[]>;
+  listSessions(opts?: RequestOpts): Promise<ActiveSessionDto[]>;
   revokeSession(id: string): Promise<void>;
   listAudit(
     query: Partial<AuditQuery>,
+    opts?: RequestOpts,
   ): Promise<{ items: AuditLogEntry[]; total: number }>;
-  getPublicSettings(): Promise<PublicAppSettings>;
-  getSettings(): Promise<AppSettings>;
+  getPublicSettings(opts?: RequestOpts): Promise<PublicAppSettings>;
+  getSettings(opts?: RequestOpts): Promise<AppSettings>;
   updateSettings(input: UpdateAppSettingsInput): Promise<AppSettings>;
-  listNotifications(): Promise<NotificationItem[]>;
+  listNotifications(opts?: RequestOpts): Promise<NotificationItem[]>;
   markNotificationRead(id: string): Promise<void>;
   markAllNotificationsRead(): Promise<void>;
   clearReadNotifications(): Promise<void>;
-  listRecordComments(recordId: string): Promise<RecordComment[]>;
+  listRecordComments(
+    recordId: string,
+    opts?: RequestOpts,
+  ): Promise<RecordComment[]>;
   createRecordComment(
     recordId: string,
     input: CreateCommentInput,
   ): Promise<RecordComment>;
-  listSavedViews(): Promise<SavedView[]>;
+  listSavedViews(opts?: RequestOpts): Promise<SavedView[]>;
   createSavedView(input: CreateSavedViewInput): Promise<SavedView>;
   deleteSavedView(id: string): Promise<void>;
   importRecords(input: ImportRecordsInput): Promise<{ imported: number }>;
   bulkUserStatus(input: BulkUserStatusInput): Promise<{ affected: number }>;
   cloneRole(id: string): Promise<RoleDto>;
-  listApiKeys(): Promise<ApiKeyDto[]>;
+  listApiKeys(opts?: RequestOpts): Promise<ApiKeyDto[]>;
   createApiKey(input: CreateApiKeyInput): Promise<CreateApiKeyResponse>;
   revokeApiKey(id: string): Promise<void>;
   revokeOtherSessions(): Promise<void>;
-  getNotificationPrefs(): Promise<NotificationPrefs>;
+  getNotificationPrefs(opts?: RequestOpts): Promise<NotificationPrefs>;
   updateNotificationPrefs(
     input: UpdateNotificationPrefsInput,
   ): Promise<NotificationPrefs>;
-  listWorkspaces(): Promise<WorkspaceItem[]>;
+  listWorkspaces(opts?: RequestOpts): Promise<WorkspaceItem[]>;
   createWorkspace(input: CreateWorkspaceInput): Promise<WorkspaceItem>;
   updateWorkspace(
     id: string,
     input: UpdateWorkspaceInput,
   ): Promise<WorkspaceItem>;
-  listApprovals(params?: {
-    status?: string;
-    workspaceId?: string;
-  }): Promise<ApprovalItem[]>;
+  listApprovals(
+    params?: {
+      status?: string;
+      workspaceId?: string;
+    },
+    opts?: RequestOpts,
+  ): Promise<ApprovalItem[]>;
   createApproval(input: CreateApprovalInput): Promise<ApprovalItem>;
   decideApproval(id: string, input: DecideApprovalInput): Promise<ApprovalItem>;
-  listWebhooks(workspaceId?: string): Promise<WebhookEndpointItem[]>;
+  listWebhooks(
+    workspaceId?: string,
+    opts?: RequestOpts,
+  ): Promise<WebhookEndpointItem[]>;
   createWebhook(input: CreateWebhookInput): Promise<WebhookEndpointItem>;
   updateWebhook(
     id: string,
@@ -147,12 +167,18 @@ export interface StrutApiClient {
   deleteWebhook(id: string): Promise<void>;
   rotateWebhookSecret(id: string): Promise<WebhookEndpointItem>;
   sendTestWebhook(id: string): Promise<WebhookDeliveryItem>;
-  listWebhookDeliveries(endpointId: string): Promise<WebhookDeliveryItem[]>;
+  listWebhookDeliveries(
+    endpointId: string,
+    opts?: RequestOpts,
+  ): Promise<WebhookDeliveryItem[]>;
   replayWebhookDelivery(deliveryId: string): Promise<WebhookDeliveryItem>;
-  getOverviewAnalytics(params: {
-    range: AnalyticsRange;
-    workspaceId?: string;
-  }): Promise<OverviewAnalytics>;
+  getOverviewAnalytics(
+    params: {
+      range: AnalyticsRange;
+      workspaceId?: string;
+    },
+    opts?: RequestOpts,
+  ): Promise<OverviewAnalytics>;
   simulateRbac(input: { userId: string; permission: string }): Promise<{
     allowed: boolean;
     permission: string;

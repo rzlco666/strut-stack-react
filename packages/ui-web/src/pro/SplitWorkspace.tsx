@@ -1,7 +1,23 @@
 import { Xmark } from "@gravity-ui/icons";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { cn } from "../foundation/cn";
 import { Sheet } from "../primitives/Sheet";
+
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(min-width: 1280px)").matches
+      : true,
+  );
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 1280px)");
+    setIsDesktop(mql.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+  return isDesktop;
+}
 
 export interface SplitWorkspaceProps {
   children: ReactNode;
@@ -22,12 +38,13 @@ export function SplitWorkspace({
   inspectorDescription,
   className,
 }: SplitWorkspaceProps) {
+  const isDesktop = useIsDesktop();
   const showDocked = Boolean(inspector && inspectorOpen);
 
   return (
     <div className={cn("flex min-w-0 items-start gap-5", className)}>
       <div className="min-w-0 flex-1 space-y-5">{children}</div>
-      {showDocked ? (
+      {isDesktop && showDocked ? (
         <aside
           aria-label={inspectorTitle}
           className="hidden xl:flex xl:w-[390px] xl:shrink-0 xl:flex-col tactile-card sticky top-20 max-h-[calc(100vh-6.5rem)] overflow-hidden"
@@ -57,8 +74,8 @@ export function SplitWorkspace({
           </div>
         </aside>
       ) : null}
-      {inspector ? (
-        <div className="xl:hidden">
+      {!isDesktop && inspector ? (
+        <div>
           <Sheet
             open={inspectorOpen}
             onOpenChange={onInspectorOpenChange}

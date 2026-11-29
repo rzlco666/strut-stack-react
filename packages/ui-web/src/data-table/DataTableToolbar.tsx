@@ -1,6 +1,6 @@
 import { ArrowDownToLine, ArrowRotateLeft } from "@gravity-ui/icons";
 import type { Table } from "@tanstack/react-table";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "../primitives/Badge";
 import { Button } from "../primitives/Button";
 import { SearchInput } from "../primitives/SearchInput";
@@ -48,6 +48,8 @@ export function DataTableToolbar<TData>({
 }: DataTableToolbarProps<TData>) {
   const labels = { ...defaultDataTableLabels, ...customLabels };
   const [draft, setDraft] = useState(search);
+  const onSearchChangeRef = useRef(onSearchChange);
+  onSearchChangeRef.current = onSearchChange;
 
   useEffect(() => {
     setDraft(search);
@@ -55,10 +57,10 @@ export function DataTableToolbar<TData>({
 
   useEffect(() => {
     const id = setTimeout(() => {
-      if (draft !== search) onSearchChange(draft);
+      if (draft !== search) onSearchChangeRef.current(draft);
     }, 250);
     return () => clearTimeout(id);
-  }, [draft, search, onSearchChange]);
+  }, [draft, search]);
 
   const activeChips = Object.entries(facetValues).flatMap(([id, vals]) =>
     vals.map((v) => ({ id, value: v })),

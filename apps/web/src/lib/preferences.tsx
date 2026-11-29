@@ -5,7 +5,7 @@ import {
   formatDate,
 } from "@strut/core";
 import type { ThemeMode } from "@strut/tokens";
-import { createContext, type ReactNode, useContext, useEffect } from "react";
+import { createContext, type ReactNode, use, useEffect } from "react";
 import { useStore } from "zustand";
 
 const preferencesStore = createPreferencesStore(
@@ -82,26 +82,38 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, [glass]);
 
   return (
-    <PreferencesContext.Provider value={preferencesStore}>
-      {children}
-    </PreferencesContext.Provider>
+    <PreferencesContext value={preferencesStore}>{children}</PreferencesContext>
   );
 }
 
 export function usePreferences() {
-  const store = useContext(PreferencesContext);
+  const store = use(PreferencesContext);
   return useStore(store);
 }
 
+const I18N_HELPERS = {
+  en: {
+    t: createTranslator("en"),
+    formatCurrencyUSD: (amountCents: number) =>
+      formatCurrencyUSD(amountCents, "en"),
+    formatDate: (iso: string | Date) => formatDate(iso, "en"),
+  },
+  id: {
+    t: createTranslator("id"),
+    formatCurrencyUSD: (amountCents: number) =>
+      formatCurrencyUSD(amountCents, "id"),
+    formatDate: (iso: string | Date) => formatDate(iso, "id"),
+  },
+} as const;
+
 export function useT() {
-  const { locale, setLocale } = usePreferences();
-  const t = createTranslator(locale);
+  const store = use(PreferencesContext);
+  const locale = useStore(store, (s) => s.locale);
+  const setLocale = useStore(store, (s) => s.setLocale);
+  const helpers = I18N_HELPERS[locale];
   return {
-    t,
+    ...helpers,
     locale,
     setLocale,
-    formatCurrencyUSD: (amountCents: number) =>
-      formatCurrencyUSD(amountCents, locale),
-    formatDate: (iso: string | Date) => formatDate(iso, locale),
   };
 }

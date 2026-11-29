@@ -7,6 +7,7 @@ import {
   Xmark,
 } from "@gravity-ui/icons";
 import type { ReactNode } from "react";
+import { useCallback, useMemo } from "react";
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   return (
@@ -73,12 +74,14 @@ export type ToastTone = "default" | "success" | "warning" | "destructive";
 
 export function useToast() {
   const manager = BaseToast.useToastManager();
-  return {
-    toast: (opts: { title: string; description?: string; tone?: ToastTone }) =>
+  const toast = useCallback(
+    (opts: { title: string; description?: string; tone?: ToastTone }) =>
       manager.add({
         title: opts.title,
         description: opts.description,
         type: opts.tone,
       }),
-  };
+    [manager],
+  );
+  return useMemo(() => ({ toast }), [toast]);
 }

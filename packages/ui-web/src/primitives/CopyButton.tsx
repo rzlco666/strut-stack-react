@@ -1,5 +1,5 @@
 import { Check, Copy } from "@gravity-ui/icons";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "../foundation/cn";
 
 export interface CopyButtonProps {
@@ -16,11 +16,19 @@ export function CopyButton({
   className,
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const handleCopy = () => {
     setCopied(true);
     navigator.clipboard?.writeText(value).catch(() => {});
-    setTimeout(() => setCopied(false), 1500);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopied(false), 1500);
   };
 
   return (
