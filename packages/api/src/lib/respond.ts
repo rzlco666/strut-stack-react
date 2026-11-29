@@ -1,11 +1,12 @@
 import type { ErrorCode, Result } from "@strut/core";
 import type { Context } from "hono";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { DomainError } from "./domain-error";
+
+type ErrorStatusCode = 400 | 401 | 403 | 404 | 409 | 429 | 503;
 
 const ERROR_MAP: Record<
   DomainError["type"],
-  { readonly status: ContentfulStatusCode; readonly code: ErrorCode }
+  { readonly status: ErrorStatusCode; readonly code: ErrorCode }
 > = {
   UNAUTHORIZED: { status: 401, code: "UNAUTHORIZED" },
   FORBIDDEN: { status: 403, code: "FORBIDDEN" },
@@ -47,7 +48,7 @@ export function respondError(c: Context, error: DomainError) {
 export function respondResult<T>(
   c: Context,
   res: Result<T, DomainError>,
-  status: ContentfulStatusCode = 200,
+  status: 200 | 201 = 200,
 ) {
   return res.ok ? c.json(res.data, status) : respondError(c, res.error);
 }

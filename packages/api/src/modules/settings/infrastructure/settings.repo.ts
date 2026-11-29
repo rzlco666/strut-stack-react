@@ -44,9 +44,17 @@ export class MemorySettingsRepository implements SettingsRepository {
   async update(
     input: UpdateAppSettingsInput,
   ): Promise<Result<AppSettings, DbError>> {
+    const cur = this.store.settings;
     this.store.settings = {
-      ...this.store.settings,
-      ...input,
+      appName: input.appName ?? cur.appName,
+      tagline: input.tagline ?? cur.tagline,
+      supportEmail: input.supportEmail ?? cur.supportEmail,
+      glassIntensity: input.glassIntensity ?? cur.glassIntensity,
+      allowPublicSignUp: input.allowPublicSignUp ?? cur.allowPublicSignUp,
+      defaultSignupRoleId: input.defaultSignupRoleId ?? cur.defaultSignupRoleId,
+      minPasswordLength: input.minPasswordLength ?? cur.minPasswordLength,
+      sessionTtlHours: input.sessionTtlHours ?? cur.sessionTtlHours,
+      maintenanceMode: input.maintenanceMode ?? cur.maintenanceMode,
       updatedAt: new Date().toISOString(),
     };
     return ok({ ...this.store.settings });

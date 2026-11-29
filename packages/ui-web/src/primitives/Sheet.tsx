@@ -15,8 +15,8 @@ const SHEET_SIZES = {
 export interface SheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title?: string;
-  description?: string;
+  title?: string | undefined;
+  description?: string | undefined;
   size?: keyof typeof SHEET_SIZES;
   footer?: ReactNode;
   children: ReactNode;

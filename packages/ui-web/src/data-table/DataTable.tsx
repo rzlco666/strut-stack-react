@@ -35,8 +35,8 @@ export interface DataTableProps<TData> {
   facets?: FacetFilterConfig[];
   facetValues?: Record<string, string[]>;
   onFacetChange?: (id: string, values: string[]) => void;
-  dateFrom?: string;
-  dateTo?: string;
+  dateFrom?: string | undefined;
+  dateTo?: string | undefined;
   onDateRangeChange?: (range: { dateFrom?: string; dateTo?: string }) => void;
   onResetFilters?: () => void;
   onExportCsv?: (selectedRows: TData[]) => void;
@@ -83,7 +83,7 @@ export function DataTable<TData>({
   const table = useReactTable({
     data,
     columns,
-    getRowId,
+    ...(getRowId ? { getRowId } : {}),
     state: { sorting, rowSelection },
     manualSorting: true,
     manualPagination: true,

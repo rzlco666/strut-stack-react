@@ -47,7 +47,7 @@ function ToastList() {
           className="strut-overlay flex items-start justify-between gap-3 rounded-card p-3.5"
         >
           <div className="flex min-w-0 items-start gap-2.5">
-            <ToastIcon tone={toast.type} />
+            <ToastIcon tone={toast.type ?? "info"} />
             <BaseToast.Content className="min-w-0 space-y-0.5">
               {toast.title ? (
                 <BaseToast.Title className="text-body font-medium text-text-primary" />

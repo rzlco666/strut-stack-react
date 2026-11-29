@@ -1,4 +1,9 @@
-import type { CreateGroupInput, GroupDto, Result } from "@strut/core";
+import type {
+  CreateGroupInput,
+  GroupDto,
+  Result,
+  UpdateGroupInput,
+} from "@strut/core";
 import type { DbError } from "../../../lib/domain-error";
 
 export interface GroupsRepository {
@@ -6,7 +11,7 @@ export interface GroupsRepository {
   create(input: CreateGroupInput): Promise<Result<GroupDto, DbError>>;
   update(
     id: string,
-    input: Partial<CreateGroupInput>,
+    input: UpdateGroupInput,
   ): Promise<Result<GroupDto | null, DbError>>;
   remove(id: string): Promise<Result<boolean, DbError>>;
   setMembers(

@@ -1,4 +1,4 @@
-import type { CreateGroupInput, GroupDto } from "@strut/core";
+import type { CreateGroupInput, GroupDto, UpdateGroupInput } from "@strut/core";
 import type { StrutDb } from "@strut/db";
 import { groupRoles, groups, userGroups } from "@strut/db/schema";
 import { eq, inArray } from "drizzle-orm";
@@ -59,7 +59,7 @@ export class DrizzleGroupsRepository implements GroupsRepository {
     }, "Group name already exists");
   }
 
-  update(id: string, input: Partial<CreateGroupInput>) {
+  update(id: string, input: UpdateGroupInput) {
     return dbTry(async () => {
       const [row] = await this.db
         .update(groups)

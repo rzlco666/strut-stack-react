@@ -66,7 +66,14 @@ export class MemoryWorkspacesRepository implements WorkspacesRepository {
     if (!current) return ok(null);
     const updated = {
       ...current,
-      ...input,
+      name: input.name ?? current.name,
+      slug: input.slug ?? current.slug,
+      plan: input.plan ?? current.plan,
+      domain: input.domain ?? current.domain,
+      region: input.region ?? current.region,
+      seatLimit: input.seatLimit ?? current.seatLimit,
+      recordLimit: input.recordLimit ?? current.recordLimit,
+      webhookLimit: input.webhookLimit ?? current.webhookLimit,
       updatedAt: new Date().toISOString(),
     };
     this.store.workspaces[idx] = updated;

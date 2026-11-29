@@ -62,7 +62,15 @@ export class MemoryWebhooksRepository implements WebhooksRepository {
     if (!current) return ok(null);
     const updated = {
       ...current,
-      ...input,
+      workspaceId: input.workspaceId ?? current.workspaceId,
+      name: input.name ?? current.name,
+      url: input.url ?? current.url,
+      events: input.events ?? current.events,
+      status: input.status ?? current.status,
+      description:
+        input.description !== undefined
+          ? input.description
+          : current.description,
       updatedAt: new Date().toISOString(),
     };
     this.store.webhooks[idx] = updated;

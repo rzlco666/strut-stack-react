@@ -19,10 +19,10 @@ import { Button } from "../primitives/Button";
 import { Popover } from "../primitives/Popover";
 
 export interface DateRangePickerProps {
-  dateFrom?: string;
-  dateTo?: string;
-  locale?: "en" | "id";
-  label?: string;
+  dateFrom?: string | undefined;
+  dateTo?: string | undefined;
+  locale?: "en" | "id" | undefined;
+  label?: string | undefined;
   onChange: (range: { dateFrom?: string; dateTo?: string }) => void;
 }
 
@@ -46,7 +46,7 @@ export function DateRangePicker({
   const handleDayClick = (day: Date) => {
     const iso = format(day, "yyyy-MM-dd");
     if (!from || (from && to)) {
-      onChange({ dateFrom: iso, dateTo: undefined });
+      onChange({ dateFrom: iso });
     } else if (day < from) {
       onChange({ dateFrom: iso, dateTo: format(from, "yyyy-MM-dd") });
     } else {

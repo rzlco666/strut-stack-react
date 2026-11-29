@@ -43,91 +43,91 @@ export function createQueryHooks(client: StrutApiClient) {
       useQuery({
         queryKey: strutKeys.me,
         queryFn: () => client.getMe(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useRecords: (query: Partial<RecordsQuery>, opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.records(query),
         queryFn: () => client.listRecords(query),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useUsers: (query: Partial<UsersQuery>, opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.users(query),
         queryFn: () => client.listUsers(query),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useGroups: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.groups,
         queryFn: () => client.listGroups(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useRbac: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.rbac,
         queryFn: () => client.listRbac(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useSessions: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.sessions,
         queryFn: () => client.listSessions(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useAudit: (query: Partial<AuditQuery>, opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.audit(query),
         queryFn: () => client.listAudit(query),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useSettings: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.settings,
         queryFn: () => client.getSettings(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     usePublicSettings: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.publicSettings,
         queryFn: () => client.getPublicSettings(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useNotifications: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.notifications,
         queryFn: () => client.listNotifications(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useRecordComments: (recordId: string, opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.recordComments(recordId),
         queryFn: () => client.listRecordComments(recordId),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useSavedViews: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.savedViews,
         queryFn: () => client.listSavedViews(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useApiKeys: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.apiKeys,
         queryFn: () => client.listApiKeys(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useNotificationPrefs: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.notificationPrefs,
         queryFn: () => client.getNotificationPrefs(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useWorkspaces: (opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.workspaces,
         queryFn: () => client.listWorkspaces(),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useApprovals: (
       params?: { status?: string; workspaceId?: string },
@@ -136,19 +136,19 @@ export function createQueryHooks(client: StrutApiClient) {
       useQuery({
         queryKey: strutKeys.approvals(params),
         queryFn: () => client.listApprovals(params),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useWebhooks: (workspaceId?: string, opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.webhooks(workspaceId),
         queryFn: () => client.listWebhooks(workspaceId),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useWebhookDeliveries: (endpointId: string, opts?: QueryOpts) =>
       useQuery({
         queryKey: strutKeys.webhookDeliveries(endpointId),
         queryFn: () => client.listWebhookDeliveries(endpointId),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
     useOverviewAnalytics: (
       params: { range: AnalyticsRange; workspaceId?: string },
@@ -157,7 +157,7 @@ export function createQueryHooks(client: StrutApiClient) {
       useQuery({
         queryKey: strutKeys.overviewAnalytics(params.range, params.workspaceId),
         queryFn: () => client.getOverviewAnalytics(params),
-        enabled: opts?.enabled,
+        enabled: opts?.enabled ?? true,
       }),
   };
 }

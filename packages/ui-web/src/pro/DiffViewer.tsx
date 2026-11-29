@@ -1,9 +1,9 @@
 import { cn } from "../foundation/cn";
 
 export interface DiffViewerProps {
-  before?: Record<string, unknown>;
-  after?: Record<string, unknown>;
-  className?: string;
+  before?: Record<string, unknown> | undefined;
+  after?: Record<string, unknown> | undefined;
+  className?: string | undefined;
 }
 
 function formatDiffValue(val: unknown): string {

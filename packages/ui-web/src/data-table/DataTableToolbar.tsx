@@ -17,16 +17,18 @@ export interface DataTableToolbarProps<TData> {
   table: Table<TData>;
   search: string;
   onSearchChange: (value: string) => void;
-  facets?: FacetFilterConfig[];
-  facetValues?: Record<string, string[]>;
-  onFacetChange?: (id: string, values: string[]) => void;
-  dateFrom?: string;
-  dateTo?: string;
-  onDateRangeChange?: (range: { dateFrom?: string; dateTo?: string }) => void;
-  onResetFilters?: () => void;
-  onExportCsv?: () => void;
-  locale?: "en" | "id";
-  labels?: Partial<DataTableLabels>;
+  facets?: FacetFilterConfig[] | undefined;
+  facetValues?: Record<string, string[]> | undefined;
+  onFacetChange?: ((id: string, values: string[]) => void) | undefined;
+  dateFrom?: string | undefined;
+  dateTo?: string | undefined;
+  onDateRangeChange?:
+    | ((range: { dateFrom?: string; dateTo?: string }) => void)
+    | undefined;
+  onResetFilters?: (() => void) | undefined;
+  onExportCsv?: (() => void) | undefined;
+  locale?: "en" | "id" | undefined;
+  labels?: Partial<DataTableLabels> | undefined;
 }
 
 export function DataTableToolbar<TData>({

@@ -14,8 +14,8 @@ const DIALOG_SIZES = {
 export interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title?: string;
-  description?: string;
+  title?: string | undefined;
+  description?: string | undefined;
   size?: keyof typeof DIALOG_SIZES;
   footer?: ReactNode;
   children: ReactNode;

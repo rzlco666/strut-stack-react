@@ -3,6 +3,7 @@ import type {
   PermissionDto,
   Result,
   RoleDto,
+  UpdateRoleInput,
 } from "@strut/core";
 import type { DbError } from "../../../lib/domain-error";
 
@@ -15,7 +16,7 @@ export interface RbacRepository {
   createRole(input: CreateRoleInput): Promise<Result<RoleDto, DbError>>;
   updateRole(
     id: string,
-    input: { name?: string; description?: string | null },
+    input: UpdateRoleInput,
   ): Promise<Result<RoleDto | null, DbError>>;
   updateRolePermissions(
     id: string,

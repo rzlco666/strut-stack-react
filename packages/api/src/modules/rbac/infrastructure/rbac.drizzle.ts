@@ -1,4 +1,4 @@
-import type { CreateRoleInput, RoleDto } from "@strut/core";
+import type { CreateRoleInput, RoleDto, UpdateRoleInput } from "@strut/core";
 import type { StrutDb } from "@strut/db";
 import {
   groupRoles,
@@ -109,10 +109,7 @@ export class DrizzleRbacRepository implements RbacRepository {
     }, "Role slug already exists");
   }
 
-  updateRole(
-    id: string,
-    input: { name?: string; description?: string | null },
-  ) {
+  updateRole(id: string, input: UpdateRoleInput) {
     return dbTry(async () => {
       const [row] = await this.db
         .update(roles)

@@ -25,7 +25,7 @@ export interface KpiCardProps {
   value: string | number;
   icon?: ReactNode;
   tone?: KpiTone;
-  trend?: { value: string; direction?: "up" | "down" | "neutral" };
+  trend?: { value: string; direction?: "up" | "down" | "neutral" } | undefined;
   progress?: { value: number; max?: number; tone?: ProgressTone };
   sparkline?: number[];
   footer?: string;
@@ -101,7 +101,7 @@ export function KpiCard({
         {trend ? (
           <TrendChip
             value={trend.value}
-            direction={trend.direction}
+            {...(trend.direction ? { direction: trend.direction } : {})}
             className="shrink-0"
           />
         ) : null}
@@ -128,7 +128,7 @@ export function KpiCard({
         <div className="mt-3">
           <ProgressBar
             value={progress.value}
-            max={progress.max}
+            {...(progress.max !== undefined ? { max: progress.max } : {})}
             tone={progress.tone ?? (tone === "neutral" ? "accent" : tone)}
             size="sm"
           />

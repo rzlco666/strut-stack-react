@@ -21,9 +21,9 @@ export interface CommandPaletteProps {
   items: CommandItem[];
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  placeholder?: string;
-  emptyLabel?: string;
-  disableGlobalShortcut?: boolean;
+  placeholder?: string | undefined;
+  emptyLabel?: string | undefined;
+  disableGlobalShortcut?: boolean | undefined;
 }
 
 export function CommandPalette({

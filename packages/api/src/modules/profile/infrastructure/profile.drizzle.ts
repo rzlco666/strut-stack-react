@@ -168,7 +168,12 @@ export class DrizzleProfileRepository implements ProfileRepository {
   ) {
     const curRes = await this.getNotificationPrefs(userId);
     if (!curRes.ok) return curRes;
-    const next = { ...curRes.data, ...input };
+    const next = {
+      securityAlerts: input.securityAlerts ?? curRes.data.securityAlerts,
+      recordUpdates: input.recordUpdates ?? curRes.data.recordUpdates,
+      roleChanges: input.roleChanges ?? curRes.data.roleChanges,
+      systemDigest: input.systemDigest ?? curRes.data.systemDigest,
+    };
     return dbTry(async () => {
       await this.db
         .insert(notificationPrefs)

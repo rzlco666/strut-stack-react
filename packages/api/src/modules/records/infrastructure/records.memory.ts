@@ -156,7 +156,17 @@ export class MemoryRecordsRepository implements RecordsRepository {
     if (!cur) return ok(null);
     const updated: StrutRecord = {
       ...cur,
-      ...input,
+      workspaceId: input.workspaceId ?? cur.workspaceId,
+      title: input.title ?? cur.title,
+      status: input.status ?? cur.status,
+      priority: input.priority ?? cur.priority,
+      category: input.category ?? cur.category,
+      amountCents: input.amountCents ?? cur.amountCents,
+      ownerName: input.ownerName ?? cur.ownerName,
+      department: input.department ?? cur.department,
+      tags: input.tags ?? cur.tags,
+      dueDate: input.dueDate !== undefined ? input.dueDate : cur.dueDate,
+      notes: input.notes !== undefined ? input.notes : cur.notes,
       updatedAt: new Date().toISOString(),
     };
     this.store.records[idx] = updated;

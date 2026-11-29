@@ -17,10 +17,10 @@ import { Button } from "./Button";
 import { Popover } from "./Popover";
 
 export interface DatePickerProps {
-  value?: string;
+  value?: string | undefined;
   onChange: (iso?: string) => void;
-  locale?: "en" | "id";
-  placeholder?: string;
+  locale?: "en" | "id" | undefined;
+  placeholder?: string | undefined;
   disabled?: boolean;
   className?: string;
 }

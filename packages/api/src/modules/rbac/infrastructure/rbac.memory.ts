@@ -1,4 +1,9 @@
-import { type CreateRoleInput, err, ok } from "@strut/core";
+import {
+  type CreateRoleInput,
+  err,
+  ok,
+  type UpdateRoleInput,
+} from "@strut/core";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { RbacRepository } from "../domain/rbac.port";
 
@@ -47,10 +52,7 @@ export class MemoryRbacRepository implements RbacRepository {
     return ok(role);
   }
 
-  async updateRole(
-    id: string,
-    input: { name?: string; description?: string | null },
-  ) {
+  async updateRole(id: string, input: UpdateRoleInput) {
     const r = this.store.roles.find((x) => x.id === id);
     if (!r) return ok(null);
     if (input.name) r.name = input.name;

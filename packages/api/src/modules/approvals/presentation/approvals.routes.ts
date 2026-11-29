@@ -7,15 +7,17 @@ import type { ApprovalsService } from "../application/approvals.service";
 
 export function createApprovalsRoutes(service: ApprovalsService) {
   return new Hono<AuthEnv>()
-    .get("/", requirePermission("approvals:read"), async (c) =>
-      respondResult(
+    .get("/", requirePermission("approvals:read"), async (c) => {
+      const status = c.req.query("status");
+      const workspaceId = c.req.query("workspaceId");
+      return respondResult(
         c,
         await service.list({
-          status: c.req.query("status"),
-          workspaceId: c.req.query("workspaceId"),
+          ...(status ? { status } : {}),
+          ...(workspaceId ? { workspaceId } : {}),
         }),
-      ),
-    )
+      );
+    })
     .post(
       "/",
       requirePermission("approvals:create"),

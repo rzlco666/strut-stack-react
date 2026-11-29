@@ -1,4 +1,9 @@
-import { type CreateGroupInput, type GroupDto, ok } from "@strut/core";
+import {
+  type CreateGroupInput,
+  type GroupDto,
+  ok,
+  type UpdateGroupInput,
+} from "@strut/core";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { GroupsRepository } from "../domain/groups.port";
 
@@ -19,7 +24,7 @@ export class MemoryGroupsRepository implements GroupsRepository {
     this.store.groups.push(g);
     return ok(g);
   }
-  async update(id: string, input: Partial<CreateGroupInput>) {
+  async update(id: string, input: UpdateGroupInput) {
     const g = this.store.groups.find((x) => x.id === id);
     if (!g) return ok(null);
     if (input.name) g.name = input.name;

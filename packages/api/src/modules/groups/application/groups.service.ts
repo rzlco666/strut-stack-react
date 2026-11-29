@@ -1,4 +1,10 @@
-import { type CreateGroupInput, err, ok, type Result } from "@strut/core";
+import {
+  type CreateGroupInput,
+  err,
+  ok,
+  type Result,
+  type UpdateGroupInput,
+} from "@strut/core";
 import type { DomainError } from "../../../lib/domain-error";
 import { checkCanAssignRoles } from "../../../lib/privilege-guard";
 import type {
@@ -35,7 +41,7 @@ export class GroupsService {
     return res;
   }
 
-  async update(id: string, input: Partial<CreateGroupInput>) {
+  async update(id: string, input: UpdateGroupInput) {
     const res = await this.repo.update(id, input);
     if (!res.ok) return res;
     if (!res.data) {

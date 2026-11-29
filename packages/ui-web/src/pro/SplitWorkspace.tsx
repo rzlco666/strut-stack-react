@@ -8,8 +8,8 @@ export interface SplitWorkspaceProps {
   inspector?: ReactNode;
   inspectorOpen: boolean;
   onInspectorOpenChange: (open: boolean) => void;
-  inspectorTitle?: string;
-  inspectorDescription?: string;
+  inspectorTitle?: string | undefined;
+  inspectorDescription?: string | undefined;
   className?: string;
 }
 
@@ -63,7 +63,9 @@ export function SplitWorkspace({
             open={inspectorOpen}
             onOpenChange={onInspectorOpenChange}
             title={inspectorTitle}
-            description={inspectorDescription}
+            {...(inspectorDescription
+              ? { description: inspectorDescription }
+              : {})}
             size="md"
           >
             {inspector}

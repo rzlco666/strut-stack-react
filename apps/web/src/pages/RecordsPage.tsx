@@ -332,7 +332,7 @@ export function RecordsPage() {
             navigate({
               search: {
                 page: 1,
-                pageSize: search.pageSize,
+                pageSize: search.pageSize ?? 15,
                 sort: ["createdAt.desc"],
               },
             })
