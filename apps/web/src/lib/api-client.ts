@@ -4,7 +4,10 @@ import {
   type AppSettings,
   type AuditQuery,
   createStrutHooks,
+  err,
+  ok,
   type RecordsQuery,
+  type Result,
   type StrutApiClient,
   type TranslationKey,
   type UsersQuery,
@@ -38,10 +41,15 @@ export function toQueryString(params: Record<string, unknown>): string {
   return s ? `?${s}` : "";
 }
 
-export async function apiRequest<T>(
+export function unwrapResult<T>(res: Result<T, StrutApiError>): T {
+  if (!res.ok) throw res.error;
+  return res.data;
+}
+
+export async function apiResult<T>(
   path: string,
   init?: RequestInit,
-): Promise<T> {
+): Promise<Result<T, StrutApiError>> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     credentials: "include",
@@ -58,15 +66,25 @@ export async function apiRequest<T>(
     } catch {
       // non-JSON error body
     }
-    throw new StrutApiError(
-      res.status,
-      payload?.code ?? (res.status === 401 ? "UNAUTHORIZED" : "INTERNAL_ERROR"),
-      payload?.message ?? res.statusText,
-      payload?.fieldErrors,
+    return err(
+      new StrutApiError(
+        res.status,
+        payload?.code ??
+          (res.status === 401 ? "UNAUTHORIZED" : "INTERNAL_ERROR"),
+        payload?.message ?? res.statusText,
+        payload?.fieldErrors,
+      ),
     );
   }
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  if (res.status === 204) return ok(undefined as T);
+  return ok((await res.json()) as T);
+}
+
+export async function apiRequest<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  return unwrapResult(await apiResult<T>(path, init));
 }
 
 const jsonInit = (method: string, body?: unknown): RequestInit => ({

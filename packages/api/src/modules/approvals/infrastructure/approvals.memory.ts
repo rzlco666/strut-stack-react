@@ -1,37 +1,45 @@
-import type {
-  ApprovalItem,
-  CreateApprovalInput,
-  DecideApprovalInput,
+import {
+  type ApprovalItem,
+  type CreateApprovalInput,
+  type DecideApprovalInput,
+  ok,
+  type Result,
 } from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { ApprovalsRepository } from "../domain/approvals.port";
 
 export class MemoryApprovalsRepository implements ApprovalsRepository {
   constructor(private readonly store: MemoryStore) {}
 
-  async list(filters: { status?: string; workspaceId?: string }) {
-    return this.store.approvals
-      .filter((a) =>
-        !filters.status || filters.status === "all"
-          ? true
-          : a.status === filters.status,
-      )
-      .filter((a) =>
-        !filters.workspaceId || filters.workspaceId === "all"
-          ? true
-          : a.workspaceId === filters.workspaceId,
-      )
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  async list(filters: {
+    status?: string;
+    workspaceId?: string;
+  }): Promise<Result<ApprovalItem[], DbError>> {
+    return ok(
+      this.store.approvals
+        .filter((a) =>
+          !filters.status || filters.status === "all"
+            ? true
+            : a.status === filters.status,
+        )
+        .filter((a) =>
+          !filters.workspaceId || filters.workspaceId === "all"
+            ? true
+            : a.workspaceId === filters.workspaceId,
+        )
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    );
   }
 
-  async findById(id: string) {
-    return this.store.approvals.find((a) => a.id === id) ?? null;
+  async findById(id: string): Promise<Result<ApprovalItem | null, DbError>> {
+    return ok(this.store.approvals.find((a) => a.id === id) ?? null);
   }
 
   async create(
     input: CreateApprovalInput,
     requester: { id: string; name: string },
-  ): Promise<ApprovalItem> {
+  ): Promise<Result<ApprovalItem, DbError>> {
     this.store.approvalSeq += 1;
     const now = new Date();
     const created: ApprovalItem = {
@@ -59,13 +67,17 @@ export class MemoryApprovalsRepository implements ApprovalsRepository {
       updatedAt: now.toISOString(),
     };
     this.store.approvals.unshift(created);
-    return created;
+    return ok(created);
   }
 
-  async decide(id: string, input: DecideApprovalInput, decidedBy: string) {
+  async decide(
+    id: string,
+    input: DecideApprovalInput,
+    decidedBy: string,
+  ): Promise<Result<ApprovalItem | null, DbError>> {
     const idx = this.store.approvals.findIndex((a) => a.id === id);
     const existing = idx >= 0 ? this.store.approvals[idx] : undefined;
-    if (!existing) return null;
+    if (!existing) return ok(null);
     const now = new Date().toISOString();
     const updated: ApprovalItem = {
       ...existing,
@@ -76,6 +88,6 @@ export class MemoryApprovalsRepository implements ApprovalsRepository {
       updatedAt: now,
     };
     this.store.approvals[idx] = updated;
-    return updated;
+    return ok(updated);
   }
 }

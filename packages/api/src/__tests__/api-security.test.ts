@@ -18,23 +18,24 @@ async function signIn(
 
 describe("@strut/api security hardening", () => {
   test("env rejects wildcard WEB_ORIGIN and short BETTER_AUTH_SECRET", () => {
-    expect(() =>
-      parseEnv({
-        USE_MEMORY_REPO: "false",
-        WEB_ORIGIN: "https://*.example.com",
-        DATABASE_URL: "postgres://localhost/db",
-        BETTER_AUTH_SECRET: "x".repeat(32),
-        BETTER_AUTH_URL: "http://localhost:3001",
-      }),
-    ).toThrow();
-    expect(() =>
-      parseEnv({
-        USE_MEMORY_REPO: "false",
-        DATABASE_URL: "postgres://localhost/db",
-        BETTER_AUTH_SECRET: "short",
-        BETTER_AUTH_URL: "http://localhost:3001",
-      }),
-    ).toThrow("at least 32 characters");
+    const r1 = parseEnv({
+      USE_MEMORY_REPO: "false",
+      WEB_ORIGIN: "https://*.example.com",
+      DATABASE_URL: "postgres://localhost/db",
+      BETTER_AUTH_SECRET: "x".repeat(32),
+      BETTER_AUTH_URL: "http://localhost:3001",
+    });
+    expect(r1.ok).toBe(false);
+    const r2 = parseEnv({
+      USE_MEMORY_REPO: "false",
+      DATABASE_URL: "postgres://localhost/db",
+      BETTER_AUTH_SECRET: "short",
+      BETTER_AUTH_URL: "http://localhost:3001",
+    });
+    expect(r2.ok).toBe(false);
+    if (!r2.ok) {
+      expect(r2.error.message).toContain("at least 32 characters");
+    }
   });
 
   test("security headers, CSRF sec-fetch-site, and VALIDATION_ERROR format", async () => {

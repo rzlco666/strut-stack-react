@@ -1,18 +1,5 @@
-import type { ErrorCode } from "@strut/core";
 import type { Context } from "hono";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError } from "zod";
-
-export class AppError extends Error {
-  constructor(
-    public readonly code: ErrorCode | string,
-    message: string,
-    public readonly status: ContentfulStatusCode = 400,
-    public readonly fieldErrors?: Record<string, string[]>,
-  ) {
-    super(message);
-  }
-}
 
 export function formatZodFieldErrors(err: {
   issues: readonly { path: readonly PropertyKey[]; message: string }[];
@@ -27,18 +14,6 @@ export function formatZodFieldErrors(err: {
 }
 
 export function handleApiError(err: unknown, c: Context) {
-  if (err instanceof AppError) {
-    return c.json(
-      {
-        error: {
-          code: err.code,
-          message: err.message,
-          ...(err.fieldErrors ? { fieldErrors: err.fieldErrors } : {}),
-        },
-      },
-      err.status,
-    );
-  }
   if (err instanceof ZodError) {
     return c.json(
       {

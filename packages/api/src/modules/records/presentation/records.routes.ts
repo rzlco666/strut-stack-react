@@ -4,116 +4,124 @@ import {
   CreateRecordInputSchema,
   CreateSavedViewInputSchema,
   ImportRecordsInputSchema,
+  ok,
   RecordsQuerySchema,
   UpdateRecordInputSchema,
 } from "@strut/core";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
+import { respondResult } from "../../../lib/respond";
 import { validate } from "../../../lib/validate";
 import type { RecordsService } from "../application/records.service";
 
 export function createRecordsRoutes(service: RecordsService) {
-  const app = new Hono<AuthEnv>();
-
-  app.get("/", requirePermission("records:read"), async (c) => {
-    const query = RecordsQuerySchema.parse(c.req.query());
-    const result = await service.list(query);
-    return c.json(result);
-  });
-
-  app.get("/views", requirePermission("records:read"), async (c) => {
-    const views = await service.listViews(c.get("authUser").id);
-    return c.json(views);
-  });
-
-  app.post(
-    "/views",
-    requirePermission("records:read"),
-    validate("json", CreateSavedViewInputSchema),
-    async (c) => {
-      const body = c.req.valid("json");
-      const view = await service.createView(
+  return new Hono<AuthEnv>()
+    .get(
+      "/",
+      requirePermission("records:read"),
+      validate("query", RecordsQuerySchema),
+      async (c) => {
+        return respondResult(c, await service.list(c.req.valid("query")));
+      },
+    )
+    .get("/views", requirePermission("records:read"), async (c) => {
+      return respondResult(c, await service.listViews(c.get("authUser").id));
+    })
+    .post(
+      "/views",
+      requirePermission("records:read"),
+      validate("json", CreateSavedViewInputSchema),
+      async (c) => {
+        const body = c.req.valid("json");
+        return respondResult(
+          c,
+          await service.createView(
+            c.get("authUser").id,
+            body.name,
+            body.filters,
+          ),
+          201,
+        );
+      },
+    )
+    .delete("/views/:viewId", requirePermission("records:read"), async (c) => {
+      const res = await service.deleteView(
         c.get("authUser").id,
-        body.name,
-        body.filters,
+        c.req.param("viewId"),
       );
-      return c.json(view, 201);
-    },
-  );
-
-  app.delete("/views/:viewId", requirePermission("records:read"), async (c) => {
-    await service.deleteView(c.get("authUser").id, c.req.param("viewId"));
-    return c.json({ ok: true });
-  });
-
-  app.post(
-    "/import",
-    requirePermission("records:create"),
-    validate("json", ImportRecordsInputSchema),
-    async (c) => {
-      const result = await service.importMany(
-        c.get("authUser"),
-        c.req.valid("json").items,
-      );
-      return c.json(result, 201);
-    },
-  );
-
-  app.get("/:id/comments", requirePermission("records:read"), async (c) => {
-    const comments = await service.listComments(c.req.param("id"));
-    return c.json(comments);
-  });
-
-  app.post(
-    "/:id/comments",
-    requirePermission("records:update"),
-    validate("json", CreateCommentInputSchema),
-    async (c) => {
-      const comment = await service.addComment(
-        c.get("authUser"),
-        c.req.param("id"),
-        c.req.valid("json").body,
-      );
-      return c.json(comment, 201);
-    },
-  );
-
-  app.post(
-    "/",
-    requirePermission("records:create"),
-    validate("json", CreateRecordInputSchema),
-    async (c) => {
-      const created = await service.create(
-        c.get("authUser"),
-        c.req.valid("json"),
-      );
-      return c.json(created, 201);
-    },
-  );
-
-  app.patch(
-    "/:id",
-    requirePermission("records:update"),
-    validate("json", UpdateRecordInputSchema),
-    async (c) => {
-      const updated = await service.update(
-        c.get("authUser"),
-        c.req.param("id"),
-        c.req.valid("json"),
-      );
-      return c.json(updated);
-    },
-  );
-
-  app.post(
-    "/bulk",
-    requirePermission("records:update"),
-    validate("json", BulkRecordActionInputSchema),
-    async (c) => {
-      const res = await service.bulk(c.get("authUser"), c.req.valid("json"));
-      return c.json(res);
-    },
-  );
-
-  return app;
+      if (!res.ok) return respondResult(c, res);
+      return respondResult(c, ok({ ok: true }));
+    })
+    .post(
+      "/import",
+      requirePermission("records:create"),
+      validate("json", ImportRecordsInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.importMany(
+            c.get("authUser"),
+            c.req.valid("json").items,
+          ),
+          201,
+        );
+      },
+    )
+    .get("/:id/comments", requirePermission("records:read"), async (c) => {
+      return respondResult(c, await service.listComments(c.req.param("id")));
+    })
+    .post(
+      "/:id/comments",
+      requirePermission("records:update"),
+      validate("json", CreateCommentInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.addComment(
+            c.get("authUser"),
+            c.req.param("id"),
+            c.req.valid("json").body,
+          ),
+          201,
+        );
+      },
+    )
+    .post(
+      "/",
+      requirePermission("records:create"),
+      validate("json", CreateRecordInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.create(c.get("authUser"), c.req.valid("json")),
+          201,
+        );
+      },
+    )
+    .patch(
+      "/:id",
+      requirePermission("records:update"),
+      validate("json", UpdateRecordInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.update(
+            c.get("authUser"),
+            c.req.param("id"),
+            c.req.valid("json"),
+          ),
+        );
+      },
+    )
+    .post(
+      "/bulk",
+      requirePermission("records:update"),
+      validate("json", BulkRecordActionInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.bulk(c.get("authUser"), c.req.valid("json")),
+        );
+      },
+    );
 }

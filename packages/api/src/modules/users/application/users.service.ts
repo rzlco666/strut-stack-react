@@ -1,14 +1,17 @@
 import {
   type CreateUserInput,
+  err,
+  ok,
+  type Result,
   resolveEffectivePermissions,
   type UpdateUserInput,
   type UserStatus,
   type UsersQuery,
 } from "@strut/core";
-import { AppError } from "../../../lib/errors";
+import type { DomainError } from "../../../lib/domain-error";
 import {
-  assertCanAssignRoles,
-  assertCanManageUserPermissions,
+  checkCanAssignRoles,
+  checkCanManageUserPermissions,
 } from "../../../lib/privilege-guard";
 import type {
   AuditLogger,
@@ -28,16 +31,21 @@ export class UsersService {
     private readonly groupsRepo: GroupsRepository,
   ) {}
 
-  private async assertCanManageTarget(
-    actor: AuthContextUser,
-    targetId: string,
-  ) {
-    const target = await this.repo.findById(targetId);
-    if (!target) throw new AppError("NOT_FOUND", "User not found", 404);
-    const [{ roles: allRoles }, allGroups] = await Promise.all([
+  private async checkCanManageTarget(actor: AuthContextUser, targetId: string) {
+    const targetRes = await this.repo.findById(targetId);
+    if (!targetRes.ok) return targetRes;
+    if (!targetRes.data) {
+      return err({ type: "NOT_FOUND", message: "User not found" } as const);
+    }
+    const target = targetRes.data;
+    const [rbacRes, groupsRes] = await Promise.all([
       this.rbacRepo.list(),
       this.groupsRepo.list(),
     ]);
+    if (!rbacRes.ok) return rbacRes;
+    if (!groupsRes.ok) return groupsRes;
+    const allRoles = rbacRes.data.roles;
+    const allGroups = groupsRes.data;
     const roleMap = new Map(allRoles.map((r) => [r.id, r]));
     const directPerms = target.roles.flatMap(
       (r) => roleMap.get(r.id)?.permissions ?? [],
@@ -50,11 +58,12 @@ export class UsersService {
     const groupPerms = Array.from(groupRoleIds).flatMap(
       (rid) => roleMap.get(rid)?.permissions ?? [],
     );
-    assertCanManageUserPermissions(
+    const permCheck = checkCanManageUserPermissions(
       actor,
       resolveEffectivePermissions(directPerms, groupPerms),
     );
-    return { target, allRoles, allGroups };
+    if (!permCheck.ok) return permCheck;
+    return ok({ target, allRoles, allGroups });
   }
 
   list(query: UsersQuery) {
@@ -62,65 +71,82 @@ export class UsersService {
   }
 
   async create(actor: AuthContextUser, input: CreateUserInput) {
-    const [{ roles: allRoles }, allGroups] = await Promise.all([
+    const [rbacRes, groupsRes] = await Promise.all([
       this.rbacRepo.list(),
       this.groupsRepo.list(),
     ]);
-    assertCanAssignRoles(actor, input.roleIds, allRoles);
+    if (!rbacRes.ok) return rbacRes;
+    if (!groupsRes.ok) return groupsRes;
+    const allRoles = rbacRes.data.roles;
+    const allGroups = groupsRes.data;
+    const roleCheck = checkCanAssignRoles(actor, input.roleIds, allRoles);
+    if (!roleCheck.ok) return roleCheck;
     for (const gid of input.groupIds) {
       const grp = allGroups.find((g) => g.id === gid);
-      if (!grp) throw new AppError("NOT_FOUND", "Group not found", 404);
-      assertCanAssignRoles(actor, grp.roleIds, allRoles);
+      if (!grp) {
+        return err({ type: "NOT_FOUND", message: "Group not found" } as const);
+      }
+      const grpRoleCheck = checkCanAssignRoles(actor, grp.roleIds, allRoles);
+      if (!grpRoleCheck.ok) return grpRoleCheck;
     }
-    const created = await this.repo.create(input);
+    const createdRes = await this.repo.create(input);
+    if (!createdRes.ok) return createdRes;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "users.create",
       resource: "users",
-      targetId: created.id,
-      metadata: { email: created.email },
+      targetId: createdRes.data.id,
+      metadata: { email: createdRes.data.email },
     });
-    return created;
+    return createdRes;
   }
 
   async update(actor: AuthContextUser, id: string, input: UpdateUserInput) {
-    await this.assertCanManageTarget(actor, id);
-    const updated = await this.repo.update(id, input);
-    if (!updated) throw new AppError("NOT_FOUND", "User not found", 404);
+    const manageCheck = await this.checkCanManageTarget(actor, id);
+    if (!manageCheck.ok) return manageCheck;
+    const updatedRes = await this.repo.update(id, input);
+    if (!updatedRes.ok) return updatedRes;
+    if (!updatedRes.data) {
+      return err({ type: "NOT_FOUND", message: "User not found" } as const);
+    }
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "users.update",
       resource: "users",
       targetId: id,
-      metadata: input as Record<string, unknown>,
+      metadata: { ...input },
     });
-    return updated;
+    return ok(updatedRes.data);
   }
 
   async setStatus(actor: AuthContextUser, id: string, status: UserStatus) {
     if (actor.id === id && status === "suspended") {
-      throw new AppError(
-        "SELF_ACTION_FORBIDDEN",
-        "You cannot suspend your own account",
-        400,
-      );
+      return err({
+        type: "SELF_ACTION_FORBIDDEN",
+        message: "You cannot suspend your own account",
+      } as const);
     }
-    const { target } = await this.assertCanManageTarget(actor, id);
+    const manageCheck = await this.checkCanManageTarget(actor, id);
+    if (!manageCheck.ok) return manageCheck;
+    const { target } = manageCheck.data;
     const isSuperAdmin = target.roles.some((r) => r.slug === "super_admin");
     if (status === "suspended" && isSuperAdmin) {
-      const activeCount = await this.repo.countActiveSuperAdmins();
-      if (activeCount <= 1) {
-        throw new AppError(
-          "LAST_SUPER_ADMIN_PROTECTED",
-          "Cannot suspend the last active super admin",
-          400,
-        );
+      const countRes = await this.repo.countActiveSuperAdmins();
+      if (!countRes.ok) return countRes;
+      if (countRes.data <= 1) {
+        return err({
+          type: "LAST_SUPER_ADMIN_PROTECTED",
+          message: "Cannot suspend the last active super admin",
+        } as const);
       }
     }
-    const updated = await this.repo.setStatus(id, status);
-    if (!updated) throw new Error("Failed to update user status");
+    const updatedRes = await this.repo.setStatus(id, status);
+    if (!updatedRes.ok) return updatedRes;
+    if (!updatedRes.data) {
+      return err({ type: "NOT_FOUND", message: "User not found" } as const);
+    }
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
@@ -129,27 +155,33 @@ export class UsersService {
       targetId: id,
       metadata: { status },
     });
-    return updated;
+    return ok(updatedRes.data);
   }
 
   async assignRoles(actor: AuthContextUser, id: string, roleIds: string[]) {
-    const { target, allRoles } = await this.assertCanManageTarget(actor, id);
-    assertCanAssignRoles(actor, roleIds, allRoles);
+    const manageCheck = await this.checkCanManageTarget(actor, id);
+    if (!manageCheck.ok) return manageCheck;
+    const { target, allRoles } = manageCheck.data;
+    const roleCheck = checkCanAssignRoles(actor, roleIds, allRoles);
+    if (!roleCheck.ok) return roleCheck;
     const superRole = allRoles.find((r) => r.slug === "super_admin");
     const wasSuper = target.roles.some((r) => r.slug === "super_admin");
     const keepsSuper = superRole ? roleIds.includes(superRole.id) : false;
     if (wasSuper && !keepsSuper) {
-      const activeCount = await this.repo.countActiveSuperAdmins();
-      if (activeCount <= 1) {
-        throw new AppError(
-          "LAST_SUPER_ADMIN_PROTECTED",
-          "Cannot remove super_admin from the last active super admin",
-          400,
-        );
+      const countRes = await this.repo.countActiveSuperAdmins();
+      if (!countRes.ok) return countRes;
+      if (countRes.data <= 1) {
+        return err({
+          type: "LAST_SUPER_ADMIN_PROTECTED",
+          message: "Cannot remove super_admin from the last active super admin",
+        } as const);
       }
     }
-    const updated = await this.repo.assignRoles(id, roleIds);
-    if (!updated) throw new Error("Failed to assign roles");
+    const updatedRes = await this.repo.assignRoles(id, roleIds);
+    if (!updatedRes.ok) return updatedRes;
+    if (!updatedRes.data) {
+      return err({ type: "NOT_FOUND", message: "User not found" } as const);
+    }
     await Promise.all([
       this.audit.log({
         actorId: actor.id,
@@ -166,7 +198,7 @@ export class UsersService {
         type: "security",
       }),
     ]);
-    return updated;
+    return ok(updatedRes.data);
   }
 
   async bulkSetStatus(
@@ -175,20 +207,29 @@ export class UsersService {
     status: UserStatus,
   ) {
     for (const id of ids) {
-      await this.setStatus(actor, id, status);
+      const res = await this.setStatus(actor, id, status);
+      if (!res.ok) return res;
     }
-    return { affected: ids.length };
+    return ok({ affected: ids.length });
   }
 
   async assignGroups(actor: AuthContextUser, id: string, groupIds: string[]) {
-    const { allRoles, allGroups } = await this.assertCanManageTarget(actor, id);
+    const manageCheck = await this.checkCanManageTarget(actor, id);
+    if (!manageCheck.ok) return manageCheck;
+    const { allRoles, allGroups } = manageCheck.data;
     for (const gid of groupIds) {
       const grp = allGroups.find((g) => g.id === gid);
-      if (!grp) throw new AppError("NOT_FOUND", "Group not found", 404);
-      assertCanAssignRoles(actor, grp.roleIds, allRoles);
+      if (!grp) {
+        return err({ type: "NOT_FOUND", message: "Group not found" } as const);
+      }
+      const roleCheck = checkCanAssignRoles(actor, grp.roleIds, allRoles);
+      if (!roleCheck.ok) return roleCheck;
     }
-    const updated = await this.repo.assignGroups(id, groupIds);
-    if (!updated) throw new AppError("NOT_FOUND", "User not found", 404);
+    const updatedRes = await this.repo.assignGroups(id, groupIds);
+    if (!updatedRes.ok) return updatedRes;
+    if (!updatedRes.data) {
+      return err({ type: "NOT_FOUND", message: "User not found" } as const);
+    }
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
@@ -197,13 +238,21 @@ export class UsersService {
       targetId: id,
       metadata: { groupIds },
     });
-    return updated;
+    return ok(updatedRes.data);
   }
 
-  async resetPassword(actor: AuthContextUser, id: string, newPassword: string) {
-    await this.assertCanManageTarget(actor, id);
-    const ok = await this.repo.resetPassword(id, newPassword);
-    if (!ok) throw new AppError("NOT_FOUND", "User not found", 404);
+  async resetPassword(
+    actor: AuthContextUser,
+    id: string,
+    newPassword: string,
+  ): Promise<Result<void, DomainError>> {
+    const manageCheck = await this.checkCanManageTarget(actor, id);
+    if (!manageCheck.ok) return manageCheck;
+    const resetRes = await this.repo.resetPassword(id, newPassword);
+    if (!resetRes.ok) return resetRes;
+    if (!resetRes.data) {
+      return err({ type: "NOT_FOUND", message: "User not found" } as const);
+    }
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
@@ -212,5 +261,6 @@ export class UsersService {
       targetId: id,
       metadata: null,
     });
+    return ok(undefined);
   }
 }

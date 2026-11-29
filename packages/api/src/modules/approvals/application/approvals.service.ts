@@ -1,10 +1,14 @@
 import {
+  type ApprovalItem,
   type CreateApprovalInput,
   type DecideApprovalInput,
+  err,
   hasPermission,
+  ok,
+  type Result,
   WILDCARD_PERMISSION,
 } from "@strut/core";
-import { AppError } from "../../../lib/errors";
+import type { DomainError } from "../../../lib/domain-error";
 import type {
   AuditLogger,
   AuthContextUser,
@@ -23,58 +27,67 @@ export class ApprovalsService {
     return this.repo.list(filters);
   }
 
-  async create(actor: AuthContextUser, input: CreateApprovalInput) {
-    const created = await this.repo.create(input, {
+  async create(
+    actor: AuthContextUser,
+    input: CreateApprovalInput,
+  ): Promise<Result<ApprovalItem, DomainError>> {
+    const res = await this.repo.create(input, {
       id: actor.id,
       name: actor.name,
     });
+    if (!res.ok) return res;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "approvals.create",
       resource: "approvals",
-      targetId: created.id,
+      targetId: res.data.id,
       severity: "info",
-      metadata: { after: { code: created.code, title: input.title } },
+      metadata: { after: { code: res.data.code, title: input.title } },
     });
-    return created;
+    return res;
   }
 
-  async decide(actor: AuthContextUser, id: string, input: DecideApprovalInput) {
-    const existing = await this.repo.findById(id);
-    if (!existing) throw new AppError("NOT_FOUND", "Approval not found", 404);
+  async decide(
+    actor: AuthContextUser,
+    id: string,
+    input: DecideApprovalInput,
+  ): Promise<Result<ApprovalItem, DomainError>> {
+    const foundRes = await this.repo.findById(id);
+    if (!foundRes.ok) return foundRes;
+    const existing = foundRes.data;
+    if (!existing) {
+      return err({ type: "NOT_FOUND", message: "Approval not found" });
+    }
     if (existing.requesterId === actor.id) {
-      throw new AppError(
-        "FORBIDDEN",
-        "You cannot decide your own approval request",
-        403,
-      );
+      return err({
+        type: "FORBIDDEN",
+        message: "You cannot decide your own approval request",
+      });
     }
     const actorRoleIds = actor.effectiveRoleIds ?? actor.roles.map((r) => r.id);
     if (
       !hasPermission(actor.permissions, WILDCARD_PERMISSION) &&
       !actorRoleIds.includes(existing.assigneeRoleId)
     ) {
-      throw new AppError(
-        "FORBIDDEN",
-        "You do not hold the assigned approver role",
-        403,
-      );
+      return err({
+        type: "FORBIDDEN",
+        message: "You do not hold the assigned approver role",
+      });
     }
     if (existing.status !== "pending") {
-      throw new AppError(
-        "CONFLICT",
-        "Approval request has already been decided",
-        409,
-      );
+      return err({
+        type: "CONFLICT",
+        message: "Approval request has already been decided",
+      });
     }
-    const updated = await this.repo.decide(id, input, actor.email);
-    if (!updated) {
-      throw new AppError(
-        "CONFLICT",
-        "Approval request has already been decided",
-        409,
-      );
+    const decideRes = await this.repo.decide(id, input, actor.email);
+    if (!decideRes.ok) return decideRes;
+    if (!decideRes.data) {
+      return err({
+        type: "CONFLICT",
+        message: "Approval request has already been decided",
+      });
     }
     await Promise.all([
       this.audit.log({
@@ -99,6 +112,6 @@ export class ApprovalsService {
         type: input.decision === "approved" ? "success" : "warning",
       }),
     ]);
-    return updated;
+    return ok(decideRes.data);
   }
 }

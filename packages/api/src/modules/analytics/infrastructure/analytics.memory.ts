@@ -1,4 +1,5 @@
-import type { AnalyticsRange } from "@strut/core";
+import { type AnalyticsRange, ok, type Result } from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type {
   AnalyticsOverview,
@@ -13,7 +14,7 @@ export class MemoryAnalyticsRepository implements AnalyticsRepository {
   async getOverview(
     range: AnalyticsRange,
     workspaceId: string,
-  ): Promise<AnalyticsOverview> {
+  ): Promise<Result<AnalyticsOverview, DbError>> {
     const days = DAYS_MAP[range];
     const nowMs = Date.now();
     const cutoff = nowMs - days * 86_400_000;
@@ -53,7 +54,7 @@ export class MemoryAnalyticsRepository implements AnalyticsRepository {
         : cutoff;
     const spanMs = Math.max(1, nowMs - minTs);
 
-    return {
+    return ok({
       range,
       workspaceId,
       kpis: {
@@ -97,6 +98,6 @@ export class MemoryAnalyticsRepository implements AnalyticsRepository {
           value: scoped.filter((r) => r.category === cat).length,
         }),
       ),
-    };
+    });
   }
 }

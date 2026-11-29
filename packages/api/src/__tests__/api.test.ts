@@ -23,9 +23,11 @@ async function signIn(
 
 describe("@strut/api", () => {
   test("fail-fast blocks USE_MEMORY_REPO=true in production", () => {
-    expect(() =>
-      parseEnv({ NODE_ENV: "production", USE_MEMORY_REPO: "true" }),
-    ).toThrow("USE_MEMORY_REPO=true is forbidden");
+    const res = parseEnv({ NODE_ENV: "production", USE_MEMORY_REPO: "true" });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.message).toContain("USE_MEMORY_REPO=true is forbidden");
+    }
   });
 
   test("health, sign-in, /api/me, and sign-out in memory mode", async () => {

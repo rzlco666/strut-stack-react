@@ -3,16 +3,18 @@ import type {
   AppSettings,
   CreateApiKeyInput,
   CreateApiKeyResponse,
+  Result,
   UpdateAppSettingsInput,
 } from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 
 export interface SettingsRepository {
-  get(): Promise<AppSettings>;
-  update(input: UpdateAppSettingsInput): Promise<AppSettings>;
-  listApiKeys(): Promise<ApiKeyDto[]>;
+  get(): Promise<Result<AppSettings, DbError>>;
+  update(input: UpdateAppSettingsInput): Promise<Result<AppSettings, DbError>>;
+  listApiKeys(): Promise<Result<ApiKeyDto[], DbError>>;
   createApiKey(
     input: CreateApiKeyInput,
     createdBy: string,
-  ): Promise<CreateApiKeyResponse>;
-  revokeApiKey(id: string): Promise<boolean>;
+  ): Promise<Result<CreateApiKeyResponse, DbError>>;
+  revokeApiKey(id: string): Promise<Result<boolean, DbError>>;
 }

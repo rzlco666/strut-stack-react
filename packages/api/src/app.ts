@@ -80,22 +80,35 @@ function meResponse(c: Context<AuthEnv>) {
   });
 }
 
+function resolveEnv(deps: AppDeps): ApiEnv {
+  if (deps.env) return deps.env;
+  if (deps.store) {
+    return {
+      NODE_ENV: "test",
+      USE_MEMORY_REPO: true,
+      PORT: 3001,
+      WEB_ORIGIN: "http://localhost:5173",
+    };
+  }
+  const parsed = parseEnv(process.env);
+  if (!parsed.ok) {
+    console.error("[env:invalid]", parsed.error.message);
+    process.exit(1);
+  }
+  return parsed.data;
+}
+
 export function createApp(deps: AppDeps = {}) {
-  const env: ApiEnv =
-    deps.env ??
-    (deps.store
-      ? {
-          NODE_ENV: "test",
-          USE_MEMORY_REPO: true,
-          PORT: 3001,
-          WEB_ORIGIN: "http://localhost:5173",
-        }
-      : parseEnv(process.env));
+  const env = resolveEnv(deps);
   const db =
     env.USE_MEMORY_REPO || !env.DATABASE_URL
       ? null
       : createDb(env.DATABASE_URL);
-  const store = db ? null : (deps.store ?? new MemoryStore());
+  let memCache = deps.store ?? null;
+  const getMem = () => {
+    memCache ??= new MemoryStore();
+    return memCache;
+  };
   const betterAuth =
     db && env.BETTER_AUTH_SECRET && env.BETTER_AUTH_URL
       ? createBetterAuth(
@@ -106,32 +119,29 @@ export function createApp(deps: AppDeps = {}) {
         )
       : null;
 
-  if (!db && !store) {
-    throw new Error("FATAL: Neither Postgres db nor MemoryStore is available");
-  }
-  const mem = store as MemoryStore;
-
   const auditService = new AuditService(
-    db ? new DrizzleAuditRepository(db) : new MemoryAuditRepository(mem),
+    db ? new DrizzleAuditRepository(db) : new MemoryAuditRepository(getMem()),
   );
   const notifService = new NotificationsService(
     db
       ? new DrizzleNotificationsRepository(db)
-      : new MemoryNotificationsRepository(mem),
+      : new MemoryNotificationsRepository(getMem()),
   );
   const recordsService = new RecordsService(
-    db ? new DrizzleRecordsRepository(db) : new MemoryRecordsRepository(mem),
+    db
+      ? new DrizzleRecordsRepository(db)
+      : new MemoryRecordsRepository(getMem()),
     auditService,
     notifService,
   );
   const groupsRepo = db
     ? new DrizzleGroupsRepository(db)
-    : new MemoryGroupsRepository(mem);
+    : new MemoryGroupsRepository(getMem());
   const rbacRepo = db
     ? new DrizzleRbacRepository(db)
-    : new MemoryRbacRepository(mem);
+    : new MemoryRbacRepository(getMem());
   const usersService = new UsersService(
-    db ? new DrizzleUsersRepository(db) : new MemoryUsersRepository(mem),
+    db ? new DrizzleUsersRepository(db) : new MemoryUsersRepository(getMem()),
     auditService,
     notifService,
     rbacRepo,
@@ -145,122 +155,129 @@ export function createApp(deps: AppDeps = {}) {
   );
   const rbacService = new RbacService(rbacRepo, auditService);
   const profileService = new ProfileService(
-    db ? new DrizzleProfileRepository(db) : new MemoryProfileRepository(mem),
+    db
+      ? new DrizzleProfileRepository(db)
+      : new MemoryProfileRepository(getMem()),
   );
   const settingsService = new SettingsService(
-    db ? new DrizzleSettingsRepository(db) : new MemorySettingsRepository(mem),
+    db
+      ? new DrizzleSettingsRepository(db)
+      : new MemorySettingsRepository(getMem()),
     auditService,
     rbacRepo,
   );
   const workspacesService = new WorkspacesService(
     db
       ? new DrizzleWorkspacesRepository(db)
-      : new MemoryWorkspacesRepository(mem),
+      : new MemoryWorkspacesRepository(getMem()),
     auditService,
   );
   const approvalsService = new ApprovalsService(
     db
       ? new DrizzleApprovalsRepository(db)
-      : new MemoryApprovalsRepository(mem),
+      : new MemoryApprovalsRepository(getMem()),
     auditService,
     notifService,
   );
   const webhooksService = new WebhooksService(
-    db ? new DrizzleWebhooksRepository(db) : new MemoryWebhooksRepository(mem),
+    db
+      ? new DrizzleWebhooksRepository(db)
+      : new MemoryWebhooksRepository(getMem()),
     auditService,
     env.USE_MEMORY_REPO || env.NODE_ENV === "test",
   );
   const analyticsService = new AnalyticsService(
     db
       ? new DrizzleAnalyticsRepository(db)
-      : new MemoryAnalyticsRepository(mem),
+      : new MemoryAnalyticsRepository(getMem()),
   );
 
   const requireAuth = createRequireAuth(
     betterAuth && db
       ? (c) => resolveDbUser(db, betterAuth, c)
-      : createMemoryAuthResolver(mem),
+      : createMemoryAuthResolver(getMem()),
   );
 
-  const app = new Hono<AuthEnv>();
-  app.onError(handleApiError);
-  app.use("*", secureHeaders());
-  app.use("*", createCorsMiddleware(env.WEB_ORIGIN));
-  app.use(
-    "/api/*",
-    bodyLimit({
-      maxSize: 1024 * 1024,
-      onError: (c) =>
-        c.json(
-          {
-            error: {
-              code: "PAYLOAD_TOO_LARGE",
-              message: "Request body too large",
-            },
-          },
-          413,
-        ),
-    }),
-  );
-  app.use(
-    "/api/*",
-    createCsrfOriginGuard(env.WEB_ORIGIN, env.NODE_ENV === "production"),
-  );
-
-  app.get("/api/health", (c) =>
-    c.json({ status: "ok", timestamp: new Date().toISOString() }),
-  );
-
-  app.get("/api/settings/public", async (c) => {
-    const s = await settingsService.get();
-    c.header("Cache-Control", "public, max-age=30");
-    return c.json({
-      appName: s.appName,
-      tagline: s.tagline,
-      allowPublicSignUp: s.allowPublicSignUp,
-      glassIntensity: s.glassIntensity,
-      maintenanceMode: s.maintenanceMode,
-    });
-  });
-
-  app.get("/api/auth/me", requireAuth, (c) => {
-    c.header("Cache-Control", "no-store");
-    return meResponse(c);
-  });
-
-  if (betterAuth) {
-    app.all("/api/auth/*", (c) => betterAuth.handler(c.req.raw));
-  } else {
-    app.route("/api/auth", createMemoryAuthRoutes(mem, env.WEB_ORIGIN));
-  }
-
-  app.get("/api/me", requireAuth, (c) => {
-    c.header("Cache-Control", "no-store");
-    return meResponse(c);
-  });
-
-  const api = new Hono<AuthEnv>();
-  api.use("*", requireAuth);
-  api.use("*", async (c, next) => {
-    await next();
-    c.header("Cache-Control", "no-store");
-  });
-  api.route("/records", createRecordsRoutes(recordsService));
-  api.route("/users", createUsersRoutes(usersService));
-  api.route("/groups", createGroupsRoutes(groupsService));
-  api.route("/rbac", createRbacRoutes(rbacService));
-  api.route("/profile", createProfileRoutes(profileService));
-  api.route("/audit", createAuditRoutes(auditService));
-  api.route("/settings", createSettingsRoutes(settingsService));
-  api.route("/notifications", createNotificationsRoutes(notifService));
-  api.route("/workspaces", createWorkspacesRoutes(workspacesService));
-  api.route("/approvals", createApprovalsRoutes(approvalsService));
-  api.route("/webhooks", createWebhooksRoutes(webhooksService));
-  api.route("/analytics", createAnalyticsRoutes(analyticsService));
+  const api = new Hono<AuthEnv>()
+    .use("*", requireAuth)
+    .use("*", async (c, next) => {
+      await next();
+      c.header("Cache-Control", "no-store");
+    })
+    .route("/records", createRecordsRoutes(recordsService))
+    .route("/users", createUsersRoutes(usersService))
+    .route("/groups", createGroupsRoutes(groupsService))
+    .route("/rbac", createRbacRoutes(rbacService))
+    .route("/profile", createProfileRoutes(profileService))
+    .route("/audit", createAuditRoutes(auditService))
+    .route("/settings", createSettingsRoutes(settingsService))
+    .route("/notifications", createNotificationsRoutes(notifService))
+    .route("/workspaces", createWorkspacesRoutes(workspacesService))
+    .route("/approvals", createApprovalsRoutes(approvalsService))
+    .route("/webhooks", createWebhooksRoutes(webhooksService))
+    .route("/analytics", createAnalyticsRoutes(analyticsService));
   // @strut:gen:api-modules
 
-  app.route("/api", api);
-  return app;
+  const baseApp = new Hono<AuthEnv>()
+    .onError(handleApiError)
+    .use("*", secureHeaders())
+    .use("*", createCorsMiddleware(env.WEB_ORIGIN))
+    .use(
+      "/api/*",
+      bodyLimit({
+        maxSize: 1024 * 1024,
+        onError: (c) =>
+          c.json(
+            {
+              error: {
+                code: "PAYLOAD_TOO_LARGE",
+                message: "Request body too large",
+              },
+            },
+            413,
+          ),
+      }),
+    )
+    .use(
+      "/api/*",
+      createCsrfOriginGuard(env.WEB_ORIGIN, env.NODE_ENV === "production"),
+    )
+    .get("/api/health", (c) =>
+      c.json({ status: "ok", timestamp: new Date().toISOString() }),
+    )
+    .get("/api/settings/public", async (c) => {
+      const res = await settingsService.get();
+      if (!res.ok) return c.json({ error: res.error }, 503);
+      const s = res.data;
+      c.header("Cache-Control", "public, max-age=30");
+      return c.json({
+        appName: s.appName,
+        tagline: s.tagline,
+        allowPublicSignUp: s.allowPublicSignUp,
+        glassIntensity: s.glassIntensity,
+        maintenanceMode: s.maintenanceMode,
+      });
+    })
+    .get("/api/auth/me", requireAuth, (c) => {
+      c.header("Cache-Control", "no-store");
+      return meResponse(c);
+    });
+
+  if (betterAuth) {
+    baseApp.all("/api/auth/*", (c) => betterAuth.handler(c.req.raw));
+  } else {
+    baseApp.route(
+      "/api/auth",
+      createMemoryAuthRoutes(getMem(), env.WEB_ORIGIN),
+    );
+  }
+
+  return baseApp
+    .get("/api/me", requireAuth, (c) => {
+      c.header("Cache-Control", "no-store");
+      return meResponse(c);
+    })
+    .route("/api", api);
 }
 
 export type AppType = ReturnType<typeof createApp>;

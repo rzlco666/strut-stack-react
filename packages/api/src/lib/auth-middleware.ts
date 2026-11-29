@@ -1,4 +1,10 @@
-import { hasPermission, resolveEffectivePermissions } from "@strut/core";
+import {
+  err,
+  hasPermission,
+  ok,
+  type Result,
+  resolveEffectivePermissions,
+} from "@strut/core";
 import type { StrutDb } from "@strut/db";
 import {
   groupRoles,
@@ -16,7 +22,8 @@ import type { MemoryStore } from "../shared/memory-store";
 import type { AuthContextUser } from "../shared/ports";
 import type { StrutBetterAuth } from "./auth-better";
 import { SESSION_COOKIE_NAME, safeTokenEqual } from "./auth-memory";
-import { AppError } from "./errors";
+import { type DomainError, dbTry } from "./domain-error";
+import { respondError } from "./respond";
 
 export type AuthEnv = {
   Variables: {
@@ -27,22 +34,26 @@ export type AuthEnv = {
 export function resolveMemoryUser(
   store: MemoryStore,
   token: string | undefined,
-): AuthContextUser {
-  if (!token)
-    throw new AppError("UNAUTHORIZED", "Authentication required", 401);
+): Result<AuthContextUser, DomainError> {
+  if (!token) {
+    return err({ type: "UNAUTHORIZED", message: "Authentication required" });
+  }
   const sess = store.sessions.find(
     (s) =>
       safeTokenEqual(s.token, token) && Date.parse(s.expiresAt) > Date.now(),
   );
-  if (!sess) throw new AppError("UNAUTHORIZED", "Authentication required", 401);
+  if (!sess) {
+    return err({ type: "UNAUTHORIZED", message: "Authentication required" });
+  }
   const u = store.users.find((x) => x.id === sess.userId);
-  if (!u) throw new AppError("UNAUTHORIZED", "Authentication required", 401);
+  if (!u) {
+    return err({ type: "UNAUTHORIZED", message: "Authentication required" });
+  }
   if (u.status === "suspended") {
-    throw new AppError(
-      "ACCOUNT_SUSPENDED",
-      "Your account has been suspended",
-      403,
-    );
+    return err({
+      type: "ACCOUNT_SUSPENDED",
+      message: "Your account has been suspended",
+    });
   }
   const directRoleIds = store.userRoles.get(u.id) ?? new Set<string>();
   const directRoles = store.roles.filter((r) => directRoleIds.has(r.id));
@@ -50,12 +61,7 @@ export function resolveMemoryUser(
   const groupRoleIds = new Set(userGroupList.flatMap((g) => g.roleIds));
   const groupRoleList = store.roles.filter((r) => groupRoleIds.has(r.id));
 
-  const permissions = resolveEffectivePermissions(
-    directRoles.flatMap((r) => r.permissions),
-    groupRoleList.flatMap((r) => r.permissions),
-  );
-
-  return {
+  return ok({
     id: u.id,
     name: u.name,
     email: u.email,
@@ -63,73 +69,99 @@ export function resolveMemoryUser(
     roles: directRoles.map((r) => ({ id: r.id, slug: r.slug, name: r.name })),
     groups: userGroupList.map((g) => ({ id: g.id, name: g.name })),
     effectiveRoleIds: Array.from(new Set([...directRoleIds, ...groupRoleIds])),
-    permissions,
+    permissions: resolveEffectivePermissions(
+      directRoles.flatMap((r) => r.permissions),
+      groupRoleList.flatMap((r) => r.permissions),
+    ),
     sessionId: sess.id,
-  };
+  });
 }
 
 export async function resolveDbUser(
   db: StrutDb,
   betterAuth: StrutBetterAuth,
   c: Context,
-): Promise<AuthContextUser> {
-  const session = await betterAuth.api.getSession({
-    headers: c.req.raw.headers,
-  });
-  if (!session?.user) {
-    throw new AppError("UNAUTHORIZED", "Authentication required", 401);
-  }
-  const [u] = await db
-    .select({
-      id: userTable.id,
-      name: userTable.name,
-      email: userTable.email,
-      status: userTable.status,
-    })
-    .from(userTable)
-    .where(eq(userTable.id, session.user.id));
-  if (!u) throw new AppError("UNAUTHORIZED", "Authentication required", 401);
-  if (u.status === "suspended") {
-    throw new AppError(
-      "ACCOUNT_SUSPENDED",
-      "Your account has been suspended",
-      403,
-    );
-  }
-  const [uRoles, uGroups] = await Promise.all([
-    db
-      .select({ id: roles.id, slug: roles.slug, name: roles.name })
-      .from(userRoles)
-      .innerJoin(roles, eq(userRoles.roleId, roles.id))
-      .where(eq(userRoles.userId, u.id)),
-    db
-      .select({ id: groups.id, name: groups.name })
-      .from(userGroups)
-      .innerJoin(groups, eq(userGroups.groupId, groups.id))
-      .where(eq(userGroups.userId, u.id)),
-  ]);
-
-  const directIds = uRoles.map((r) => r.id);
-  const gIds = uGroups.map((g) => g.id);
-  const gRoles =
-    gIds.length > 0
-      ? await db
-          .select({ roleId: groupRoles.roleId })
-          .from(groupRoles)
-          .where(inArray(groupRoles.groupId, gIds))
-      : [];
-  const allRoleIds = Array.from(
-    new Set([...directIds, ...gRoles.map((r) => r.roleId)]),
+): Promise<Result<AuthContextUser, DomainError>> {
+  const sessRes = await dbTry(() =>
+    betterAuth.api.getSession({ headers: c.req.raw.headers }),
   );
-  const perms =
-    allRoleIds.length > 0
-      ? await db
-          .select({ code: rolePermissions.permissionCode })
-          .from(rolePermissions)
-          .where(inArray(rolePermissions.roleId, allRoleIds))
-      : [];
+  if (!sessRes.ok) return sessRes;
+  const session = sessRes.data;
+  if (!session?.user) {
+    return err({ type: "UNAUTHORIZED", message: "Authentication required" });
+  }
 
-  return {
+  const userRes = await dbTry(async () => {
+    const [u] = await db
+      .select({
+        id: userTable.id,
+        name: userTable.name,
+        email: userTable.email,
+        status: userTable.status,
+      })
+      .from(userTable)
+      .where(eq(userTable.id, session.user.id));
+    return u ?? null;
+  });
+  if (!userRes.ok) return userRes;
+  const u = userRes.data;
+  if (!u) {
+    return err({ type: "UNAUTHORIZED", message: "Authentication required" });
+  }
+  if (u.status === "suspended") {
+    return err({
+      type: "ACCOUNT_SUSPENDED",
+      message: "Your account has been suspended",
+    });
+  }
+
+  const rgRes = await dbTry(() =>
+    Promise.all([
+      db
+        .select({ id: roles.id, slug: roles.slug, name: roles.name })
+        .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .where(eq(userRoles.userId, u.id)),
+      db
+        .select({ id: groups.id, name: groups.name })
+        .from(userGroups)
+        .innerJoin(groups, eq(userGroups.groupId, groups.id))
+        .where(eq(userGroups.userId, u.id)),
+    ]),
+  );
+  if (!rgRes.ok) return rgRes;
+  const [uRoles, uGroups] = rgRes.data;
+
+  const gIds = uGroups.map((g) => g.id);
+  const gRolesRes =
+    gIds.length > 0
+      ? await dbTry(() =>
+          db
+            .select({ roleId: groupRoles.roleId })
+            .from(groupRoles)
+            .where(inArray(groupRoles.groupId, gIds)),
+        )
+      : ok([] as { roleId: string }[]);
+  if (!gRolesRes.ok) return gRolesRes;
+
+  const allRoleIds = Array.from(
+    new Set([
+      ...uRoles.map((r) => r.id),
+      ...gRolesRes.data.map((r) => r.roleId),
+    ]),
+  );
+  const permsRes =
+    allRoleIds.length > 0
+      ? await dbTry(() =>
+          db
+            .select({ code: rolePermissions.permissionCode })
+            .from(rolePermissions)
+            .where(inArray(rolePermissions.roleId, allRoleIds)),
+        )
+      : ok([] as { code: string }[]);
+  if (!permsRes.ok) return permsRes;
+
+  return ok({
     id: u.id,
     name: u.name,
     email: u.email,
@@ -138,19 +170,20 @@ export async function resolveDbUser(
     groups: uGroups,
     effectiveRoleIds: allRoleIds,
     permissions: resolveEffectivePermissions(
-      perms.map((p) => p.code),
+      permsRes.data.map((p) => p.code),
       [],
     ),
     sessionId: session.session.id,
-  };
+  });
 }
 
 export function createRequireAuth(
-  resolver: (c: Context) => Promise<AuthContextUser>,
+  resolver: (c: Context) => Promise<Result<AuthContextUser, DomainError>>,
 ): MiddlewareHandler<AuthEnv> {
   return async (c, next) => {
-    const authUser = await resolver(c);
-    c.set("authUser", authUser);
+    const authRes = await resolver(c);
+    if (!authRes.ok) return respondError(c, authRes.error);
+    c.set("authUser", authRes.data);
     return next();
   };
 }
@@ -166,11 +199,10 @@ export function requirePermission(
   return async (c, next) => {
     const authUser = c.get("authUser");
     if (!authUser || !hasPermission(authUser.permissions, required)) {
-      throw new AppError(
-        "FORBIDDEN",
-        "You do not have permission to perform this action",
-        403,
-      );
+      return respondError(c, {
+        type: "FORBIDDEN",
+        message: "You do not have permission to perform this action",
+      });
     }
     return next();
   };

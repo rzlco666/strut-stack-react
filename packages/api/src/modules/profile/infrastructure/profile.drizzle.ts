@@ -1,7 +1,10 @@
-import type {
-  NotificationPrefs,
-  UpdateNotificationPrefsInput,
-  UpdateProfileInput,
+import {
+  err,
+  type NotificationPrefs,
+  ok,
+  type Result,
+  type UpdateNotificationPrefsInput,
+  type UpdateProfileInput,
 } from "@strut/core";
 import type { StrutDb } from "@strut/db";
 import {
@@ -11,8 +14,15 @@ import {
   user as userTable,
 } from "@strut/db/schema";
 import { and, desc, eq, gt, ne } from "drizzle-orm";
-import { AppError } from "../../../lib/errors";
+import { type DomainError, dbTry } from "../../../lib/domain-error";
 import type { ProfileRepository } from "../domain/profile.port";
+
+const DEFAULT_PREFS: NotificationPrefs = {
+  securityAlerts: true,
+  recordUpdates: true,
+  roleChanges: true,
+  systemDigest: false,
+};
 
 export class DrizzleProfileRepository implements ProfileRepository {
   constructor(private readonly db: StrutDb) {}
@@ -21,25 +31,33 @@ export class DrizzleProfileRepository implements ProfileRepository {
     userId: string,
     name: string,
     extra?: Pick<UpdateProfileInput, "department" | "jobTitle">,
-  ) {
-    const [u] = await this.db
-      .update(userTable)
-      .set({
-        name,
-        ...(extra?.department !== undefined
-          ? { department: extra.department }
-          : {}),
-        ...(extra?.jobTitle !== undefined ? { jobTitle: extra.jobTitle } : {}),
-        updatedAt: new Date(),
-      })
-      .where(eq(userTable.id, userId))
-      .returning({
-        id: userTable.id,
-        name: userTable.name,
-        email: userTable.email,
-      });
-    if (!u) throw new AppError("NOT_FOUND", "User not found", 404);
-    return u;
+  ): Promise<Result<{ id: string; name: string; email: string }, DomainError>> {
+    const res = await dbTry(async () => {
+      const [u] = await this.db
+        .update(userTable)
+        .set({
+          name,
+          ...(extra?.department !== undefined
+            ? { department: extra.department }
+            : {}),
+          ...(extra?.jobTitle !== undefined
+            ? { jobTitle: extra.jobTitle }
+            : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(userTable.id, userId))
+        .returning({
+          id: userTable.id,
+          name: userTable.name,
+          email: userTable.email,
+        });
+      return u ?? null;
+    });
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "User not found" });
+    }
+    return ok(res.data);
   }
 
   async changePassword(
@@ -47,90 +65,119 @@ export class DrizzleProfileRepository implements ProfileRepository {
     current: string,
     next: string,
     currentSessionId?: string,
-  ) {
-    const [acc] = await this.db
-      .select({ id: account.id, password: account.password })
-      .from(account)
-      .where(
-        and(eq(account.userId, userId), eq(account.providerId, "credential")),
-      );
+  ): Promise<Result<void, DomainError>> {
+    const accRes = await dbTry(async () => {
+      const [acc] = await this.db
+        .select({ id: account.id, password: account.password })
+        .from(account)
+        .where(
+          and(eq(account.userId, userId), eq(account.providerId, "credential")),
+        );
+      return acc ?? null;
+    });
+    if (!accRes.ok) return accRes;
+    const acc = accRes.data;
     if (!acc?.password || !(await Bun.password.verify(current, acc.password))) {
-      throw new AppError("UNAUTHORIZED", "Current password is incorrect", 401);
+      return err({
+        type: "UNAUTHORIZED",
+        message: "Current password is incorrect",
+      });
     }
     const hash = await Bun.password.hash(next, {
       algorithm: "bcrypt",
       cost: 10,
     });
-    await this.db
-      .update(account)
-      .set({ password: hash, updatedAt: new Date() })
-      .where(eq(account.id, acc.id));
+    const updRes = await dbTry(async () => {
+      await this.db
+        .update(account)
+        .set({ password: hash, updatedAt: new Date() })
+        .where(eq(account.id, acc.id));
+    });
+    if (!updRes.ok) return updRes;
     if (currentSessionId) {
-      await this.revokeOtherSessions(userId, currentSessionId);
+      return this.revokeOtherSessions(userId, currentSessionId);
     }
+    return ok(undefined);
   }
 
   async listSessions(userId: string, currentSessionId: string) {
-    const rows = await this.db
-      .select({
-        id: session.id,
-        ipAddress: session.ipAddress,
-        userAgent: session.userAgent,
-        expiresAt: session.expiresAt,
-        createdAt: session.createdAt,
-      })
-      .from(session)
-      .where(and(eq(session.userId, userId), gt(session.expiresAt, new Date())))
-      .orderBy(desc(session.createdAt))
-      .limit(50);
-    return rows.map((s) => ({
-      id: s.id,
-      ipAddress: s.ipAddress,
-      userAgent: s.userAgent,
-      expiresAt: s.expiresAt.toISOString(),
-      createdAt: s.createdAt.toISOString(),
-      isCurrent: s.id === currentSessionId,
-    }));
+    return dbTry(async () => {
+      const rows = await this.db
+        .select({
+          id: session.id,
+          ipAddress: session.ipAddress,
+          userAgent: session.userAgent,
+          expiresAt: session.expiresAt,
+          createdAt: session.createdAt,
+        })
+        .from(session)
+        .where(
+          and(eq(session.userId, userId), gt(session.expiresAt, new Date())),
+        )
+        .orderBy(desc(session.createdAt))
+        .limit(50);
+      return rows.map((s) => ({
+        id: s.id,
+        ipAddress: s.ipAddress,
+        userAgent: s.userAgent,
+        expiresAt: s.expiresAt.toISOString(),
+        createdAt: s.createdAt.toISOString(),
+        isCurrent: s.id === currentSessionId,
+      }));
+    });
   }
 
   async revokeSession(userId: string, sessionId: string) {
-    await this.db
-      .delete(session)
-      .where(and(eq(session.id, sessionId), eq(session.userId, userId)));
+    return dbTry(async () => {
+      await this.db
+        .delete(session)
+        .where(and(eq(session.id, sessionId), eq(session.userId, userId)));
+    });
   }
 
   async revokeOtherSessions(userId: string, currentSessionId: string) {
-    await this.db
-      .delete(session)
-      .where(and(eq(session.userId, userId), ne(session.id, currentSessionId)));
+    return dbTry(async () => {
+      await this.db
+        .delete(session)
+        .where(
+          and(eq(session.userId, userId), ne(session.id, currentSessionId)),
+        );
+    });
   }
 
-  async getNotificationPrefs(userId: string): Promise<NotificationPrefs> {
-    const [row] = await this.db
-      .select()
-      .from(notificationPrefs)
-      .where(eq(notificationPrefs.userId, userId));
-    return {
-      securityAlerts: row?.securityAlerts ?? true,
-      recordUpdates: row?.recordUpdates ?? true,
-      roleChanges: row?.roleChanges ?? true,
-      systemDigest: row?.systemDigest ?? false,
-    };
+  async getNotificationPrefs(userId: string) {
+    return dbTry(async () => {
+      const [row] = await this.db
+        .select()
+        .from(notificationPrefs)
+        .where(eq(notificationPrefs.userId, userId));
+      return row
+        ? {
+            securityAlerts: row.securityAlerts,
+            recordUpdates: row.recordUpdates,
+            roleChanges: row.roleChanges,
+            systemDigest: row.systemDigest,
+          }
+        : { ...DEFAULT_PREFS };
+    });
   }
 
   async updateNotificationPrefs(
     userId: string,
     input: UpdateNotificationPrefsInput,
-  ): Promise<NotificationPrefs> {
-    const cur = await this.getNotificationPrefs(userId);
-    const next = { ...cur, ...input };
-    await this.db
-      .insert(notificationPrefs)
-      .values({ userId, ...next })
-      .onConflictDoUpdate({
-        target: notificationPrefs.userId,
-        set: { ...next, updatedAt: new Date() },
-      });
-    return next;
+  ) {
+    const curRes = await this.getNotificationPrefs(userId);
+    if (!curRes.ok) return curRes;
+    const next = { ...curRes.data, ...input };
+    return dbTry(async () => {
+      await this.db
+        .insert(notificationPrefs)
+        .values({ userId, ...next })
+        .onConflictDoUpdate({
+          target: notificationPrefs.userId,
+          set: { ...next, updatedAt: new Date() },
+        });
+      return next;
+    });
   }
 }

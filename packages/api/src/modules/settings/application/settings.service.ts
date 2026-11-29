@@ -1,5 +1,11 @@
-import type { CreateApiKeyInput, UpdateAppSettingsInput } from "@strut/core";
-import { AppError } from "../../../lib/errors";
+import {
+  type AppSettings,
+  type CreateApiKeyInput,
+  err,
+  type Result,
+  type UpdateAppSettingsInput,
+} from "@strut/core";
+import type { DomainError } from "../../../lib/domain-error";
 import { actorHoldsAllPermissions } from "../../../lib/privilege-guard";
 import type { AuditLogger, AuthContextUser } from "../../../shared/ports";
 import type { RbacRepository } from "../../rbac/domain/rbac.port";
@@ -16,24 +22,32 @@ export class SettingsService {
     return this.repo.get();
   }
 
-  async update(actor: AuthContextUser, input: UpdateAppSettingsInput) {
+  async update(
+    actor: AuthContextUser,
+    input: UpdateAppSettingsInput,
+  ): Promise<Result<AppSettings, DomainError>> {
     if (input.defaultSignupRoleId !== undefined) {
-      const role = await this.rbacRepo.findRole(input.defaultSignupRoleId);
+      const roleRes = await this.rbacRepo.findRole(input.defaultSignupRoleId);
+      if (!roleRes.ok) return roleRes;
+      const role = roleRes.data;
       if (!role) {
-        throw new AppError("VALIDATION_ERROR", "Invalid default role", 400);
+        return err({
+          type: "VALIDATION_ERROR",
+          message: "Invalid default role",
+        });
       }
       if (
         role.slug === "super_admin" ||
         !actorHoldsAllPermissions(actor.permissions, role.permissions)
       ) {
-        throw new AppError(
-          "FORBIDDEN",
-          "Cannot set default sign-up role above your permissions",
-          403,
-        );
+        return err({
+          type: "FORBIDDEN",
+          message: "Cannot set default sign-up role above your permissions",
+        });
       }
     }
-    const updated = await this.repo.update(input);
+    const res = await this.repo.update(input);
+    if (!res.ok) return res;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
@@ -42,7 +56,7 @@ export class SettingsService {
       targetId: "default",
       metadata: input as Record<string, unknown>,
     });
-    return updated;
+    return res;
   }
 
   listApiKeys() {
@@ -50,21 +64,28 @@ export class SettingsService {
   }
 
   async createApiKey(actor: AuthContextUser, input: CreateApiKeyInput) {
-    const created = await this.repo.createApiKey(input, actor.email);
+    const res = await this.repo.createApiKey(input, actor.email);
+    if (!res.ok) return res;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "settings.api_key.create",
       resource: "settings",
-      targetId: created.key.id,
-      metadata: { name: created.key.name },
+      targetId: res.data.key.id,
+      metadata: { name: res.data.key.name },
     });
-    return created;
+    return res;
   }
 
-  async revokeApiKey(actor: AuthContextUser, id: string) {
-    const ok = await this.repo.revokeApiKey(id);
-    if (!ok) throw new AppError("NOT_FOUND", "API key not found", 404);
+  async revokeApiKey(
+    actor: AuthContextUser,
+    id: string,
+  ): Promise<Result<{ ok: true }, DomainError>> {
+    const res = await this.repo.revokeApiKey(id);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "API key not found" });
+    }
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
@@ -74,5 +95,6 @@ export class SettingsService {
       severity: "warning",
       metadata: { revoked: true },
     });
+    return { ok: true, data: { ok: true } };
   }
 }

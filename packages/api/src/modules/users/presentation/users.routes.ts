@@ -3,6 +3,7 @@ import {
   AssignUserRolesInputSchema,
   BulkUserStatusInputSchema,
   CreateUserInputSchema,
+  ok,
   ResetUserPasswordInputSchema,
   UpdateUserInputSchema,
   UpdateUserStatusInputSchema,
@@ -10,114 +11,116 @@ import {
 } from "@strut/core";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
+import { respondResult } from "../../../lib/respond";
 import { validate } from "../../../lib/validate";
 import type { UsersService } from "../application/users.service";
 
 export function createUsersRoutes(service: UsersService) {
-  const app = new Hono<AuthEnv>();
-
-  app.get("/", requirePermission("users:read"), async (c) => {
-    const query = UsersQuerySchema.parse(c.req.query());
-    return c.json(await service.list(query));
-  });
-
-  app.post(
-    "/",
-    requirePermission("users:manage"),
-    validate("json", CreateUserInputSchema),
-    async (c) => {
-      return c.json(
-        await service.create(c.get("authUser"), c.req.valid("json")),
-        201,
-      );
-    },
-  );
-
-  app.post(
-    "/bulk-status",
-    requirePermission("users:manage"),
-    validate("json", BulkUserStatusInputSchema),
-    async (c) => {
-      const { ids, status } = c.req.valid("json");
-      return c.json(
-        await service.bulkSetStatus(c.get("authUser"), ids, status),
-      );
-    },
-  );
-
-  app.patch(
-    "/:id",
-    requirePermission("users:manage"),
-    validate("json", UpdateUserInputSchema),
-    async (c) => {
-      return c.json(
-        await service.update(
+  return new Hono<AuthEnv>()
+    .get(
+      "/",
+      requirePermission("users:read"),
+      validate("query", UsersQuerySchema),
+      async (c) => {
+        return respondResult(c, await service.list(c.req.valid("query")));
+      },
+    )
+    .post(
+      "/",
+      requirePermission("users:manage"),
+      validate("json", CreateUserInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.create(c.get("authUser"), c.req.valid("json")),
+          201,
+        );
+      },
+    )
+    .post(
+      "/bulk-status",
+      requirePermission("users:manage"),
+      validate("json", BulkUserStatusInputSchema),
+      async (c) => {
+        const { ids, status } = c.req.valid("json");
+        return respondResult(
+          c,
+          await service.bulkSetStatus(c.get("authUser"), ids, status),
+        );
+      },
+    )
+    .patch(
+      "/:id",
+      requirePermission("users:manage"),
+      validate("json", UpdateUserInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.update(
+            c.get("authUser"),
+            c.req.param("id"),
+            c.req.valid("json"),
+          ),
+        );
+      },
+    )
+    .patch(
+      "/:id/status",
+      requirePermission("users:manage"),
+      validate("json", UpdateUserStatusInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.setStatus(
+            c.get("authUser"),
+            c.req.param("id"),
+            c.req.valid("json").status,
+          ),
+        );
+      },
+    )
+    .put(
+      "/:id/roles",
+      requirePermission("users:manage"),
+      validate("json", AssignUserRolesInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.assignRoles(
+            c.get("authUser"),
+            c.req.param("id"),
+            c.req.valid("json").roleIds,
+          ),
+        );
+      },
+    )
+    .put(
+      "/:id/groups",
+      requirePermission("users:manage"),
+      validate("json", AssignUserGroupsInputSchema),
+      async (c) => {
+        return respondResult(
+          c,
+          await service.assignGroups(
+            c.get("authUser"),
+            c.req.param("id"),
+            c.req.valid("json").groupIds,
+          ),
+        );
+      },
+    )
+    .post(
+      "/:id/reset-password",
+      requirePermission("users:manage"),
+      validate("json", ResetUserPasswordInputSchema),
+      async (c) => {
+        const res = await service.resetPassword(
           c.get("authUser"),
           c.req.param("id"),
-          c.req.valid("json"),
-        ),
-      );
-    },
-  );
-
-  app.patch(
-    "/:id/status",
-    requirePermission("users:manage"),
-    validate("json", UpdateUserStatusInputSchema),
-    async (c) => {
-      return c.json(
-        await service.setStatus(
-          c.get("authUser"),
-          c.req.param("id"),
-          c.req.valid("json").status,
-        ),
-      );
-    },
-  );
-
-  app.put(
-    "/:id/roles",
-    requirePermission("users:manage"),
-    validate("json", AssignUserRolesInputSchema),
-    async (c) => {
-      return c.json(
-        await service.assignRoles(
-          c.get("authUser"),
-          c.req.param("id"),
-          c.req.valid("json").roleIds,
-        ),
-      );
-    },
-  );
-
-  app.put(
-    "/:id/groups",
-    requirePermission("users:manage"),
-    validate("json", AssignUserGroupsInputSchema),
-    async (c) => {
-      return c.json(
-        await service.assignGroups(
-          c.get("authUser"),
-          c.req.param("id"),
-          c.req.valid("json").groupIds,
-        ),
-      );
-    },
-  );
-
-  app.post(
-    "/:id/reset-password",
-    requirePermission("users:manage"),
-    validate("json", ResetUserPasswordInputSchema),
-    async (c) => {
-      await service.resetPassword(
-        c.get("authUser"),
-        c.req.param("id"),
-        c.req.valid("json").newPassword,
-      );
-      return c.json({ success: true });
-    },
-  );
-
-  return app;
+          c.req.valid("json").newPassword,
+        );
+        if (!res.ok) return respondResult(c, res);
+        return respondResult(c, ok({ success: true }));
+      },
+    );
 }

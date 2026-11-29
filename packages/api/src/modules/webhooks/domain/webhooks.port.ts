@@ -1,27 +1,36 @@
 import type {
   CreateWebhookInput,
+  Result,
   UpdateWebhookInput,
   WebhookDeliveryItem,
   WebhookEndpointItem,
 } from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 
 export interface WebhooksRepository {
-  list(workspaceId?: string): Promise<WebhookEndpointItem[]>;
-  findById(id: string): Promise<WebhookEndpointItem | null>;
+  list(workspaceId?: string): Promise<Result<WebhookEndpointItem[], DbError>>;
+  findById(id: string): Promise<Result<WebhookEndpointItem | null, DbError>>;
   create(
     input: CreateWebhookInput,
     secret: string,
-  ): Promise<WebhookEndpointItem>;
+  ): Promise<Result<WebhookEndpointItem, DbError>>;
   update(
     id: string,
     input: UpdateWebhookInput,
-  ): Promise<WebhookEndpointItem | null>;
-  remove(id: string): Promise<void>;
-  rotateSecret(id: string, secret: string): Promise<WebhookEndpointItem | null>;
-  listDeliveries(endpointId: string): Promise<WebhookDeliveryItem[]>;
-  findDeliveryById(deliveryId: string): Promise<WebhookDeliveryItem | null>;
+  ): Promise<Result<WebhookEndpointItem | null, DbError>>;
+  remove(id: string): Promise<Result<void, DbError>>;
+  rotateSecret(
+    id: string,
+    secret: string,
+  ): Promise<Result<WebhookEndpointItem | null, DbError>>;
+  listDeliveries(
+    endpointId: string,
+  ): Promise<Result<WebhookDeliveryItem[], DbError>>;
+  findDeliveryById(
+    deliveryId: string,
+  ): Promise<Result<WebhookDeliveryItem | null, DbError>>;
   recordDelivery(
     delivery: WebhookDeliveryItem,
     updateEndpointLastDelivery: boolean,
-  ): Promise<void>;
+  ): Promise<Result<void, DbError>>;
 }

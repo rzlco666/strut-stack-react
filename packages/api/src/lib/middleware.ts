@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
-import { AppError } from "./errors";
+import { respondError } from "./respond";
 
 export function createCorsMiddleware(webOrigin: string) {
   return cors({
@@ -21,53 +21,26 @@ export function createCsrfOriginGuard(
     if (!MUTATION_METHODS.has(c.req.method)) return next();
     const cookie = c.req.header("cookie");
     if (!cookie) return next();
-    if (c.req.header("sec-fetch-site") === "cross-site") {
-      throw new AppError(
-        "CSRF_ORIGIN_MISMATCH",
-        "Request origin is not allowed",
-        403,
-      );
-    }
+    const deny = () =>
+      respondError(c, {
+        type: "CSRF_ORIGIN_MISMATCH",
+        message: "Request origin is not allowed",
+      });
+    if (c.req.header("sec-fetch-site") === "cross-site") return deny();
     const origin = c.req.header("origin");
     if (origin) {
-      if (origin !== webOrigin) {
-        throw new AppError(
-          "CSRF_ORIGIN_MISMATCH",
-          "Request origin is not allowed",
-          403,
-        );
-      }
-      return next();
+      return origin !== webOrigin ? deny() : next();
     }
     const referer = c.req.header("referer");
     if (referer) {
-      let refOrigin = "";
       try {
-        refOrigin = new URL(referer).origin;
+        if (new URL(referer).origin !== webOrigin) return deny();
       } catch {
-        throw new AppError(
-          "CSRF_ORIGIN_MISMATCH",
-          "Request origin is not allowed",
-          403,
-        );
-      }
-      if (refOrigin !== webOrigin) {
-        throw new AppError(
-          "CSRF_ORIGIN_MISMATCH",
-          "Request origin is not allowed",
-          403,
-        );
+        return deny();
       }
       return next();
     }
-    if (isProd) {
-      throw new AppError(
-        "CSRF_ORIGIN_MISMATCH",
-        "Request origin is not allowed",
-        403,
-      );
-    }
-    return next();
+    return isProd ? deny() : next();
   };
 }
 
@@ -91,11 +64,10 @@ export function createSimpleRateLimit(opts: {
       return next();
     }
     if (cur.count >= opts.max) {
-      throw new AppError(
-        "RATE_LIMITED",
-        "Too many requests, please try again later",
-        429,
-      );
+      return respondError(c, {
+        type: "RATE_LIMITED",
+        message: "Too many requests, please try again later",
+      });
     }
     cur.count += 1;
     return next();

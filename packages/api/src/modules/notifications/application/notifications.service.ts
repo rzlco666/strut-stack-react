@@ -5,25 +5,23 @@ import type { NotificationsRepository } from "../domain/notifications.port";
 export class NotificationsService implements NotificationDispatcher {
   constructor(private readonly repo: NotificationsRepository) {}
 
-  listByUser(userId: string): Promise<NotificationItem[]> {
+  listByUser(userId: string) {
     return this.repo.listByUser(userId);
   }
 
-  dispatch(
-    input: Omit<NotificationItem, "id" | "readAt" | "createdAt">,
-  ): Promise<void> {
+  dispatch(input: Omit<NotificationItem, "id" | "readAt" | "createdAt">) {
     return this.repo.create(input);
   }
 
-  markRead(userId: string, id: string): Promise<void> {
+  markRead(userId: string, id: string) {
     return this.repo.markRead(userId, id);
   }
 
-  markAllRead(userId: string): Promise<void> {
+  markAllRead(userId: string) {
     return this.repo.markAllRead(userId);
   }
 
-  clearRead(userId: string): Promise<void> {
+  clearRead(userId: string) {
     return this.repo.clearRead(userId);
   }
 }

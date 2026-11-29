@@ -1,19 +1,38 @@
 import type {
   CreateUserInput,
+  Result,
   UpdateUserInput,
   UserStatus,
   UserSummary,
   UsersQuery,
 } from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 
 export interface UsersRepository {
-  list(query: UsersQuery): Promise<{ items: UserSummary[]; total: number }>;
-  findById(id: string): Promise<UserSummary | null>;
-  countActiveSuperAdmins(): Promise<number>;
-  create(input: CreateUserInput): Promise<UserSummary>;
-  update(id: string, input: UpdateUserInput): Promise<UserSummary | null>;
-  setStatus(id: string, status: UserStatus): Promise<UserSummary | null>;
-  assignRoles(id: string, roleIds: string[]): Promise<UserSummary | null>;
-  assignGroups(id: string, groupIds: string[]): Promise<UserSummary | null>;
-  resetPassword(id: string, newPassword: string): Promise<boolean>;
+  list(
+    query: UsersQuery,
+  ): Promise<Result<{ items: UserSummary[]; total: number }, DbError>>;
+  findById(id: string): Promise<Result<UserSummary | null, DbError>>;
+  countActiveSuperAdmins(): Promise<Result<number, DbError>>;
+  create(input: CreateUserInput): Promise<Result<UserSummary, DbError>>;
+  update(
+    id: string,
+    input: UpdateUserInput,
+  ): Promise<Result<UserSummary | null, DbError>>;
+  setStatus(
+    id: string,
+    status: UserStatus,
+  ): Promise<Result<UserSummary | null, DbError>>;
+  assignRoles(
+    id: string,
+    roleIds: string[],
+  ): Promise<Result<UserSummary | null, DbError>>;
+  assignGroups(
+    id: string,
+    groupIds: string[],
+  ): Promise<Result<UserSummary | null, DbError>>;
+  resetPassword(
+    id: string,
+    newPassword: string,
+  ): Promise<Result<boolean, DbError>>;
 }

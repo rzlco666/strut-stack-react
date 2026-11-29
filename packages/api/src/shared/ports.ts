@@ -1,4 +1,5 @@
-import type { AuditLogEntry, NotificationItem } from "@strut/core";
+import type { AuditLogEntry, NotificationItem, Result } from "@strut/core";
+import type { DbError } from "../lib/domain-error";
 
 export interface AuthContextUser {
   id: string;
@@ -17,11 +18,11 @@ export interface AuditLogger {
     entry: Omit<AuditLogEntry, "id" | "createdAt" | "severity"> & {
       severity?: AuditLogEntry["severity"];
     },
-  ): Promise<void>;
+  ): Promise<Result<void, DbError>>;
 }
 
 export interface NotificationDispatcher {
   dispatch(
     input: Omit<NotificationItem, "id" | "readAt" | "createdAt">,
-  ): Promise<void>;
+  ): Promise<Result<void, DbError>>;
 }

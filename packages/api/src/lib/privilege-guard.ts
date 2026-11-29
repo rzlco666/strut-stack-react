@@ -1,6 +1,13 @@
-import { hasPermission, type RoleDto, WILDCARD_PERMISSION } from "@strut/core";
+import {
+  err,
+  hasPermission,
+  ok,
+  type Result,
+  type RoleDto,
+  WILDCARD_PERMISSION,
+} from "@strut/core";
 import type { AuthContextUser } from "../shared/ports";
-import { AppError } from "./errors";
+import type { DomainError } from "./domain-error";
 
 export function actorHoldsAllPermissions(
   actorPerms: readonly string[],
@@ -12,49 +19,49 @@ export function actorHoldsAllPermissions(
   );
 }
 
-export function assertCanGrantPermissions(
+export function checkCanGrantPermissions(
   actor: AuthContextUser,
   perms: readonly string[],
-): void {
+): Result<void, DomainError> {
   if (!actorHoldsAllPermissions(actor.permissions, perms)) {
-    throw new AppError(
-      "FORBIDDEN",
-      "Cannot grant permissions you do not hold",
-      403,
-    );
+    return err({
+      type: "FORBIDDEN",
+      message: "Cannot grant permissions you do not hold",
+    });
   }
+  return ok(undefined);
 }
 
-export function assertCanAssignRoles(
+export function checkCanAssignRoles(
   actor: AuthContextUser,
   roleIds: readonly string[],
   allRoles: readonly RoleDto[],
-): void {
+): Result<void, DomainError> {
   const byId = new Map(allRoles.map((r) => [r.id, r]));
   for (const rid of roleIds) {
     const role = byId.get(rid);
     if (!role) {
-      throw new AppError("NOT_FOUND", "Role not found", 404);
+      return err({ type: "NOT_FOUND", message: "Role not found" });
     }
     if (!actorHoldsAllPermissions(actor.permissions, role.permissions)) {
-      throw new AppError(
-        "FORBIDDEN",
-        "Cannot assign a role with permissions you do not hold",
-        403,
-      );
+      return err({
+        type: "FORBIDDEN",
+        message: "Cannot assign a role with permissions you do not hold",
+      });
     }
   }
+  return ok(undefined);
 }
 
-export function assertCanManageUserPermissions(
+export function checkCanManageUserPermissions(
   actor: AuthContextUser,
   targetPerms: readonly string[],
-): void {
+): Result<void, DomainError> {
   if (!actorHoldsAllPermissions(actor.permissions, targetPerms)) {
-    throw new AppError(
-      "FORBIDDEN",
-      "Cannot modify a user with permissions you do not hold",
-      403,
-    );
+    return err({
+      type: "FORBIDDEN",
+      message: "Cannot modify a user with permissions you do not hold",
+    });
   }
+  return ok(undefined);
 }

@@ -1,11 +1,12 @@
 import {
   type BulkRecordActionInput,
   type CreateRecordInput,
+  err,
   hasPermission,
+  ok,
   type RecordsQuery,
   type UpdateRecordInput,
 } from "@strut/core";
-import { AppError } from "../../../lib/errors";
 import type {
   AuditLogger,
   AuthContextUser,
@@ -25,24 +26,31 @@ export class RecordsService {
   }
 
   async create(actor: AuthContextUser, input: CreateRecordInput) {
-    const created = await this.repo.create(input);
+    const res = await this.repo.create(input);
+    if (!res.ok) return res;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "records.create",
       resource: "records",
-      targetId: created.id,
-      metadata: { code: created.code },
+      targetId: res.data.id,
+      metadata: { code: res.data.code },
     });
-    return created;
+    return res;
   }
 
   async update(actor: AuthContextUser, id: string, input: UpdateRecordInput) {
-    const before = await this.repo.findById(id);
-    const updated = await this.repo.update(id, input);
-    if (!updated) {
-      throw new AppError("RECORD_NOT_FOUND", "Record not found", 404);
+    const beforeRes = await this.repo.findById(id);
+    const before = beforeRes.ok ? beforeRes.data : null;
+    const updatedRes = await this.repo.update(id, input);
+    if (!updatedRes.ok) return updatedRes;
+    if (!updatedRes.data) {
+      return err({
+        type: "RECORD_NOT_FOUND",
+        message: "Record not found",
+      } as const);
     }
+    const updated = updatedRes.data;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
@@ -64,20 +72,21 @@ export class RecordsService {
         },
       },
     });
-    return updated;
+    return ok(updated);
   }
 
   async importMany(actor: AuthContextUser, items: CreateRecordInput[]) {
-    const imported = await this.repo.importMany(items);
+    const res = await this.repo.importMany(items);
+    if (!res.ok) return res;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "records.import",
       resource: "records",
       targetId: "batch",
-      metadata: { count: imported },
+      metadata: { count: res.data },
     });
-    return { imported };
+    return ok({ imported: res.data });
   }
 
   listComments(recordId: string) {
@@ -85,25 +94,30 @@ export class RecordsService {
   }
 
   async addComment(actor: AuthContextUser, recordId: string, body: string) {
-    const rec = await this.repo.findById(recordId);
-    if (!rec) {
-      throw new AppError("RECORD_NOT_FOUND", "Record not found", 404);
+    const recRes = await this.repo.findById(recordId);
+    if (!recRes.ok) return recRes;
+    if (!recRes.data) {
+      return err({
+        type: "RECORD_NOT_FOUND",
+        message: "Record not found",
+      } as const);
     }
-    const comment = await this.repo.addComment(
+    const commentRes = await this.repo.addComment(
       recordId,
       actor.id,
       actor.name,
       body,
     );
+    if (!commentRes.ok) return commentRes;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "records.comment",
       resource: "records",
       targetId: recordId,
-      metadata: { commentId: comment.id },
+      metadata: { commentId: commentRes.data.id },
     });
-    return comment;
+    return commentRes;
   }
 
   listViews(userId: string) {
@@ -123,13 +137,14 @@ export class RecordsService {
       input.action === "delete" &&
       !hasPermission(actor.permissions, "records:delete")
     ) {
-      throw new AppError(
-        "FORBIDDEN",
-        "You do not have permission to delete records",
-        403,
-      );
+      return err({
+        type: "FORBIDDEN",
+        message: "You do not have permission to delete records",
+      } as const);
     }
-    const affected = await this.repo.bulk(input);
+    const res = await this.repo.bulk(input);
+    if (!res.ok) return res;
+    const affected = res.data;
     await Promise.all([
       this.audit.log({
         actorId: actor.id,
@@ -146,6 +161,6 @@ export class RecordsService {
         type: "info",
       }),
     ]);
-    return { affected };
+    return ok({ affected });
   }
 }

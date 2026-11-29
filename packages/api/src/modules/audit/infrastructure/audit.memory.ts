@@ -1,4 +1,10 @@
-import type { AuditLogEntry, AuditQuery } from "@strut/core";
+import {
+  type AuditLogEntry,
+  type AuditQuery,
+  ok,
+  type Result,
+} from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { AuditAppendInput, AuditRepository } from "../domain/audit.port";
 
@@ -7,46 +13,42 @@ export class MemoryAuditRepository implements AuditRepository {
 
   async list(
     query: AuditQuery,
-  ): Promise<{ items: AuditLogEntry[]; total: number }> {
+  ): Promise<Result<{ items: AuditLogEntry[]; total: number }, DbError>> {
     const q = query.search?.toLowerCase();
-    const fromMs = query.dateFrom
-      ? Date.parse(`${query.dateFrom}T00:00:00.000Z`)
-      : null;
-    const toMs = query.dateTo
-      ? Date.parse(`${query.dateTo}T23:59:59.999Z`)
-      : null;
-
-    const filtered = this.store.auditLogs
-      .filter((item) => {
-        if (query.resource && item.resource !== query.resource) return false;
-        if (query.action && item.action !== query.action) return false;
-        if (query.severity && item.severity !== query.severity) return false;
-        if (query.actorId && item.actorId !== query.actorId) return false;
-        const ts = Date.parse(item.createdAt);
-        if (fromMs !== null && ts < fromMs) return false;
-        if (toMs !== null && ts > toMs) return false;
-        if (q) {
-          const hay =
-            `${item.actorEmail ?? ""} ${item.action} ${item.resource} ${item.targetId ?? ""}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-
+    const filtered = this.store.auditLogs.filter((entry) => {
+      if (query.resource && entry.resource !== query.resource) return false;
+      if (query.action && entry.action !== query.action) return false;
+      if (query.severity && entry.severity !== query.severity) return false;
+      if (query.actorId && entry.actorId !== query.actorId) return false;
+      if (q) {
+        const hay =
+          `${entry.actorEmail ?? ""} ${entry.action} ${entry.resource}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      const ts = Date.parse(entry.createdAt);
+      if (query.dateFrom && ts < Date.parse(`${query.dateFrom}T00:00:00.000Z`))
+        return false;
+      if (query.dateTo && ts > Date.parse(`${query.dateTo}T23:59:59.999Z`))
+        return false;
+      return true;
+    });
+    const sorted = [...filtered].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
     const start = (query.page - 1) * query.pageSize;
-    return {
-      items: filtered.slice(start, start + query.pageSize),
-      total: filtered.length,
-    };
+    return ok({
+      items: sorted.slice(start, start + query.pageSize),
+      total: sorted.length,
+    });
   }
 
-  async append(entry: AuditAppendInput): Promise<void> {
-    this.store.auditLogs.push({
+  async append(entry: AuditAppendInput): Promise<Result<void, DbError>> {
+    this.store.auditLogs.unshift({
+      id: `aud_${crypto.randomUUID().slice(0, 8)}`,
       ...entry,
       severity: entry.severity ?? "info",
-      id: `aud_${crypto.randomUUID().slice(0, 8)}`,
       createdAt: new Date().toISOString(),
     });
+    return ok(undefined);
   }
 }

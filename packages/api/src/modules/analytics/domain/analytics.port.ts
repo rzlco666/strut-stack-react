@@ -1,4 +1,5 @@
-import type { AnalyticsRange } from "@strut/core";
+import type { AnalyticsRange, Result } from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 
 export interface AnalyticsOverview {
   range: AnalyticsRange;
@@ -22,5 +23,5 @@ export interface AnalyticsRepository {
   getOverview(
     range: AnalyticsRange,
     workspaceId: string,
-  ): Promise<AnalyticsOverview>;
+  ): Promise<Result<AnalyticsOverview, DbError>>;
 }

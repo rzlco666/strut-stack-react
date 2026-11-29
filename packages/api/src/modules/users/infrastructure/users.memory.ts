@@ -1,11 +1,12 @@
-import type {
-  CreateUserInput,
-  UpdateUserInput,
-  UserStatus,
-  UserSummary,
-  UsersQuery,
+import {
+  type CreateUserInput,
+  err,
+  ok,
+  type UpdateUserInput,
+  type UserStatus,
+  type UserSummary,
+  type UsersQuery,
 } from "@strut/core";
-import { AppError } from "../../../lib/errors";
 import type { MemoryStore, MemoryUser } from "../../../shared/memory-store";
 import type { UsersRepository } from "../domain/users.port";
 
@@ -39,41 +40,46 @@ export class MemoryUsersRepository implements UsersRepository {
       return true;
     });
     const start = (query.page - 1) * query.pageSize;
-    return {
+    return ok({
       items: filtered
         .slice(start, start + query.pageSize)
         .map((u) => this.toSummary(u)),
       total: filtered.length,
-    };
+    });
   }
 
   async findById(id: string) {
     const u = this.store.users.find((x) => x.id === id);
-    return u ? this.toSummary(u) : null;
+    return ok(u ? this.toSummary(u) : null);
   }
 
   async countActiveSuperAdmins() {
     const superRole = this.store.roles.find((r) => r.slug === "super_admin");
-    if (!superRole) return 0;
+    if (!superRole) return ok(0);
     const superGroupUsers = new Set(
       this.store.groups
         .filter((g) => g.roleIds.includes(superRole.id))
         .flatMap((g) => g.memberIds),
     );
-    return this.store.users.filter((u) => {
-      if (u.status !== "active") return false;
-      const rIds = this.store.userRoles.get(u.id);
-      return (rIds?.has(superRole.id) ?? false) || superGroupUsers.has(u.id);
-    }).length;
+    return ok(
+      this.store.users.filter((u) => {
+        if (u.status !== "active") return false;
+        const rIds = this.store.userRoles.get(u.id);
+        return (rIds?.has(superRole.id) ?? false) || superGroupUsers.has(u.id);
+      }).length,
+    );
   }
 
-  async create(input: CreateUserInput): Promise<UserSummary> {
+  async create(input: CreateUserInput) {
     if (
       this.store.users.some(
         (u) => u.email.toLowerCase() === input.email.toLowerCase(),
       )
     ) {
-      throw new AppError("CONFLICT", "Email already exists", 409);
+      return err({
+        type: "UNIQUE_VIOLATION",
+        message: "Email already exists",
+      } as const);
     }
     const id = `usr_${crypto.randomUUID().slice(0, 8)}`;
     const passwordHash = await Bun.password.hash(input.password, {
@@ -93,34 +99,34 @@ export class MemoryUsersRepository implements UsersRepository {
     for (const gid of input.groupIds) {
       this.store.groups.find((g) => g.id === gid)?.memberIds.push(id);
     }
-    return this.toSummary(u);
+    return ok(this.toSummary(u));
   }
 
   async update(id: string, input: UpdateUserInput) {
     const u = this.store.users.find((x) => x.id === id);
-    if (!u) return null;
+    if (!u) return ok(null);
     if (input.name) u.name = input.name;
     if (input.email) u.email = input.email.toLowerCase();
-    return this.toSummary(u);
+    return ok(this.toSummary(u));
   }
 
   async setStatus(id: string, status: UserStatus) {
     const u = this.store.users.find((x) => x.id === id);
-    if (!u) return null;
+    if (!u) return ok(null);
     u.status = status;
-    return this.toSummary(u);
+    return ok(this.toSummary(u));
   }
 
   async assignRoles(id: string, roleIds: string[]) {
     const u = this.store.users.find((x) => x.id === id);
-    if (!u) return null;
+    if (!u) return ok(null);
     this.store.userRoles.set(id, new Set(roleIds));
-    return this.toSummary(u);
+    return ok(this.toSummary(u));
   }
 
   async assignGroups(id: string, groupIds: string[]) {
     const u = this.store.users.find((x) => x.id === id);
-    if (!u) return null;
+    if (!u) return ok(null);
     const gSet = new Set(groupIds);
     for (const g of this.store.groups) {
       const has = g.memberIds.includes(id);
@@ -129,17 +135,17 @@ export class MemoryUsersRepository implements UsersRepository {
         g.memberIds = g.memberIds.filter((m) => m !== id);
       }
     }
-    return this.toSummary(u);
+    return ok(this.toSummary(u));
   }
 
   async resetPassword(id: string, newPassword: string) {
     const u = this.store.users.find((x) => x.id === id);
-    if (!u) return false;
+    if (!u) return ok(false);
     u.passwordHash = await Bun.password.hash(newPassword, {
       algorithm: "bcrypt",
       cost: 4,
     });
     this.store.sessions = this.store.sessions.filter((s) => s.userId !== id);
-    return true;
+    return ok(true);
   }
 }

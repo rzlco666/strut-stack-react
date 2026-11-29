@@ -1,6 +1,6 @@
-import type { CreateGroupInput } from "@strut/core";
-import { AppError } from "../../../lib/errors";
-import { assertCanAssignRoles } from "../../../lib/privilege-guard";
+import { type CreateGroupInput, err, ok, type Result } from "@strut/core";
+import type { DomainError } from "../../../lib/domain-error";
+import { checkCanAssignRoles } from "../../../lib/privilege-guard";
 import type {
   AuditLogger,
   AuthContextUser,
@@ -22,48 +22,65 @@ export class GroupsService {
   }
 
   async create(actor: AuthContextUser, input: CreateGroupInput) {
-    const created = await this.repo.create(input);
+    const res = await this.repo.create(input);
+    if (!res.ok) return res;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "groups.create",
       resource: "groups",
-      targetId: created.id,
-      metadata: { name: created.name },
+      targetId: res.data.id,
+      metadata: { name: res.data.name },
     });
-    return created;
+    return res;
   }
 
   async update(id: string, input: Partial<CreateGroupInput>) {
-    const updated = await this.repo.update(id, input);
-    if (!updated) throw new AppError("NOT_FOUND", "Group not found", 404);
-    return updated;
+    const res = await this.repo.update(id, input);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "Group not found" } as const);
+    }
+    return ok(res.data);
   }
 
-  async remove(id: string) {
-    const ok = await this.repo.remove(id);
-    if (!ok) throw new AppError("NOT_FOUND", "Group not found", 404);
+  async remove(id: string): Promise<Result<void, DomainError>> {
+    const res = await this.repo.remove(id);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "Group not found" } as const);
+    }
+    return ok(undefined);
   }
 
   async setMembers(actor: AuthContextUser, id: string, userIds: string[]) {
-    const updated = await this.repo.setMembers(id, userIds);
-    if (!updated) throw new AppError("NOT_FOUND", "Group not found", 404);
+    const res = await this.repo.setMembers(id, userIds);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "Group not found" } as const);
+    }
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "groups.setMembers",
       resource: "groups",
-      targetId: updated.id,
-      metadata: { memberIds: updated.memberIds },
+      targetId: res.data.id,
+      metadata: { memberIds: res.data.memberIds },
     });
-    return updated;
+    return ok(res.data);
   }
 
   async setRoles(actor: AuthContextUser, id: string, roleIds: string[]) {
-    const { roles: allRoles } = await this.rbacRepo.list();
-    assertCanAssignRoles(actor, roleIds, allRoles);
-    const updated = await this.repo.setRoles(id, roleIds);
-    if (!updated) throw new AppError("NOT_FOUND", "Group not found", 404);
+    const rolesRes = await this.rbacRepo.list();
+    if (!rolesRes.ok) return rolesRes;
+    const roleCheck = checkCanAssignRoles(actor, roleIds, rolesRes.data.roles);
+    if (!roleCheck.ok) return roleCheck;
+    const res = await this.repo.setRoles(id, roleIds);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "Group not found" } as const);
+    }
+    const updated = res.data;
     await Promise.all([
       this.audit.log({
         actorId: actor.id,
@@ -82,6 +99,6 @@ export class GroupsService {
         }),
       ),
     ]);
-    return updated;
+    return ok(updated);
   }
 }

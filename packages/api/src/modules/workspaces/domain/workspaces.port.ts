@@ -1,14 +1,18 @@
 import type {
   CreateWorkspaceInput,
+  Result,
   UpdateWorkspaceInput,
   WorkspaceItem,
 } from "@strut/core";
+import type { DomainError } from "../../../lib/domain-error";
 
 export interface WorkspacesRepository {
-  list(): Promise<WorkspaceItem[]>;
-  create(input: CreateWorkspaceInput): Promise<WorkspaceItem>;
+  list(): Promise<Result<WorkspaceItem[], DomainError>>;
+  create(
+    input: CreateWorkspaceInput,
+  ): Promise<Result<WorkspaceItem, DomainError>>;
   update(
     id: string,
     input: UpdateWorkspaceInput,
-  ): Promise<WorkspaceItem | null>;
+  ): Promise<Result<WorkspaceItem | null, DomainError>>;
 }

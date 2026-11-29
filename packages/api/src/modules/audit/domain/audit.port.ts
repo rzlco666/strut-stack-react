@@ -1,4 +1,5 @@
-import type { AuditLogEntry, AuditQuery } from "@strut/core";
+import type { AuditLogEntry, AuditQuery, Result } from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 
 export type AuditAppendInput = Omit<
   AuditLogEntry,
@@ -8,6 +9,8 @@ export type AuditAppendInput = Omit<
 };
 
 export interface AuditRepository {
-  list(query: AuditQuery): Promise<{ items: AuditLogEntry[]; total: number }>;
-  append(entry: AuditAppendInput): Promise<void>;
+  list(
+    query: AuditQuery,
+  ): Promise<Result<{ items: AuditLogEntry[]; total: number }, DbError>>;
+  append(entry: AuditAppendInput): Promise<Result<void, DbError>>;
 }

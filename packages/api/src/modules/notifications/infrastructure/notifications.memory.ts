@@ -1,44 +1,51 @@
-import type { NotificationItem } from "@strut/core";
+import { type NotificationItem, ok, type Result } from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { NotificationsRepository } from "../domain/notifications.port";
 
 export class MemoryNotificationsRepository implements NotificationsRepository {
   constructor(private readonly store: MemoryStore) {}
 
-  async listByUser(userId: string): Promise<NotificationItem[]> {
-    return this.store.notifications
-      .filter((n) => n.userId === userId)
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  async listByUser(
+    userId: string,
+  ): Promise<Result<NotificationItem[], DbError>> {
+    return ok(
+      this.store.notifications.filter((n) => n.userId === userId).slice(0, 50),
+    );
   }
 
   async create(
     input: Omit<NotificationItem, "id" | "readAt" | "createdAt">,
-  ): Promise<void> {
-    this.store.notifications.push({
-      ...input,
+  ): Promise<Result<void, DbError>> {
+    this.store.notifications.unshift({
       id: `ntf_${crypto.randomUUID().slice(0, 8)}`,
+      ...input,
       readAt: null,
       createdAt: new Date().toISOString(),
     });
+    return ok(undefined);
   }
 
-  async markRead(userId: string, id: string): Promise<void> {
-    const item = this.store.notifications.find(
-      (n) => n.id === id && n.userId === userId,
+  async markRead(userId: string, id: string): Promise<Result<void, DbError>> {
+    const n = this.store.notifications.find(
+      (x) => x.id === id && x.userId === userId,
     );
-    if (item && !item.readAt) item.readAt = new Date().toISOString();
+    if (n) n.readAt = new Date().toISOString();
+    return ok(undefined);
   }
 
-  async markAllRead(userId: string): Promise<void> {
+  async markAllRead(userId: string): Promise<Result<void, DbError>> {
     const now = new Date().toISOString();
     for (const n of this.store.notifications) {
       if (n.userId === userId && !n.readAt) n.readAt = now;
     }
+    return ok(undefined);
   }
 
-  async clearRead(userId: string): Promise<void> {
+  async clearRead(userId: string): Promise<Result<void, DbError>> {
     this.store.notifications = this.store.notifications.filter(
-      (n) => !(n.userId === userId && n.readAt),
+      (n) => n.userId !== userId || !n.readAt,
     );
+    return ok(undefined);
   }
 }
