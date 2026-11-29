@@ -24,6 +24,6 @@ export class NotificationsService implements NotificationDispatcher {
   }
 
   clearRead(userId: string): Promise<void> {
-    return this.repo.clearRead?.(userId) ?? Promise.resolve();
+    return this.repo.clearRead(userId);
   }
 }

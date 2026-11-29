@@ -91,21 +91,24 @@ export class DrizzleRecordsRepository implements RecordsRepository {
   }
 
   async create(input: CreateRecordInput): Promise<StrutRecord> {
-    const [maxRow] = await this.db
-      .select({
-        maxSeq: sql<number>`coalesce(max(cast(substring(${records.code} from 5) as integer)), 0)::int`,
-      })
-      .from(records);
-    const code = `STR-${String((maxRow?.maxSeq ?? 0) + 1).padStart(4, "0")}`;
-    const [row] = await this.db
-      .insert(records)
-      .values({
-        id: `rec_${crypto.randomUUID().slice(0, 8)}`,
-        code,
-        ...input,
-        dueDate: input.dueDate ? new Date(input.dueDate) : null,
-      })
-      .returning();
+    const row = await this.db.transaction(async (tx) => {
+      const [maxRow] = await tx
+        .select({
+          maxSeq: sql<number>`coalesce(max(cast(substring(${records.code} from 5) as integer)), 0)::int`,
+        })
+        .from(records);
+      const code = `STR-${String((maxRow?.maxSeq ?? 0) + 1).padStart(4, "0")}`;
+      const [inserted] = await tx
+        .insert(records)
+        .values({
+          id: `rec_${crypto.randomUUID().slice(0, 8)}`,
+          code,
+          ...input,
+          dueDate: input.dueDate ? new Date(input.dueDate) : null,
+        })
+        .returning();
+      return inserted;
+    });
     if (!row) throw new Error("Failed to insert record");
     return toRecordDto(row);
   }
@@ -148,9 +151,26 @@ export class DrizzleRecordsRepository implements RecordsRepository {
   }
 
   async importMany(items: CreateRecordInput[]): Promise<number> {
-    for (const item of items) {
-      await this.create(item);
-    }
+    if (items.length === 0) return 0;
+    await this.db.transaction(async (tx) => {
+      const [maxRow] = await tx
+        .select({
+          maxSeq: sql<number>`coalesce(max(cast(substring(${records.code} from 5) as integer)), 0)::int`,
+        })
+        .from(records);
+      let seq = maxRow?.maxSeq ?? 0;
+      await tx.insert(records).values(
+        items.map((item) => {
+          seq += 1;
+          return {
+            id: `rec_${crypto.randomUUID().slice(0, 8)}`,
+            code: `STR-${String(seq).padStart(4, "0")}`,
+            ...item,
+            dueDate: item.dueDate ? new Date(item.dueDate) : null,
+          };
+        }),
+      );
+    });
     return items.length;
   }
 
@@ -159,7 +179,8 @@ export class DrizzleRecordsRepository implements RecordsRepository {
       .select()
       .from(recordComments)
       .where(eq(recordComments.recordId, recordId))
-      .orderBy(desc(recordComments.createdAt));
+      .orderBy(desc(recordComments.createdAt))
+      .limit(100);
     return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
   }
 
@@ -188,7 +209,8 @@ export class DrizzleRecordsRepository implements RecordsRepository {
       .select()
       .from(savedViews)
       .where(eq(savedViews.userId, userId))
-      .orderBy(desc(savedViews.createdAt));
+      .orderBy(desc(savedViews.createdAt))
+      .limit(100);
     return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
   }
 

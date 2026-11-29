@@ -16,7 +16,8 @@ import {
   userRoles,
   user as userTable,
 } from "@strut/db/schema";
-import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { escapeLike } from "../../../lib/sql-helpers";
 import type { UsersRepository } from "../domain/users.port";
 
 export class DrizzleUsersRepository implements UsersRepository {
@@ -27,21 +28,23 @@ export class DrizzleUsersRepository implements UsersRepository {
   ): Promise<UserSummary[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
-    const uRoles = await this.db
-      .select({
-        userId: userRoles.userId,
-        id: roles.id,
-        slug: roles.slug,
-        name: roles.name,
-      })
-      .from(userRoles)
-      .innerJoin(roles, eq(userRoles.roleId, roles.id))
-      .where(inArray(userRoles.userId, ids));
-    const uGroups = await this.db
-      .select({ userId: userGroups.userId, id: groups.id, name: groups.name })
-      .from(userGroups)
-      .innerJoin(groups, eq(userGroups.groupId, groups.id))
-      .where(inArray(userGroups.userId, ids));
+    const [uRoles, uGroups] = await Promise.all([
+      this.db
+        .select({
+          userId: userRoles.userId,
+          id: roles.id,
+          slug: roles.slug,
+          name: roles.name,
+        })
+        .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .where(inArray(userRoles.userId, ids)),
+      this.db
+        .select({ userId: userGroups.userId, id: groups.id, name: groups.name })
+        .from(userGroups)
+        .innerJoin(groups, eq(userGroups.groupId, groups.id))
+        .where(inArray(userGroups.userId, ids)),
+    ]);
     return rows.map((u) => ({
       id: u.id,
       name: u.name,
@@ -61,21 +64,24 @@ export class DrizzleUsersRepository implements UsersRepository {
     const conds = [];
     if (query.status) conds.push(eq(userTable.status, query.status));
     if (query.search) {
-      const p = `%${query.search}%`;
+      const p = `%${escapeLike(query.search)}%`;
       const s = or(ilike(userTable.name, p), ilike(userTable.email, p));
       if (s) conds.push(s);
     }
     const where = conds.length > 0 ? and(...conds) : undefined;
-    const rows = await this.db
-      .select()
-      .from(userTable)
-      .where(where)
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-    const [cnt] = await this.db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(userTable)
-      .where(where);
+    const [rows, [cnt]] = await Promise.all([
+      this.db
+        .select()
+        .from(userTable)
+        .where(where)
+        .orderBy(desc(userTable.createdAt), asc(userTable.id))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(userTable)
+        .where(where),
+    ]);
     return { items: await this.hydrate(rows), total: cnt?.count ?? 0 };
   }
 
@@ -119,30 +125,34 @@ export class DrizzleUsersRepository implements UsersRepository {
       algorithm: "bcrypt",
       cost: 10,
     });
-    await this.db.insert(userTable).values({
-      id,
-      name: input.name,
-      email: input.email.toLowerCase(),
-      emailVerified: true,
-      status: "active",
+    const uniqueRoles = Array.from(new Set(input.roleIds));
+    const uniqueGroups = Array.from(new Set(input.groupIds));
+    await this.db.transaction(async (tx) => {
+      await tx.insert(userTable).values({
+        id,
+        name: input.name,
+        email: input.email.toLowerCase(),
+        emailVerified: true,
+        status: "active",
+      });
+      await tx.insert(account).values({
+        id: `acc_${crypto.randomUUID().slice(0, 8)}`,
+        accountId: id,
+        providerId: "credential",
+        userId: id,
+        password: hash,
+      });
+      if (uniqueRoles.length > 0) {
+        await tx
+          .insert(userRoles)
+          .values(uniqueRoles.map((roleId) => ({ userId: id, roleId })));
+      }
+      if (uniqueGroups.length > 0) {
+        await tx
+          .insert(userGroups)
+          .values(uniqueGroups.map((groupId) => ({ userId: id, groupId })));
+      }
     });
-    await this.db.insert(account).values({
-      id: `acc_${crypto.randomUUID().slice(0, 8)}`,
-      accountId: id,
-      providerId: "credential",
-      userId: id,
-      password: hash,
-    });
-    if (input.roleIds.length > 0) {
-      await this.db
-        .insert(userRoles)
-        .values(input.roleIds.map((roleId) => ({ userId: id, roleId })));
-    }
-    if (input.groupIds.length > 0) {
-      await this.db
-        .insert(userGroups)
-        .values(input.groupIds.map((groupId) => ({ userId: id, groupId })));
-    }
     const created = await this.findById(id);
     if (!created) throw new Error("Failed to load created user");
     return created;
@@ -151,7 +161,11 @@ export class DrizzleUsersRepository implements UsersRepository {
   async update(id: string, input: UpdateUserInput) {
     await this.db
       .update(userTable)
-      .set({ ...input, updatedAt: new Date() })
+      .set({
+        ...input,
+        ...(input.email ? { email: input.email.toLowerCase() } : {}),
+        updatedAt: new Date(),
+      })
       .where(eq(userTable.id, id));
     return this.findById(id);
   }

@@ -7,5 +7,5 @@ export interface NotificationsRepository {
   ): Promise<void>;
   markRead(userId: string, id: string): Promise<void>;
   markAllRead(userId: string): Promise<void>;
-  clearRead?(userId: string): Promise<void>;
+  clearRead(userId: string): Promise<void>;
 }

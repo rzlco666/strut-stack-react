@@ -1,8 +1,8 @@
 import type { CreateGroupInput, GroupDto } from "@strut/core";
 import type { StrutDb } from "@strut/db";
 import { groupRoles, groups, userGroups } from "@strut/db/schema";
-import { eq } from "drizzle-orm";
-import type { GroupsRepository } from "./groups.memory";
+import { eq, inArray } from "drizzle-orm";
+import type { GroupsRepository } from "../domain/groups.port";
 
 export class DrizzleGroupsRepository implements GroupsRepository {
   constructor(private readonly db: StrutDb) {}
@@ -10,8 +10,18 @@ export class DrizzleGroupsRepository implements GroupsRepository {
   private async hydrate(
     rows: (typeof groups.$inferSelect)[],
   ): Promise<GroupDto[]> {
-    const members = await this.db.select().from(userGroups);
-    const gRoles = await this.db.select().from(groupRoles);
+    if (rows.length === 0) return [];
+    const groupIds = rows.map((g) => g.id);
+    const [members, gRoles] = await Promise.all([
+      this.db
+        .select()
+        .from(userGroups)
+        .where(inArray(userGroups.groupId, groupIds)),
+      this.db
+        .select()
+        .from(groupRoles)
+        .where(inArray(groupRoles.groupId, groupIds)),
+    ]);
     return rows.map((g) => ({
       id: g.id,
       name: g.name,
@@ -23,7 +33,7 @@ export class DrizzleGroupsRepository implements GroupsRepository {
   }
 
   async list() {
-    const rows = await this.db.select().from(groups);
+    const rows = await this.db.select().from(groups).limit(200);
     return this.hydrate(rows);
   }
 

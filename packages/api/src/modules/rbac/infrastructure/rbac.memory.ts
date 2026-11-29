@@ -35,6 +35,14 @@ export class MemoryRbacRepository implements RbacRepository {
     return r ? { ...r, permissions: [...r.permissions] } : null;
   }
 
+  async getUserEffectiveRoleIds(userId: string): Promise<string[]> {
+    const direct = this.store.userRoles.get(userId) ?? new Set<string>();
+    const groupRoles = this.store.groups
+      .filter((g) => g.memberIds.includes(userId))
+      .flatMap((g) => g.roleIds);
+    return Array.from(new Set([...direct, ...groupRoles]));
+  }
+
   async createRole(input: CreateRoleInput): Promise<RoleDto> {
     if (this.store.roles.some((r) => r.slug === input.slug)) {
       throw new AppError("CONFLICT", "Role slug already exists", 409);

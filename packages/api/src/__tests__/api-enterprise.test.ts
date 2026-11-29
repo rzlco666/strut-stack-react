@@ -163,5 +163,29 @@ describe("@strut/api enterprise modules", () => {
     expect(denyRes.status).toBe(200);
     const deny = (await denyRes.json()) as { allowed: boolean };
     expect(deny.allowed).toBe(false);
+
+    const badSim = await app.request("/api/rbac/simulate", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ userId: "", permission: "" }),
+    });
+    expect(badSim.status).toBe(400);
+
+    const wsRecs = await app.request(
+      "/api/records?workspaceId=ws_apac&pageSize=10",
+      {
+        headers: { cookie },
+      },
+    );
+    expect(wsRecs.status).toBe(200);
+    const wsBody = (await wsRecs.json()) as {
+      items: { workspaceId: string }[];
+    };
+    expect(wsBody.items.every((r) => r.workspaceId === "ws_apac")).toBe(true);
+
+    const meRes = await app.request("/api/me", { headers: { cookie } });
+    expect(meRes.headers.get("cache-control")).toBe("no-store");
+    const pubRes = await app.request("/api/settings/public");
+    expect(pubRes.headers.get("cache-control")).toBe("public, max-age=30");
   });
 });

@@ -38,14 +38,10 @@ export function createUsersRoutes(service: UsersService) {
     requirePermission("users:manage"),
     validate("json", BulkUserStatusInputSchema),
     async (c) => {
-      const actor = c.get("authUser");
       const { ids, status } = c.req.valid("json");
-      let affected = 0;
-      for (const id of ids) {
-        await service.setStatus(actor, id, status);
-        affected += 1;
-      }
-      return c.json({ affected });
+      return c.json(
+        await service.bulkSetStatus(c.get("authUser"), ids, status),
+      );
     },
   );
 

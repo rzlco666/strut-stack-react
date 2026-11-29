@@ -9,17 +9,7 @@ import type { StrutDb } from "@strut/db";
 import { apiKeys, appSettings } from "@strut/db/schema";
 import { desc, eq } from "drizzle-orm";
 import type { MemoryStore } from "../../../shared/memory-store";
-
-export interface SettingsRepository {
-  get(): Promise<AppSettings>;
-  update(input: UpdateAppSettingsInput): Promise<AppSettings>;
-  listApiKeys(): Promise<ApiKeyDto[]>;
-  createApiKey(
-    input: CreateApiKeyInput,
-    createdBy: string,
-  ): Promise<CreateApiKeyResponse>;
-  revokeApiKey(id: string): Promise<boolean>;
-}
+import type { SettingsRepository } from "../domain/settings.port";
 
 function hashKey(secret: string): string {
   const hasher = new Bun.CryptoHasher("sha256");
@@ -95,19 +85,48 @@ export class DrizzleSettingsRepository implements SettingsRepository {
     return mapSettingsRow(row);
   }
   async update(input: UpdateAppSettingsInput): Promise<AppSettings> {
+    const defaults = mapSettingsRow();
     const [row] = await this.db
-      .update(appSettings)
-      .set({ ...input, updatedAt: new Date() })
-      .where(eq(appSettings.id, "default"))
+      .insert(appSettings)
+      .values({
+        id: "default",
+        appName: input.appName ?? defaults.appName,
+        tagline: input.tagline ?? defaults.tagline,
+        supportEmail: input.supportEmail ?? defaults.supportEmail,
+        glassIntensity: input.glassIntensity ?? defaults.glassIntensity,
+        allowPublicSignUp:
+          input.allowPublicSignUp ?? defaults.allowPublicSignUp,
+        defaultSignupRoleId:
+          input.defaultSignupRoleId ?? defaults.defaultSignupRoleId,
+        minPasswordLength:
+          input.minPasswordLength ?? defaults.minPasswordLength,
+        sessionTtlHours: input.sessionTtlHours ?? defaults.sessionTtlHours,
+        maintenanceMode: input.maintenanceMode ?? defaults.maintenanceMode,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: appSettings.id,
+        set: { ...input, updatedAt: new Date() },
+      })
       .returning();
     return mapSettingsRow(row);
   }
   async listApiKeys(): Promise<ApiKeyDto[]> {
     const rows = await this.db
-      .select()
+      .select({
+        id: apiKeys.id,
+        name: apiKeys.name,
+        prefix: apiKeys.prefix,
+        scopes: apiKeys.scopes,
+        createdBy: apiKeys.createdBy,
+        lastUsedAt: apiKeys.lastUsedAt,
+        revokedAt: apiKeys.revokedAt,
+        createdAt: apiKeys.createdAt,
+      })
       .from(apiKeys)
-      .orderBy(desc(apiKeys.createdAt));
-    return rows.map(({ keyHash: _, ...r }) => ({
+      .orderBy(desc(apiKeys.createdAt))
+      .limit(100);
+    return rows.map((r) => ({
       ...r,
       lastUsedAt: r.lastUsedAt ? r.lastUsedAt.toISOString() : null,
       revokedAt: r.revokedAt ? r.revokedAt.toISOString() : null,

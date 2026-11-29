@@ -10,6 +10,13 @@ import type { MemoryStore } from "../../../shared/memory-store";
 import type { RecordsRepository } from "../domain/records.port";
 
 function matchesBase(r: StrutRecord, q: RecordsQuery): boolean {
+  if (
+    q.workspaceId &&
+    q.workspaceId !== "all" &&
+    r.workspaceId !== q.workspaceId
+  ) {
+    return false;
+  }
   if (q.search) {
     const s = q.search.toLowerCase();
     const hay = `${r.code} ${r.title} ${r.ownerName}`.toLowerCase();
@@ -123,6 +130,7 @@ export class MemoryRecordsRepository implements RecordsRepository {
     const now = new Date().toISOString();
     const rec: StrutRecord = {
       id: `rec_${crypto.randomUUID().slice(0, 8)}`,
+      workspaceId: input.workspaceId ?? "ws_core",
       code: `STR-${String(this.store.recordSeq).padStart(4, "0")}`,
       title: input.title,
       status: input.status,

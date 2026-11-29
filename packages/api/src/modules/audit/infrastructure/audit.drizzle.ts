@@ -2,6 +2,7 @@ import type { AuditLogEntry, AuditQuery } from "@strut/core";
 import type { StrutDb } from "@strut/db";
 import { auditLogs } from "@strut/db/schema";
 import { and, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
+import { escapeLike } from "../../../lib/sql-helpers";
 import type { AuditAppendInput, AuditRepository } from "../domain/audit.port";
 
 export class DrizzleAuditRepository implements AuditRepository {
@@ -26,7 +27,7 @@ export class DrizzleAuditRepository implements AuditRepository {
       );
     }
     if (query.search) {
-      const pattern = `%${query.search}%`;
+      const pattern = `%${escapeLike(query.search)}%`;
       conds.push(
         or(
           ilike(auditLogs.actorEmail, pattern),
@@ -36,17 +37,19 @@ export class DrizzleAuditRepository implements AuditRepository {
       );
     }
     const where = conds.length > 0 ? and(...conds) : undefined;
-    const rows = await this.db
-      .select()
-      .from(auditLogs)
-      .where(where)
-      .orderBy(desc(auditLogs.createdAt))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-    const [cnt] = await this.db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(auditLogs)
-      .where(where);
+    const [rows, [cnt]] = await Promise.all([
+      this.db
+        .select()
+        .from(auditLogs)
+        .where(where)
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(auditLogs)
+        .where(where),
+    ]);
     return {
       items: rows.map((r) => ({
         ...r,

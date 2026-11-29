@@ -88,6 +88,7 @@ export type RecordsQuery = z.infer<typeof RecordsQuerySchema>;
 
 export const StrutRecordSchema = z.object({
   id: z.string(),
+  workspaceId: z.string().default("ws_core"),
   code: z.string(),
   title: z.string(),
   status: RecordStatusSchema,
@@ -106,6 +107,7 @@ export const StrutRecordSchema = z.object({
 export type StrutRecord = z.infer<typeof StrutRecordSchema>;
 
 export const CreateRecordInputSchema = z.object({
+  workspaceId: z.string().default("ws_core"),
   title: z.string().trim().min(2).max(160),
   status: RecordStatusSchema.default("draft"),
   priority: RecordPrioritySchema.default("medium"),

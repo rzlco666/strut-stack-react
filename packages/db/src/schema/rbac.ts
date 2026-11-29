@@ -1,5 +1,6 @@
 import {
   boolean,
+  index,
   pgTable,
   primaryKey,
   text,
@@ -56,7 +57,10 @@ export const userGroups = pgTable(
       .notNull()
       .references(() => groups.id, { onDelete: "cascade" }),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.groupId] })],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.groupId] }),
+    index("user_groups_group_idx").on(t.groupId),
+  ],
 );
 
 export const userRoles = pgTable(
@@ -69,7 +73,10 @@ export const userRoles = pgTable(
       .notNull()
       .references(() => roles.id, { onDelete: "cascade" }),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.roleId] })],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.roleId] }),
+    index("user_roles_role_idx").on(t.roleId),
+  ],
 );
 
 export const groupRoles = pgTable(
@@ -82,5 +89,8 @@ export const groupRoles = pgTable(
       .notNull()
       .references(() => roles.id, { onDelete: "cascade" }),
   },
-  (t) => [primaryKey({ columns: [t.groupId, t.roleId] })],
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.roleId] }),
+    index("group_roles_role_idx").on(t.roleId),
+  ],
 );

@@ -4,6 +4,7 @@ import {
   and,
   asc,
   desc,
+  eq,
   gte,
   ilike,
   inArray,
@@ -11,11 +12,15 @@ import {
   or,
   type SQL,
 } from "drizzle-orm";
+import { escapeLike } from "../../../lib/sql-helpers";
 
 export function buildBaseConditions(q: RecordsQuery): SQL[] {
   const conds: SQL[] = [];
+  if (q.workspaceId && q.workspaceId !== "all") {
+    conds.push(eq(records.workspaceId, q.workspaceId));
+  }
   if (q.search) {
-    const p = `%${q.search}%`;
+    const p = `%${escapeLike(q.search)}%`;
     const searchCond = or(
       ilike(records.code, p),
       ilike(records.title, p),

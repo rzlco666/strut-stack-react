@@ -44,3 +44,9 @@ export type UpdateRoleInput = z.infer<typeof UpdateRoleInputSchema>;
 export const UpdateRolePermissionsInputSchema = z.object({
   permissions: z.array(z.string()).max(100),
 });
+
+export const SimulateRbacInputSchema = z.object({
+  userId: z.string().min(1),
+  permission: z.string().min(1),
+});
+export type SimulateRbacInput = z.infer<typeof SimulateRbacInputSchema>;

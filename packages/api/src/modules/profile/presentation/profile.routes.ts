@@ -7,9 +7,9 @@ import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
 import { createSimpleRateLimit } from "../../../lib/middleware";
 import { validate } from "../../../lib/validate";
-import type { ProfileRepository } from "../infrastructure/profile.memory";
+import type { ProfileService } from "../application/profile.service";
 
-export function createProfileRoutes(repo: ProfileRepository) {
+export function createProfileRoutes(service: ProfileService) {
   const app = new Hono<AuthEnv>();
   const passwordRateLimit = createSimpleRateLimit({
     windowMs: 60_000,
@@ -22,12 +22,8 @@ export function createProfileRoutes(repo: ProfileRepository) {
     requirePermission("profile:manage"),
     validate("json", UpdateProfileInputSchema),
     async (c) => {
-      const body = c.req.valid("json");
       return c.json(
-        await repo.updateName(c.get("authUser").id, body.name, {
-          department: body.department,
-          jobTitle: body.jobTitle,
-        }),
+        await service.updateProfile(c.get("authUser").id, c.req.valid("json")),
       );
     },
   );
@@ -40,7 +36,7 @@ export function createProfileRoutes(repo: ProfileRepository) {
     async (c) => {
       const { currentPassword, newPassword } = c.req.valid("json");
       const u = c.get("authUser");
-      await repo.changePassword(
+      await service.changePassword(
         u.id,
         currentPassword,
         newPassword,
@@ -52,21 +48,21 @@ export function createProfileRoutes(repo: ProfileRepository) {
 
   app.get("/sessions", requirePermission("profile:manage"), async (c) => {
     const u = c.get("authUser");
-    return c.json(await repo.listSessions(u.id, u.sessionId));
+    return c.json(await service.listSessions(u.id, u.sessionId));
   });
 
   app.delete(
     "/sessions/:id",
     requirePermission("profile:manage"),
     async (c) => {
-      await repo.revokeSession(c.get("authUser").id, c.req.param("id"));
+      await service.revokeSession(c.get("authUser").id, c.req.param("id"));
       return c.json({ success: true });
     },
   );
 
   app.delete("/sessions", requirePermission("profile:manage"), async (c) => {
     const u = c.get("authUser");
-    await repo.revokeOtherSessions(u.id, u.sessionId);
+    await service.revokeOtherSessions(u.id, u.sessionId);
     return c.json({ success: true });
   });
 
@@ -74,7 +70,7 @@ export function createProfileRoutes(repo: ProfileRepository) {
     "/notification-prefs",
     requirePermission("profile:manage"),
     async (c) => {
-      return c.json(await repo.getNotificationPrefs(c.get("authUser").id));
+      return c.json(await service.getNotificationPrefs(c.get("authUser").id));
     },
   );
 
@@ -84,7 +80,7 @@ export function createProfileRoutes(repo: ProfileRepository) {
     validate("json", UpdateNotificationPrefsInputSchema),
     async (c) => {
       return c.json(
-        await repo.updateNotificationPrefs(
+        await service.updateNotificationPrefs(
           c.get("authUser").id,
           c.req.valid("json"),
         ),

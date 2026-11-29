@@ -1,7 +1,7 @@
 import type { NotificationItem } from "@strut/core";
 import type { StrutDb } from "@strut/db";
 import { notifications } from "@strut/db/schema";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { NotificationsRepository } from "../domain/notifications.port";
 
 export class DrizzleNotificationsRepository implements NotificationsRepository {
@@ -51,7 +51,6 @@ export class DrizzleNotificationsRepository implements NotificationsRepository {
   }
 
   async clearRead(userId: string): Promise<void> {
-    const { isNotNull } = await import("drizzle-orm");
     await this.db
       .delete(notifications)
       .where(

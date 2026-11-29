@@ -15,8 +15,8 @@ import type {
   AuthContextUser,
   NotificationDispatcher,
 } from "../../../shared/ports";
-import type { GroupsRepository } from "../../groups/infrastructure/groups.memory";
-import type { RbacRepository } from "../../rbac/infrastructure/rbac.memory";
+import type { GroupsRepository } from "../../groups/domain/groups.port";
+import type { RbacRepository } from "../../rbac/domain/rbac.port";
 import type { UsersRepository } from "../domain/users.port";
 
 export class UsersService {
@@ -150,21 +150,34 @@ export class UsersService {
     }
     const updated = await this.repo.assignRoles(id, roleIds);
     if (!updated) throw new Error("Failed to assign roles");
-    await this.audit.log({
-      actorId: actor.id,
-      actorEmail: actor.email,
-      action: "users.assignRoles",
-      resource: "users",
-      targetId: id,
-      metadata: { roleIds },
-    });
-    await this.notifications.dispatch({
-      userId: id,
-      titleKey: "notifications.rolesUpdated",
-      bodyParams: { count: roleIds.length },
-      type: "security",
-    });
+    await Promise.all([
+      this.audit.log({
+        actorId: actor.id,
+        actorEmail: actor.email,
+        action: "users.assignRoles",
+        resource: "users",
+        targetId: id,
+        metadata: { roleIds },
+      }),
+      this.notifications.dispatch({
+        userId: id,
+        titleKey: "notifications.rolesUpdated",
+        bodyParams: { count: roleIds.length },
+        type: "security",
+      }),
+    ]);
     return updated;
+  }
+
+  async bulkSetStatus(
+    actor: AuthContextUser,
+    ids: string[],
+    status: UserStatus,
+  ) {
+    for (const id of ids) {
+      await this.setStatus(actor, id, status);
+    }
+    return { affected: ids.length };
   }
 
   async assignGroups(actor: AuthContextUser, id: string, groupIds: string[]) {

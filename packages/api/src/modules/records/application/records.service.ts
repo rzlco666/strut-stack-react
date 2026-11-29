@@ -130,20 +130,22 @@ export class RecordsService {
       );
     }
     const affected = await this.repo.bulk(input);
-    await this.audit.log({
-      actorId: actor.id,
-      actorEmail: actor.email,
-      action: `records.bulk.${input.action}`,
-      resource: "records",
-      targetId: null,
-      metadata: { ids: input.ids, affected, status: input.status },
-    });
-    await this.notifications.dispatch({
-      userId: actor.id,
-      titleKey: "notifications.recordsBulk",
-      bodyParams: { action: input.action, count: affected },
-      type: "info",
-    });
+    await Promise.all([
+      this.audit.log({
+        actorId: actor.id,
+        actorEmail: actor.email,
+        action: `records.bulk.${input.action}`,
+        resource: "records",
+        targetId: null,
+        metadata: { ids: input.ids, affected, status: input.status },
+      }),
+      this.notifications.dispatch({
+        userId: actor.id,
+        titleKey: "notifications.recordsBulk",
+        bodyParams: { action: input.action, count: affected },
+        type: "info",
+      }),
+    ]);
     return { affected };
   }
 }

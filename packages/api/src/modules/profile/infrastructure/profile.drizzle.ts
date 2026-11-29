@@ -10,9 +10,9 @@ import {
   session,
   user as userTable,
 } from "@strut/db/schema";
-import { and, eq, ne } from "drizzle-orm";
+import { and, desc, eq, gt, ne } from "drizzle-orm";
 import { AppError } from "../../../lib/errors";
-import type { ProfileRepository } from "./profile.memory";
+import type { ProfileRepository } from "../domain/profile.port";
 
 export class DrizzleProfileRepository implements ProfileRepository {
   constructor(private readonly db: StrutDb) {}
@@ -49,7 +49,7 @@ export class DrizzleProfileRepository implements ProfileRepository {
     currentSessionId?: string,
   ) {
     const [acc] = await this.db
-      .select()
+      .select({ id: account.id, password: account.password })
       .from(account)
       .where(
         and(eq(account.userId, userId), eq(account.providerId, "credential")),
@@ -72,9 +72,17 @@ export class DrizzleProfileRepository implements ProfileRepository {
 
   async listSessions(userId: string, currentSessionId: string) {
     const rows = await this.db
-      .select()
+      .select({
+        id: session.id,
+        ipAddress: session.ipAddress,
+        userAgent: session.userAgent,
+        expiresAt: session.expiresAt,
+        createdAt: session.createdAt,
+      })
       .from(session)
-      .where(eq(session.userId, userId));
+      .where(and(eq(session.userId, userId), gt(session.expiresAt, new Date())))
+      .orderBy(desc(session.createdAt))
+      .limit(50);
     return rows.map((s) => ({
       id: s.id,
       ipAddress: s.ipAddress,

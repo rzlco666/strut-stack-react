@@ -80,7 +80,12 @@ export async function resolveDbUser(
     throw new AppError("UNAUTHORIZED", "Authentication required", 401);
   }
   const [u] = await db
-    .select()
+    .select({
+      id: userTable.id,
+      name: userTable.name,
+      email: userTable.email,
+      status: userTable.status,
+    })
     .from(userTable)
     .where(eq(userTable.id, session.user.id));
   if (!u) throw new AppError("UNAUTHORIZED", "Authentication required", 401);
@@ -91,16 +96,18 @@ export async function resolveDbUser(
       403,
     );
   }
-  const uRoles = await db
-    .select({ id: roles.id, slug: roles.slug, name: roles.name })
-    .from(userRoles)
-    .innerJoin(roles, eq(userRoles.roleId, roles.id))
-    .where(eq(userRoles.userId, u.id));
-  const uGroups = await db
-    .select({ id: groups.id, name: groups.name })
-    .from(userGroups)
-    .innerJoin(groups, eq(userGroups.groupId, groups.id))
-    .where(eq(userGroups.userId, u.id));
+  const [uRoles, uGroups] = await Promise.all([
+    db
+      .select({ id: roles.id, slug: roles.slug, name: roles.name })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(eq(userRoles.userId, u.id)),
+    db
+      .select({ id: groups.id, name: groups.name })
+      .from(userGroups)
+      .innerJoin(groups, eq(userGroups.groupId, groups.id))
+      .where(eq(userGroups.userId, u.id)),
+  ]);
 
   const directIds = uRoles.map((r) => r.id);
   const gIds = uGroups.map((g) => g.id);
