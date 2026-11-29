@@ -12,6 +12,15 @@
     },
     "dev": {
       "cache": false,
+      "passThroughEnv": [
+        "USE_MEMORY_REPO",
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "WEB_ORIGIN",
+        "PORT",
+        "NODE_ENV"
+      ],
       "persistent": true
     },
     "test": {

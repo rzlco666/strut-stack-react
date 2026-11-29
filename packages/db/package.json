@@ -20,7 +20,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "db:push": "drizzle-kit push",
-    "db:seed": "bun run src/seed.ts"
+    "db:push": "bun --env-file=../../.env run drizzle-kit push",
+    "db:seed": "bun --env-file=../../.env run src/seed.ts"
   }
 }
