@@ -17,7 +17,7 @@ import {
   ThemeSwitcher,
   useToast,
 } from "@strut/ui-web";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
 import { ForbiddenView, useHasPermission } from "../lib/permissions";
 import { usePreferences, useT } from "../lib/preferences";
@@ -52,8 +52,12 @@ export function ProfilePage() {
   const [newPassword, setNewPassword] = useState("");
   const [otpCode, setOtpCode] = useState("");
 
+  const hydratedRef = useRef(false);
+
   useEffect(() => {
-    if (me?.user.name) setName(me.user.name);
+    if (!me?.user.name || hydratedRef.current) return;
+    hydratedRef.current = true;
+    setName(me.user.name);
   }, [me?.user.name]);
 
   if (!canManage) return <ForbiddenView />;

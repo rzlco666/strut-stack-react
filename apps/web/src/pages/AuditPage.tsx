@@ -35,6 +35,7 @@ import { StateCard } from "../components/common/RouteFallbacks";
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
 import { ForbiddenView, useHasPermission } from "../lib/permissions";
 import { useT } from "../lib/preferences";
+import { useDebouncedValue } from "../lib/use-debounced-value";
 
 export function AuditPage() {
   const { t, locale, formatDate } = useT();
@@ -48,12 +49,14 @@ export function AuditPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [selected, setSelected] = useState<AuditLogEntry | null>(null);
+  const debouncedSearch = useDebouncedValue(search, 250);
+  const debouncedAction = useDebouncedValue(action, 250);
 
   const query = strutHooks.useAudit(
     {
-      search: search || undefined,
+      search: debouncedSearch || undefined,
       resource: resource === "all" ? undefined : resource,
-      action: action.trim() || undefined,
+      action: debouncedAction.trim() || undefined,
       dateFrom,
       dateTo,
       page,

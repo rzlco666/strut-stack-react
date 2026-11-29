@@ -94,7 +94,7 @@ function DashboardShellInner() {
 
   const recordsQuery = strutHooks.useRecords(
     { page: 1, pageSize: 10 },
-    { enabled: canReadRecords },
+    { enabled: paletteOpen && canReadRecords },
   );
   const notifsQuery = strutHooks.useNotifications({ enabled: canReadNotifs });
   const unreadCount = (notifsQuery.data ?? []).filter((n) => !n.readAt).length;

@@ -18,7 +18,7 @@ import {
   ThemeSwitcher,
   useToast,
 } from "@strut/ui-web";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { StateCard } from "../components/common/RouteFallbacks";
 import { ApiKeysSection } from "../components/settings/ApiKeysSection";
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
@@ -53,9 +53,12 @@ export function SettingsPage() {
   const [defaultSignupRoleId, setDefaultSignupRoleId] = useState("role_member");
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
+  const hydratedRef = useRef(false);
+
   useEffect(() => {
     const d = settingsQuery.data;
-    if (!d) return;
+    if (!d || hydratedRef.current) return;
+    hydratedRef.current = true;
     setAppName(d.appName);
     setTagline(d.tagline);
     setAllowPublicSignUp(d.allowPublicSignUp);
@@ -265,6 +268,7 @@ export function SettingsPage() {
                   setTagline(d.tagline);
                   setAllowPublicSignUp(d.allowPublicSignUp);
                   setDefaultSignupRoleId(d.defaultSignupRoleId);
+                  setMaintenanceMode(Boolean(d.maintenanceMode));
                 }}
               >
                 {t("common.reset")}

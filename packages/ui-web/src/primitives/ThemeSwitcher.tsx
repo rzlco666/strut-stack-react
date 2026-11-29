@@ -6,33 +6,7 @@ import {
   type GlassIntensity,
   type ThemeMode,
 } from "@strut/tokens";
-import { useEffect } from "react";
 import { cn } from "../foundation/cn";
-
-function applyThemeToDom(theme: ThemeMode) {
-  if (typeof document === "undefined") return;
-  const resolved =
-    theme === "system"
-      ? window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light"
-      : theme;
-  if (document.documentElement.getAttribute("data-theme") === resolved) return;
-  const run = () => {
-    document.documentElement.setAttribute("data-theme", resolved);
-  };
-  const doc = document as Document & {
-    startViewTransition?: (cb: () => void) => {
-      ready?: Promise<void>;
-      finished?: Promise<void>;
-    };
-  };
-  if (doc.startViewTransition) {
-    const vt = doc.startViewTransition(run);
-    vt?.ready?.catch(() => {});
-    vt?.finished?.catch(() => {});
-  } else run();
-}
 
 export interface ThemeSwitcherProps {
   value: ThemeMode;
@@ -45,15 +19,6 @@ export function ThemeSwitcher({
   onChange,
   className,
 }: ThemeSwitcherProps) {
-  useEffect(() => {
-    applyThemeToDom(value);
-    if (value !== "system" || typeof window === "undefined") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const listener = () => applyThemeToDom("system");
-    mq.addEventListener("change", listener);
-    return () => mq.removeEventListener("change", listener);
-  }, [value]);
-
   const modes: { value: ThemeMode; icon: typeof Sun; label: string }[] = [
     { value: "light", icon: Sun, label: "Light theme" },
     { value: "dark", icon: Moon, label: "Dark theme" },
@@ -102,12 +67,6 @@ export function AccentPicker({
   onChange,
   className,
 }: AccentPickerProps) {
-  useEffect(() => {
-    if (typeof document !== "undefined") {
-      document.documentElement.setAttribute("data-accent", value);
-    }
-  }, [value]);
-
   return (
     <div className={cn("inline-flex items-center gap-2.5", className)}>
       {ACCENTS.map((acc) => {

@@ -37,6 +37,7 @@ import {
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
 import { ForbiddenView, useHasPermission } from "../lib/permissions";
 import { useT } from "../lib/preferences";
+import { useDebouncedValue } from "../lib/use-debounced-value";
 
 export function UsersPage() {
   const { t, formatDate } = useT();
@@ -51,16 +52,18 @@ export function UsersPage() {
   const [detailUser, setDetailUser] = useState<UserSummary | null>(null);
   const [assignUser, setAssignUser] = useState<UserSummary | null>(null);
   const [resetUser, setResetUser] = useState<UserSummary | null>(null);
+  const debouncedSearch = useDebouncedValue(search, 250);
 
   const usersQuery = strutHooks.useUsers(
     {
-      search: search || undefined,
+      search: debouncedSearch || undefined,
       status: status === "all" ? undefined : status,
     },
     { enabled: canRead },
   );
-  const rbacQuery = strutHooks.useRbac({ enabled: canManage });
-  const groupsQuery = strutHooks.useGroups({ enabled: canManage });
+  const needAssignData = canManage && (formOpen || Boolean(assignUser));
+  const rbacQuery = strutHooks.useRbac({ enabled: needAssignData });
+  const groupsQuery = strutHooks.useGroups({ enabled: needAssignData });
   const statusMut = strutHooks.useUpdateUserStatus();
 
   if (!canRead) return <ForbiddenView />;

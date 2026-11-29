@@ -58,6 +58,11 @@ export function RecordsPage() {
     clear?: () => void;
   } | null>(null);
 
+  const sorting = useMemo(
+    () => apiToSorting(search.sort ?? ["createdAt.desc"]),
+    [search.sort],
+  );
+
   const setSearch = (patch: Partial<RecordsQuery>, resetPage = false) => {
     navigate({
       search: (prev: Partial<RecordsQuery>) => ({
@@ -67,6 +72,8 @@ export function RecordsPage() {
       }),
     });
   };
+
+  const { mutate: updateRecord } = updateMut;
 
   const columns = useMemo(
     () =>
@@ -81,7 +88,7 @@ export function RecordsPage() {
           setSheetOpen(true);
         },
         onArchive: (r) => {
-          updateMut.mutate(
+          updateRecord(
             { id: r.id, input: { status: "archived" } },
             {
               onSuccess: () => toast({ title: t("common.updated") }),
@@ -95,7 +102,15 @@ export function RecordsPage() {
         },
         onDelete: (r) => setDeleteTarget({ ids: [r.id] }),
       }),
-    [t, formatCurrencyUSD, formatDate, canUpdate, canDelete, updateMut, toast],
+    [
+      t,
+      formatCurrencyUSD,
+      formatDate,
+      canUpdate,
+      canDelete,
+      updateRecord,
+      toast,
+    ],
   );
 
   if (!canRead) return <ForbiddenView />;
@@ -303,7 +318,7 @@ export function RecordsPage() {
           locale={locale}
           search={search.search ?? ""}
           onSearchChange={(v) => setSearch({ search: v || undefined }, true)}
-          sorting={apiToSorting(search.sort ?? ["createdAt.desc"])}
+          sorting={sorting}
           onSortingChange={(s) => setSearch({ sort: sortingToApi(s) })}
           onPageChange={(page) => setSearch({ page })}
           onPageSizeChange={(pageSize) =>

@@ -10,7 +10,7 @@ import {
   useToast,
 } from "@strut/ui-web";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { useActionState, useState } from "react";
 import { LoginShowcasePanel } from "../components/auth/LoginShowcasePanel";
 import { LoginSocialRow } from "../components/auth/LoginSocialRow";
 import { queryClient, strutHooks } from "../lib/api-client";
@@ -34,8 +34,8 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const [quickPending, setQuickPending] = useState(false);
 
   const activeTab = allowSignUp ? tab : "signin";
 
@@ -45,9 +45,41 @@ function LoginForm() {
     await navigate({ to: "/dashboard" });
   };
 
+  const [actionError, formAction, isActionPending] = useActionState<
+    string | null,
+    FormData
+  >(async () => {
+    setQuickError(null);
+    try {
+      const res =
+        activeTab === "signin"
+          ? await authClient.signIn.email({ email, password })
+          : await authClient.signUp.email({ name, email, password });
+      if (res.error) {
+        const code = extractAuthErrorCode(res.error);
+        const msg = t(`error.${code}` as Parameters<typeof t>[0]);
+        toast({ title: t("common.errorTitle"), description: msg });
+        return msg;
+      }
+      await completeAuth(
+        activeTab === "signin"
+          ? t("auth.welcomeBack")
+          : t("auth.accountCreated"),
+      );
+      return null;
+    } catch {
+      const msg = t("error.INTERNAL_ERROR");
+      toast({ title: t("common.errorTitle"), description: msg });
+      return msg;
+    }
+  }, null);
+
+  const pending = isActionPending || quickPending;
+  const error = actionError ?? quickError;
+
   const signInWith = async (targetEmail: string, targetPassword: string) => {
-    setError(null);
-    setPending(true);
+    setQuickError(null);
+    setQuickPending(true);
     try {
       const res = await authClient.signIn.email({
         email: targetEmail,
@@ -56,36 +88,17 @@ function LoginForm() {
       if (res.error) {
         const code = extractAuthErrorCode(res.error);
         const msg = t(`error.${code}` as Parameters<typeof t>[0]);
-        setError(msg);
+        setQuickError(msg);
         toast({ title: t("common.errorTitle"), description: msg });
         return;
       }
       await completeAuth(t("auth.welcomeBack"));
+    } catch {
+      const msg = t("error.INTERNAL_ERROR");
+      setQuickError(msg);
+      toast({ title: t("common.errorTitle"), description: msg });
     } finally {
-      setPending(false);
-    }
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (activeTab === "signin") {
-      await signInWith(email, password);
-      return;
-    }
-    setError(null);
-    setPending(true);
-    try {
-      const res = await authClient.signUp.email({ name, email, password });
-      if (res.error) {
-        const code = extractAuthErrorCode(res.error);
-        const msg = t(`error.${code}` as Parameters<typeof t>[0]);
-        setError(msg);
-        toast({ title: t("common.errorTitle"), description: msg });
-        return;
-      }
-      await completeAuth(t("auth.accountCreated"));
-    } finally {
-      setPending(false);
+      setQuickPending(false);
     }
   };
 
@@ -127,7 +140,7 @@ function LoginForm() {
                 value={activeTab}
                 onChange={(v) => {
                   setTab(v);
-                  setError(null);
+                  setQuickError(null);
                 }}
                 options={[
                   { value: "signin", label: t("auth.signIn") },
@@ -152,7 +165,7 @@ function LoginForm() {
             <span className="h-px flex-1 bg-border-hairline" />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form action={formAction} className="space-y-3.5">
             {activeTab === "signup" ? (
               <div>
                 <label
