@@ -191,6 +191,7 @@ export function RbacPage() {
                   ) : null}
                 </div>
                 <PermissionMatrix
+                  key={activeRole.id}
                   role={activeRole}
                   permissions={rbacQuery.data?.permissions ?? []}
                   canManage={canManage}

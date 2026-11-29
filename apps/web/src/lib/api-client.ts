@@ -3,16 +3,18 @@ import {
   type ApiError,
   type AppSettings,
   type AuditQuery,
-  createStrutHooks,
   err,
   ok,
   type RecordsQuery,
-  type RequestOpts,
   type Result,
-  type StrutApiClient,
   type TranslationKey,
   type UsersQuery,
 } from "@strut/core";
+import {
+  createStrutHooks,
+  type RequestOpts,
+  type StrutApiClient,
+} from "@strut/core/hooks";
 import { QueryClient } from "@tanstack/react-query";
 import type { hc } from "hono/client";
 

@@ -2,7 +2,9 @@ import type { CommandItem } from "@strut/ui-web";
 import { lazy, Suspense, useEffect, useRef } from "react";
 
 const CommandPalette = lazy(() =>
-  import("@strut/ui-web").then((m) => ({ default: m.CommandPalette })),
+  import("@strut/ui-web/command-palette").then((m) => ({
+    default: m.CommandPalette,
+  })),
 );
 
 export function LazyCommandPalette({

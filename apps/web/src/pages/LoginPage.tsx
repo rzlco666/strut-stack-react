@@ -1,5 +1,5 @@
 import { Eye, EyeSlash } from "@gravity-ui/icons";
-import { strutKeys } from "@strut/core";
+import { strutKeys } from "@strut/core/hooks";
 import {
   Button,
   Input,
@@ -7,7 +7,6 @@ import {
   SegmentedControl,
   StrutLogo,
   ThemeSwitcher,
-  ToastProvider,
   useToast,
 } from "@strut/ui-web";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -19,11 +18,7 @@ import { authClient, extractAuthErrorCode } from "../lib/auth-client";
 import { usePreferences, useT } from "../lib/preferences";
 
 export function LoginPage() {
-  return (
-    <ToastProvider>
-      <LoginForm />
-    </ToastProvider>
-  );
+  return <LoginForm />;
 }
 
 function LoginForm() {

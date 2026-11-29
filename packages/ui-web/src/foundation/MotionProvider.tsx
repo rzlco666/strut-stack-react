@@ -3,7 +3,7 @@ import { LazyMotion, MotionConfig } from "motion/react";
 import type { ReactNode } from "react";
 
 const loadFeatures = () =>
-  import("motion/react").then((mod) => mod.domAnimation);
+  import("./motion-features").then((mod) => mod.default);
 
 export interface MotionProviderProps {
   children: ReactNode;

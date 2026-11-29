@@ -46,12 +46,6 @@ export default defineConfig({
           ) {
             return "vendor-query";
           }
-          if (
-            id.includes("node_modules/motion") ||
-            id.includes("node_modules/framer-motion")
-          ) {
-            return "vendor-motion";
-          }
           return undefined;
         },
       },

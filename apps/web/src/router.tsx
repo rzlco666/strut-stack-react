@@ -1,4 +1,4 @@
-import { strutKeys } from "@strut/core";
+import { strutKeys } from "@strut/core/hooks";
 import { MotionProvider, ToastProvider } from "@strut/ui-web";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -16,7 +16,6 @@ import {
 import { queryClient, strutApiClient } from "./lib/api-client";
 import { PreferencesProvider } from "./lib/preferences";
 import { parseRecordsSearch } from "./lib/records-search";
-import { LandingPage } from "./pages/LandingPage";
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -42,7 +41,10 @@ const rootRoute = createRootRoute({
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: LandingPage,
+  component: lazyRouteComponent(
+    () => import("./pages/LandingPage"),
+    "LandingPage",
+  ),
 });
 
 const loginRoute = createRoute({

@@ -6,6 +6,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./command-palette": "./src/primitives/CommandPalette.tsx",
+    "./data-table": "./src/data-table/DataTable.tsx",
     "./catalog.json": "./catalog.json"
   },
   "dependencies": {

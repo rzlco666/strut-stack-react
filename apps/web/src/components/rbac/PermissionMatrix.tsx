@@ -12,7 +12,7 @@ import {
   SearchInput,
   useToast,
 } from "@strut/ui-web";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { resolveErrorMessage, strutHooks } from "../../lib/api-client";
 import { useT } from "../../lib/preferences";
 
@@ -30,10 +30,6 @@ export function PermissionMatrix({
   const updatePerms = strutHooks.useUpdateRolePermissions();
   const [selected, setSelected] = useState<string[]>(role.permissions);
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    setSelected(role.permissions);
-  }, [role]);
 
   const hasWildcard = selected.includes(WILDCARD_PERMISSION);
   const filtered = permissions.filter((p) =>

@@ -29,7 +29,6 @@ import {
   Popover,
   StrutLogo,
   ThemeSwitcher,
-  ToastProvider,
 } from "@strut/ui-web";
 import {
   Link,
@@ -47,11 +46,9 @@ import { NAV_SECTIONS } from "./nav-config";
 
 export function DashboardShell() {
   return (
-    <ToastProvider>
-      <RolePreviewProvider>
-        <DashboardShellInner />
-      </RolePreviewProvider>
-    </ToastProvider>
+    <RolePreviewProvider>
+      <DashboardShellInner />
+    </RolePreviewProvider>
   );
 }
 
