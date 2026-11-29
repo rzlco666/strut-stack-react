@@ -18,6 +18,9 @@
       },
       "style": {
         "noNonNullAssertion": "error"
+      },
+      "nursery": {
+        "useExhaustiveSwitchCases": "error"
       }
     }
   },

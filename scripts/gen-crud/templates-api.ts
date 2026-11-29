@@ -8,15 +8,17 @@ export function renderApiPort(spec: CrudSpec): string {
   ${pascal},
   ${pascal}ListResponse,
   ${pascal}Query,
+  Result,
   Update${pascal}Input,
 } from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 
 export interface ${pascal}Repository {
-  list(query: ${pascal}Query): Promise<${pascal}ListResponse>;
-  create(input: Create${pascal}Input): Promise<${pascal}>;
-  update(id: string, input: Update${pascal}Input): Promise<${pascal} | null>;
-  remove(id: string): Promise<boolean>;
-  bulk(input: Bulk${pascal}ActionInput): Promise<number>;
+  list(query: ${pascal}Query): Promise<Result<${pascal}ListResponse, DbError>>;
+  create(input: Create${pascal}Input): Promise<Result<${pascal}, DbError>>;
+  update(id: string, input: Update${pascal}Input): Promise<Result<${pascal} | null, DbError>>;
+  remove(id: string): Promise<Result<boolean, DbError>>;
+  bulk(input: Bulk${pascal}ActionInput): Promise<Result<number, DbError>>;
 }
 `;
 }
@@ -27,11 +29,12 @@ export function renderApiService(spec: CrudSpec): string {
   return `import {
   type Bulk${pascal}ActionInput,
   type Create${pascal}Input,
+  err,
   hasPermission,
+  ok,
   type ${pascal}Query,
   type Update${pascal}Input,
 } from "@strut/core";
-import { AppError } from "../../../lib/errors";
 import type { AuditLogger, AuthContextUser } from "../../../shared/ports";
 import type { ${pascal}Repository } from "../domain/${s}.port";
 
@@ -46,35 +49,42 @@ export class ${pascal}Service {
   }
 
   async create(actor: AuthContextUser, input: Create${pascal}Input) {
-    const created = await this.repo.create(input);
+    const res = await this.repo.create(input);
+    if (!res.ok) return res;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "${s}.create",
       resource: "${s}",
-      targetId: created.id,
+      targetId: res.data.id,
       metadata: {},
     });
-    return created;
+    return res;
   }
 
   async update(actor: AuthContextUser, id: string, input: Update${pascal}Input) {
-    const updated = await this.repo.update(id, input);
-    if (!updated) throw new AppError("NOT_FOUND", "${pascal} not found", 404);
+    const res = await this.repo.update(id, input);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "${pascal} not found" } as const);
+    }
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "${s}.update",
       resource: "${s}",
       targetId: id,
-      metadata: input as Record<string, unknown>,
+      metadata: { ...input },
     });
-    return updated;
+    return ok(res.data);
   }
 
   async remove(actor: AuthContextUser, id: string) {
-    const ok = await this.repo.remove(id);
-    if (!ok) throw new AppError("NOT_FOUND", "${pascal} not found", 404);
+    const res = await this.repo.remove(id);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "${pascal} not found" } as const);
+    }
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
@@ -83,23 +93,24 @@ export class ${pascal}Service {
       targetId: id,
       metadata: {},
     });
-    return { deleted: true };
+    return ok({ deleted: true });
   }
 
   async bulk(actor: AuthContextUser, input: Bulk${pascal}ActionInput) {
     if (!hasPermission(actor.permissions, "${s}:delete")) {
-      throw new AppError("FORBIDDEN", "Permission denied", 403);
+      return err({ type: "FORBIDDEN", message: "Permission denied" } as const);
     }
-    const affected = await this.repo.bulk(input);
+    const res = await this.repo.bulk(input);
+    if (!res.ok) return res;
     await this.audit.log({
       actorId: actor.id,
       actorEmail: actor.email,
       action: "${s}.bulk.delete",
       resource: "${s}",
       targetId: null,
-      metadata: { ids: input.ids, affected },
+      metadata: { ids: input.ids, affected: res.data },
     });
-    return { affected };
+    return ok({ affected: res.data });
   }
 }
 `;
@@ -108,8 +119,7 @@ export class ${pascal}Service {
 export function renderApiRoutes(spec: CrudSpec): string {
   const pascal = slugToPascal(spec.slug);
   const s = spec.slug;
-  return `import { zValidator } from "@hono/zod-validator";
-import {
+  return `import {
   Bulk${pascal}ActionInputSchema,
   Create${pascal}InputSchema,
   ${pascal}QuerySchema,
@@ -117,35 +127,27 @@ import {
 } from "@strut/core";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
+import { respondResult } from "../../../lib/respond";
+import { validate } from "../../../lib/validate";
 import type { ${pascal}Service } from "../application/${s}.service";
 
 export function create${pascal}Routes(service: ${pascal}Service) {
-  const app = new Hono<AuthEnv>();
-
-  app.get("/", requirePermission("${s}:read"), async (c) => {
-    const query = ${pascal}QuerySchema.parse(c.req.query());
-    return c.json(await service.list(query));
-  });
-
-  app.post("/", requirePermission("${s}:create"), zValidator("json", Create${pascal}InputSchema), async (c) => {
-    const created = await service.create(c.get("authUser"), c.req.valid("json"));
-    return c.json(created, 201);
-  });
-
-  app.patch("/:id", requirePermission("${s}:update"), zValidator("json", Update${pascal}InputSchema), async (c) => {
-    const updated = await service.update(c.get("authUser"), c.req.param("id"), c.req.valid("json"));
-    return c.json(updated);
-  });
-
-  app.delete("/:id", requirePermission("${s}:delete"), async (c) => {
-    return c.json(await service.remove(c.get("authUser"), c.req.param("id")));
-  });
-
-  app.post("/bulk", requirePermission("${s}:delete"), zValidator("json", Bulk${pascal}ActionInputSchema), async (c) => {
-    return c.json(await service.bulk(c.get("authUser"), c.req.valid("json")));
-  });
-
-  return app;
+  return new Hono<AuthEnv>()
+    .get("/", requirePermission("${s}:read"), validate("query", ${pascal}QuerySchema), async (c) => {
+      return respondResult(c, await service.list(c.req.valid("query")));
+    })
+    .post("/", requirePermission("${s}:create"), validate("json", Create${pascal}InputSchema), async (c) => {
+      return respondResult(c, await service.create(c.get("authUser"), c.req.valid("json")), 201);
+    })
+    .patch("/:id", requirePermission("${s}:update"), validate("json", Update${pascal}InputSchema), async (c) => {
+      return respondResult(c, await service.update(c.get("authUser"), c.req.param("id"), c.req.valid("json")));
+    })
+    .delete("/:id", requirePermission("${s}:delete"), async (c) => {
+      return respondResult(c, await service.remove(c.get("authUser"), c.req.param("id")));
+    })
+    .post("/bulk", requirePermission("${s}:delete"), validate("json", Bulk${pascal}ActionInputSchema), async (c) => {
+      return respondResult(c, await service.bulk(c.get("authUser"), c.req.valid("json")));
+    });
 }
 `;
 }
