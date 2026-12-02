@@ -1,4 +1,9 @@
-import type { AuditLogEntry, NotificationItem, Result } from "@strut/core";
+import type {
+  AuditLogEntry,
+  NotificationItem,
+  Result,
+  WorkspaceMembershipSummary,
+} from "@strut/core";
 import type { DbError } from "../lib/domain-error";
 
 export interface AuthContextUser {
@@ -6,6 +11,10 @@ export interface AuthContextUser {
   name: string;
   email: string;
   status: "active" | "suspended";
+  isPlatformAdmin: boolean;
+  activeWorkspaceId: string;
+  activeWorkspace: WorkspaceMembershipSummary;
+  workspaces: WorkspaceMembershipSummary[];
   roles: { id: string; slug: string; name: string }[];
   groups: { id: string; name: string }[];
   effectiveRoleIds?: string[];
@@ -15,7 +24,11 @@ export interface AuthContextUser {
 
 export interface AuditLogger {
   log(
-    entry: Omit<AuditLogEntry, "id" | "createdAt" | "severity"> & {
+    entry: Omit<
+      AuditLogEntry,
+      "id" | "createdAt" | "severity" | "workspaceId"
+    > & {
+      workspaceId?: string;
       severity?: AuditLogEntry["severity"];
     },
   ): Promise<Result<void, DbError>>;
@@ -23,6 +36,11 @@ export interface AuditLogger {
 
 export interface NotificationDispatcher {
   dispatch(
-    input: Omit<NotificationItem, "id" | "readAt" | "createdAt">,
+    input: Omit<
+      NotificationItem,
+      "id" | "readAt" | "createdAt" | "workspaceId"
+    > & {
+      workspaceId?: string;
+    },
   ): Promise<Result<void, DbError>>;
 }

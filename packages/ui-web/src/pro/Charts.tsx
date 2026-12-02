@@ -263,7 +263,12 @@ export function DonutChart({
   let offset = 0;
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-5", className)}>
+    <div
+      className={cn(
+        "@container flex flex-col items-center gap-4 @sm:flex-row",
+        className,
+      )}
+    >
       <div className="relative h-28 w-28 shrink-0">
         <svg
           viewBox="0 0 112 112"
@@ -308,7 +313,7 @@ export function DonutChart({
         </div>
       </div>
 
-      <div className="min-w-0 flex-1 space-y-2">
+      <div className="w-full min-w-0 flex-1 space-y-2">
         {data.map((item, idx) => {
           const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
           return (

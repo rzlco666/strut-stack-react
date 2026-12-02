@@ -21,7 +21,7 @@ export function PageHeader({
   return (
     <div className={cn("space-y-4", className)}>
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-page font-semibold tracking-[-0.02em] text-text-primary">
               {title}
@@ -35,7 +35,7 @@ export function PageHeader({
           ) : null}
         </div>
         {actions ? (
-          <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>*]:flex-1">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:w-full max-md:[&>*]:flex-1">
             {actions}
           </div>
         ) : null}

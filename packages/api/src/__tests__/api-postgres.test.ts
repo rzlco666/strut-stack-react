@@ -30,7 +30,7 @@ describe.skipIf(!runPg)("@strut/api live PostgreSQL 18 integration", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: "admin@strut.dev",
+        email: "platform.admin@strut.dev",
         password: "Admin123!",
       }),
     });
@@ -96,7 +96,7 @@ describe.skipIf(!runPg)("@strut/api live PostgreSQL 18 integration", () => {
     });
     expect(createRec.status).toBe(201);
     const created = (await createRec.json()) as { id: string; code: string };
-    expect(created.code).toMatch(/^STR-\d+$/);
+    expect(created.code).toMatch(/^ACM-\d+$/);
 
     const delRec = await app.request("/api/records/bulk", {
       method: "POST",
@@ -104,5 +104,41 @@ describe.skipIf(!runPg)("@strut/api live PostgreSQL 18 integration", () => {
       body: JSON.stringify({ ids: [created.id], action: "delete" }),
     });
     expect(delRec.status).toBe(200);
+  });
+
+  test("PostgreSQL native RLS enforces default-deny & tenant isolation for strut_app", async () => {
+    const { createDb } = await import("@strut/db");
+    const { records } = await import("@strut/db/schema");
+    const { sql } = await import("drizzle-orm");
+    const db = createDb(process.env.DATABASE_URL ?? "");
+
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE strut_app`);
+      const emptyRows = await tx.select({ id: records.id }).from(records);
+      expect(emptyRows.length).toBe(0);
+
+      await tx.execute(
+        sql`SELECT set_config('app.tenant_id', 'ws_acme', true)`,
+      );
+      const acmeRows = await tx
+        .select({ workspaceId: records.workspaceId })
+        .from(records);
+      expect(acmeRows.length).toBeGreaterThan(0);
+      expect(acmeRows.every((r) => r.workspaceId === "ws_acme")).toBe(true);
+
+      let rlsBlocked = false;
+      try {
+        await tx.insert(records).values({
+          id: "rec_rls_test",
+          workspaceId: "ws_nova",
+          code: "NOV-9999",
+          title: "Cross-tenant RLS probe",
+          ownerName: "Attacker",
+        });
+      } catch {
+        rlsBlocked = true;
+      }
+      expect(rlsBlocked).toBe(true);
+    });
   });
 });

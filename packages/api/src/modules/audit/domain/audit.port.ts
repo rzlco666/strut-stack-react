@@ -5,12 +5,17 @@ export type AuditAppendInput = Omit<
   AuditLogEntry,
   "id" | "createdAt" | "severity"
 > & {
+  workspaceId?: string;
   severity?: AuditLogEntry["severity"];
 };
 
 export interface AuditRepository {
   list(
+    workspaceId: string,
     query: AuditQuery,
   ): Promise<Result<{ items: AuditLogEntry[]; total: number }, DbError>>;
-  append(entry: AuditAppendInput): Promise<Result<void, DbError>>;
+  append(
+    workspaceId: string,
+    entry: AuditAppendInput,
+  ): Promise<Result<void, DbError>>;
 }

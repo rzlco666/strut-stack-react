@@ -14,124 +14,151 @@ export class MemoryWebhooksRepository implements WebhooksRepository {
   constructor(private readonly store: MemoryStore) {}
 
   async list(
-    workspaceId?: string,
+    workspaceId: string,
   ): Promise<Result<WebhookEndpointItem[], DbError>> {
     return ok(
-      this.store.webhooks.filter((w) =>
-        !workspaceId || workspaceId === "all"
-          ? true
-          : w.workspaceId === workspaceId,
-      ),
+      this.store.webhooks
+        .filter((w) => w.workspaceId === workspaceId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     );
   }
 
   async findById(
+    workspaceId: string,
     id: string,
   ): Promise<Result<WebhookEndpointItem | null, DbError>> {
-    return ok(this.store.webhooks.find((w) => w.id === id) ?? null);
+    return ok(
+      this.store.webhooks.find(
+        (w) => w.workspaceId === workspaceId && w.id === id,
+      ) ?? null,
+    );
+  }
+
+  async countEndpoints(workspaceId: string) {
+    return ok(
+      this.store.webhooks.filter((w) => w.workspaceId === workspaceId).length,
+    );
+  }
+
+  async getWebhookLimit(workspaceId: string) {
+    const ws = this.store.workspaces.find((w) => w.id === workspaceId);
+    return ok(ws?.webhookLimit ?? 20);
   }
 
   async create(
+    workspaceId: string,
     input: CreateWebhookInput,
     secret: string,
   ): Promise<Result<WebhookEndpointItem, DbError>> {
     const now = new Date().toISOString();
-    const created: WebhookEndpointItem = {
+    const item: WebhookEndpointItem = {
       id: `wh_${crypto.randomUUID().slice(0, 8)}`,
-      workspaceId: input.workspaceId,
+      workspaceId,
       name: input.name,
       url: input.url,
       secret,
-      events: input.events,
+      events: [...input.events],
       status: "active",
       description: input.description ?? null,
       lastDeliveryAt: null,
       createdAt: now,
       updatedAt: now,
     };
-    this.store.webhooks.unshift(created);
-    return ok(created);
+    this.store.webhooks.unshift(item);
+    return ok(item);
   }
 
   async update(
+    workspaceId: string,
     id: string,
     input: UpdateWebhookInput,
   ): Promise<Result<WebhookEndpointItem | null, DbError>> {
-    const idx = this.store.webhooks.findIndex((w) => w.id === id);
-    const current = idx >= 0 ? this.store.webhooks[idx] : undefined;
-    if (!current) return ok(null);
-    const updated = {
-      ...current,
-      workspaceId: input.workspaceId ?? current.workspaceId,
-      name: input.name ?? current.name,
-      url: input.url ?? current.url,
-      events: input.events ?? current.events,
-      status: input.status ?? current.status,
-      description:
-        input.description !== undefined
-          ? input.description
-          : current.description,
+    const idx = this.store.webhooks.findIndex(
+      (w) => w.workspaceId === workspaceId && w.id === id,
+    );
+    if (idx === -1) return ok(null);
+    const cur = this.store.webhooks[idx];
+    if (!cur) return ok(null);
+    const next: WebhookEndpointItem = {
+      ...cur,
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.url !== undefined ? { url: input.url } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+      ...(input.status !== undefined ? { status: input.status } : {}),
+      events: input.events ? [...input.events] : cur.events,
       updatedAt: new Date().toISOString(),
     };
-    this.store.webhooks[idx] = updated;
-    return ok(updated);
+    this.store.webhooks[idx] = next;
+    return ok(next);
   }
 
-  async remove(id: string): Promise<Result<void, DbError>> {
-    this.store.webhooks = this.store.webhooks.filter((w) => w.id !== id);
-    return ok(undefined);
+  async remove(
+    workspaceId: string,
+    id: string,
+  ): Promise<Result<boolean, DbError>> {
+    const before = this.store.webhooks.length;
+    this.store.webhooks = this.store.webhooks.filter(
+      (w) => !(w.workspaceId === workspaceId && w.id === id),
+    );
+    this.store.webhookDeliveries = this.store.webhookDeliveries.filter(
+      (d) => !(d.workspaceId === workspaceId && d.endpointId === id),
+    );
+    return ok(this.store.webhooks.length < before);
   }
 
   async rotateSecret(
+    workspaceId: string,
     id: string,
     secret: string,
   ): Promise<Result<WebhookEndpointItem | null, DbError>> {
-    const idx = this.store.webhooks.findIndex((w) => w.id === id);
-    const current = idx >= 0 ? this.store.webhooks[idx] : undefined;
-    if (!current) return ok(null);
-    const updated = { ...current, secret, updatedAt: new Date().toISOString() };
-    this.store.webhooks[idx] = updated;
-    return ok(updated);
+    const idx = this.store.webhooks.findIndex(
+      (w) => w.workspaceId === workspaceId && w.id === id,
+    );
+    if (idx === -1) return ok(null);
+    const cur = this.store.webhooks[idx];
+    if (!cur) return ok(null);
+    const next = { ...cur, secret, updatedAt: new Date().toISOString() };
+    this.store.webhooks[idx] = next;
+    return ok(next);
   }
 
   async listDeliveries(
+    workspaceId: string,
     endpointId: string,
   ): Promise<Result<WebhookDeliveryItem[], DbError>> {
     return ok(
       this.store.webhookDeliveries
-        .filter((d) => d.endpointId === endpointId)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, 100),
+        .filter(
+          (d) => d.workspaceId === workspaceId && d.endpointId === endpointId,
+        )
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     );
   }
 
   async findDeliveryById(
+    workspaceId: string,
     deliveryId: string,
   ): Promise<Result<WebhookDeliveryItem | null, DbError>> {
     return ok(
-      this.store.webhookDeliveries.find((d) => d.id === deliveryId) ?? null,
+      this.store.webhookDeliveries.find(
+        (d) => d.workspaceId === workspaceId && d.id === deliveryId,
+      ) ?? null,
     );
   }
 
   async recordDelivery(
+    workspaceId: string,
     delivery: WebhookDeliveryItem,
     updateEndpointLastDelivery: boolean,
   ): Promise<Result<void, DbError>> {
-    this.store.webhookDeliveries.unshift(delivery);
-    if (this.store.webhookDeliveries.length > 500) {
-      this.store.webhookDeliveries.length = 500;
-    }
+    this.store.webhookDeliveries.unshift({ ...delivery, workspaceId });
     if (updateEndpointLastDelivery) {
-      const idx = this.store.webhooks.findIndex(
-        (w) => w.id === delivery.endpointId,
+      const ep = this.store.webhooks.find(
+        (w) => w.workspaceId === workspaceId && w.id === delivery.endpointId,
       );
-      const current = idx >= 0 ? this.store.webhooks[idx] : undefined;
-      if (current) {
-        this.store.webhooks[idx] = {
-          ...current,
-          lastDeliveryAt: delivery.createdAt,
-        };
-      }
+      if (ep) ep.lastDeliveryAt = delivery.createdAt;
     }
     return ok(undefined);
   }

@@ -6,8 +6,11 @@ import {
   getPageRecipe,
   readDesignGuidelines,
   readTokens,
+  sanitizeToolText,
 } from "./data";
 import { loadUiCatalog, resolveWhitelistedUiFile } from "./paths";
+
+const MAX_SEARCH_RESULTS = 50;
 
 function jsonText(data: unknown) {
   return {
@@ -20,7 +23,7 @@ export function registerStrutTools(server: McpServer, root: string) {
     "get_design_guidelines",
     {
       description:
-        "Return Strut Stack Apple Glass, LazyMotion, Clean Architecture, i18n, and RBAC rules.",
+        "Return Strut Stack 4-layer tokens, anti-slop rules, Liquid Glass Optics, LazyMotion, Clean Architecture, i18n, and RBAC rules.",
       inputSchema: {},
     },
     async () => jsonText(readDesignGuidelines(root)),
@@ -30,7 +33,7 @@ export function registerStrutTools(server: McpServer, root: string) {
     "get_tokens",
     {
       description:
-        "Return semantic token names, 5 accents, concentric radii, and spring presets.",
+        "Return semantic token names, 5 theme presets, 11 accents, glass/radius/density/font scales, and spring presets.",
       inputSchema: {
         includeValues: z
           .boolean()
@@ -47,7 +50,7 @@ export function registerStrutTools(server: McpServer, root: string) {
     {
       description: "Search @strut/ui-web catalog.json by query or category.",
       inputSchema: {
-        query: z.string().optional(),
+        query: z.string().max(128).optional(),
         category: z
           .enum(["foundation", "primitive", "motion", "data-table"])
           .optional(),
@@ -56,21 +59,40 @@ export function registerStrutTools(server: McpServer, root: string) {
     async ({ query, category }) => {
       const catalog = loadUiCatalog(root);
       const q = query?.trim().toLowerCase();
-      const matches = catalog.components
+      const allMatches = catalog.components
         .filter((c) => !category || c.category === category)
         .filter(
           (c) =>
             !q ||
             c.name.toLowerCase().includes(q) ||
-            c.summary.toLowerCase().includes(q),
+            c.summary.toLowerCase().includes(q) ||
+            Boolean(c.group?.toLowerCase().includes(q)) ||
+            Boolean(c.replacesNative?.toLowerCase().includes(q)),
         )
-        .map(({ name, category: cat, summary, keyProps }) => ({
-          name,
-          category: cat,
-          summary,
-          keyProps,
-        }));
-      return jsonText({ count: matches.length, components: matches });
+        .map(
+          ({
+            name,
+            category: cat,
+            group,
+            replacesNative,
+            summary,
+            keyProps,
+          }) => ({
+            name,
+            category: cat,
+            ...(group ? { group } : {}),
+            ...(replacesNative ? { replacesNative } : {}),
+            summary,
+            keyProps,
+          }),
+        );
+      const truncated = allMatches.length > MAX_SEARCH_RESULTS;
+      const matches = allMatches.slice(0, MAX_SEARCH_RESULTS);
+      return jsonText({
+        count: allMatches.length,
+        truncated,
+        components: matches,
+      });
     },
   );
 
@@ -79,7 +101,7 @@ export function registerStrutTools(server: McpServer, root: string) {
     {
       description:
         "Get whitelisted @strut/ui-web component source code, import, usage, and rules.",
-      inputSchema: { componentName: z.string().min(1) },
+      inputSchema: { componentName: z.string().min(1).max(128) },
     },
     async ({ componentName }) => {
       const catalog = loadUiCatalog(root);
@@ -92,17 +114,21 @@ export function registerStrutTools(server: McpServer, root: string) {
           content: [
             {
               type: "text" as const,
-              text: `Component "${componentName}" is not in catalog.json.`,
+              text: `Component "${sanitizeToolText(componentName, 128)}" is not in catalog.json.`,
             },
           ],
         };
       }
       const fullPath = resolveWhitelistedUiFile(root, entry.filePath);
-      const source = readFileSync(fullPath, "utf8");
+      const source = sanitizeToolText(readFileSync(fullPath, "utf8"));
       return jsonText({
         name: entry.name,
         importStatement: `import { ${entry.name} } from "@strut/ui-web";`,
         filePath: entry.filePath,
+        ...(entry.group ? { group: entry.group } : {}),
+        ...(entry.replacesNative
+          ? { replacesNative: entry.replacesNative }
+          : {}),
         usage: entry.usage,
         rules: entry.rules,
         source,

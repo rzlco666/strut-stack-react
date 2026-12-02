@@ -42,12 +42,17 @@ export function SplitWorkspace({
   const showDocked = Boolean(inspector && inspectorOpen);
 
   return (
-    <div className={cn("flex min-w-0 items-start gap-5", className)}>
-      <div className="min-w-0 flex-1 space-y-5">{children}</div>
+    <div
+      className={cn(
+        "@container flex min-w-0 flex-col items-start gap-5 @3xl:flex-row",
+        className,
+      )}
+    >
+      <div className="w-full min-w-0 flex-1 space-y-5">{children}</div>
       {isDesktop && showDocked ? (
         <aside
           aria-label={inspectorTitle}
-          className="hidden xl:flex xl:w-[390px] xl:shrink-0 xl:flex-col tactile-card sticky top-20 max-h-[calc(100vh-6.5rem)] overflow-hidden"
+          className="flex w-full shrink-0 flex-col tactile-card @3xl:sticky @3xl:top-20 @3xl:w-[340px] @3xl:max-h-[calc(100vh-6.5rem)] overflow-hidden"
         >
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div className="min-w-0">

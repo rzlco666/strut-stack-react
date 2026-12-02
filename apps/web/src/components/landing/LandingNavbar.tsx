@@ -16,10 +16,15 @@ import { usePreferences, useT } from "../../lib/preferences";
 
 export interface LandingNavbarProps {
   appName: string;
+  isAuthenticated?: boolean;
   onOpenPalette: () => void;
 }
 
-export function LandingNavbar({ appName, onOpenPalette }: LandingNavbarProps) {
+export function LandingNavbar({
+  appName,
+  isAuthenticated = false,
+  onOpenPalette,
+}: LandingNavbarProps) {
   const { theme, setTheme, locale, setLocale } = usePreferences();
   const { t } = useT();
   const [scrolled, setScrolled] = useState(false);
@@ -133,12 +138,14 @@ export function LandingNavbar({ appName, onOpenPalette }: LandingNavbarProps) {
           >
             {locale === "en" ? "EN" : "ID"}
           </button>
-          <Link
-            to="/login"
-            className="hidden whitespace-nowrap px-2 text-body font-medium text-text-secondary transition-colors duration-150 ease-out-strong hover:text-text-primary sm:inline-flex"
-          >
-            {t("nav.signIn")}
-          </Link>
+          {!isAuthenticated ? (
+            <Link
+              to="/login"
+              className="hidden whitespace-nowrap px-2 text-body font-medium text-text-secondary transition-colors duration-150 ease-out-strong hover:text-text-primary sm:inline-flex"
+            >
+              {t("nav.signIn")}
+            </Link>
+          ) : null}
           <Link to="/dashboard">
             <Button variant="primary" size="sm">
               {t("landing.openDashboard")}

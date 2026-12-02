@@ -72,6 +72,17 @@ export function createAdminMutationHooks(client: StrutApiClient) {
           newPassword: string;
         }) => client.resetUserPassword(id, newPassword),
       }),
+    useRemoveUserMembership: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (id: string) => client.removeUserMembership(id),
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: ["strut", "users"] });
+          qc.invalidateQueries({ queryKey: strutKeys.groups });
+          qc.invalidateQueries({ queryKey: strutKeys.workspaces });
+        },
+      });
+    },
     useCreateGroup: () => {
       const qc = useQueryClient();
       return useMutation({

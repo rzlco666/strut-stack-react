@@ -18,8 +18,9 @@ import {
   SEED_GROUPS,
   SEED_PERMISSIONS,
   SEED_ROLES,
-  SEED_SETTINGS,
+  SEED_SETTINGS_BY_WORKSPACE,
   SEED_USERS,
+  SEED_WORKSPACE_MEMBERS,
 } from "@strut/db/seed-data";
 import {
   SEED_APPROVALS,
@@ -34,12 +35,21 @@ export interface MemoryUser {
   email: string;
   passwordHash: string;
   status: UserStatus;
+  isPlatformAdmin: boolean;
   department?: string | null;
   jobTitle?: string | null;
   createdAt: string;
 }
 
+export interface MemoryWorkspaceMember {
+  workspaceId: string;
+  userId: string;
+  status: UserStatus;
+  joinedAt: string;
+}
+
 export interface MemoryApiKey extends ApiKeyDto {
+  workspaceId: string;
   keyHash: string;
 }
 
@@ -47,6 +57,7 @@ export interface MemorySession {
   id: string;
   token: string;
   userId: string;
+  activeWorkspaceId: string | null;
   ipAddress: string | null;
   userAgent: string | null;
   expiresAt: string;
@@ -55,6 +66,7 @@ export interface MemorySession {
 
 export interface MemoryRole {
   id: string;
+  workspaceId: string;
   slug: string;
   name: string;
   description: string | null;
@@ -64,11 +76,32 @@ export interface MemoryRole {
 
 export interface MemoryGroup {
   id: string;
+  workspaceId: string;
   name: string;
   description: string | null;
   memberIds: string[];
   roleIds: string[];
   createdAt: string;
+}
+
+export interface MemoryRecordComment extends RecordComment {
+  workspaceId: string;
+}
+
+export interface MemorySavedView extends SavedView {
+  workspaceId: string;
+}
+
+export interface MemoryAuditLog extends AuditLogEntry {
+  workspaceId: string;
+}
+
+export interface MemoryNotification extends NotificationItem {
+  workspaceId: string;
+}
+
+export interface MemoryWebhookDelivery extends WebhookDeliveryItem {
+  workspaceId: string;
 }
 
 const cachedSeedHashes = new Map<string, string>();
@@ -85,16 +118,18 @@ function getSeedHash(plain: string): string {
 
 export class MemoryStore {
   users: MemoryUser[] = [];
+  workspaceMembers: MemoryWorkspaceMember[] = [];
   sessions: MemorySession[] = [];
   roles: MemoryRole[] = [];
   permissions = [...SEED_PERMISSIONS];
+  // Keyed by `${workspaceId}:${userId}`
   userRoles = new Map<string, Set<string>>();
   groups: MemoryGroup[] = [];
   records: StrutRecord[] = [];
-  recordComments: RecordComment[] = [];
-  savedViews: SavedView[] = [];
-  auditLogs: AuditLogEntry[] = [];
-  notifications: NotificationItem[] = [];
+  recordComments: MemoryRecordComment[] = [];
+  savedViews: MemorySavedView[] = [];
+  auditLogs: MemoryAuditLog[] = [];
+  notifications: MemoryNotification[] = [];
   notificationPrefs = new Map<string, NotificationPrefs>();
   apiKeys: MemoryApiKey[] = [];
   workspaces: Omit<
@@ -106,16 +141,25 @@ export class MemoryStore {
     ...w,
     events: [...w.events],
   }));
-  webhookDeliveries: WebhookDeliveryItem[] = SEED_WEBHOOK_DELIVERIES.map(
+  webhookDeliveries: MemoryWebhookDelivery[] = SEED_WEBHOOK_DELIVERIES.map(
     (d) => ({ ...d }),
   );
-  settings: AppSettings = { ...SEED_SETTINGS };
-  recordSeq = 60;
-  approvalSeq = 1006;
+  settingsByWorkspace = new Map<string, AppSettings>();
+  recordSeqByWs = new Map<string, number>([
+    ["ws_acme", 18],
+    ["ws_nova", 18],
+    ["ws_karya", 12],
+  ]);
+  approvalSeqByWs = new Map<string, number>([
+    ["ws_acme", 2],
+    ["ws_nova", 1],
+    ["ws_karya", 1],
+  ]);
 
   constructor() {
     this.roles = SEED_ROLES.map((r) => ({
       id: r.id,
+      workspaceId: r.workspaceId,
       slug: r.slug,
       name: r.name,
       description: r.description,
@@ -125,6 +169,7 @@ export class MemoryStore {
 
     this.groups = SEED_GROUPS.map((g) => ({
       id: g.id,
+      workspaceId: g.workspaceId,
       name: g.name,
       description: g.description,
       memberIds: [],
@@ -139,37 +184,69 @@ export class MemoryStore {
         email: u.email,
         passwordHash: getSeedHash(u.passwordPlain),
         status: u.status,
+        isPlatformAdmin: u.isPlatformAdmin,
         department: u.department,
         jobTitle: u.jobTitle,
         createdAt: "2026-11-01T00:00:00.000Z",
       });
-      this.userRoles.set(u.id, new Set(u.roleIds));
-      for (const gid of u.groupIds) {
-        this.groups.find((g) => g.id === gid)?.memberIds.push(u.id);
+    }
+
+    for (const m of SEED_WORKSPACE_MEMBERS) {
+      this.workspaceMembers.push({
+        workspaceId: m.workspaceId,
+        userId: m.userId,
+        status: m.status,
+        joinedAt: "2026-11-01T00:00:00.000Z",
+      });
+      this.userRoles.set(`${m.workspaceId}:${m.userId}`, new Set(m.roleIds));
+      for (const gid of m.groupIds) {
+        this.groups
+          .find((g) => g.id === gid && g.workspaceId === m.workspaceId)
+          ?.memberIds.push(m.userId);
       }
     }
 
+    for (const s of SEED_SETTINGS_BY_WORKSPACE) {
+      this.settingsByWorkspace.set(s.id, { ...s });
+    }
+
     this.records = buildSeedRecords();
-    this.auditLogs.push({
-      id: "aud_seed_1",
-      actorId: "usr_admin",
-      actorEmail: "admin@strut.dev",
-      action: "seed.init",
-      resource: "system",
-      targetId: "default",
-      severity: "info",
-      ipAddress: "127.0.0.1",
-      metadata: { count: this.records.length },
-      createdAt: "2026-11-01T00:00:00.000Z",
-    });
-    this.notifications.push({
-      id: "ntf_seed_1",
-      userId: "usr_admin",
-      titleKey: "notifications.welcome",
-      bodyParams: { appName: this.settings.appName },
-      type: "info",
-      readAt: null,
-      createdAt: "2026-11-01T00:00:00.000Z",
-    });
+    for (const ws of this.workspaces) {
+      this.auditLogs.push({
+        id: `aud_seed_${ws.id}`,
+        workspaceId: ws.id,
+        actorId: "usr_platform_admin",
+        actorEmail: "platform.admin@strut.dev",
+        action: "seed.init",
+        resource: "system",
+        targetId: ws.id,
+        severity: "info",
+        ipAddress: "127.0.0.1",
+        metadata: { workspace: ws.name },
+        createdAt: "2026-11-01T00:00:00.000Z",
+      });
+    }
+    this.notifications.push(
+      {
+        id: "ntf_seed_acme",
+        workspaceId: "ws_acme",
+        userId: "usr_multi_tenant",
+        titleKey: "notifications.welcome",
+        bodyParams: { appName: "Acme Logistics" },
+        type: "info",
+        readAt: null,
+        createdAt: "2026-11-01T00:00:00.000Z",
+      },
+      {
+        id: "ntf_seed_nova",
+        workspaceId: "ws_nova",
+        userId: "usr_multi_tenant",
+        titleKey: "notifications.welcome",
+        bodyParams: { appName: "Nova Fintech" },
+        type: "info",
+        readAt: null,
+        createdAt: "2026-11-01T00:00:00.000Z",
+      },
+    );
   }
 }

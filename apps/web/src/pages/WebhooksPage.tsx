@@ -16,16 +16,15 @@ import {
 import { type FormEvent, useState } from "react";
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
 import { ForbiddenView, useHasPermission } from "../lib/permissions";
-import { usePreferences, useT } from "../lib/preferences";
+import { useT } from "../lib/preferences";
 
 export function WebhooksPage() {
   const { t, formatDate } = useT();
   const { toast } = useToast();
-  const { activeWorkspaceId } = usePreferences();
   const canRead = useHasPermission("webhooks:read");
   const canManage = useHasPermission("webhooks:manage");
 
-  const query = strutHooks.useWebhooks(activeWorkspaceId, { enabled: canRead });
+  const query = strutHooks.useWebhooks(undefined, { enabled: canRead });
   const createMut = strutHooks.useCreateWebhook();
   const testMut = strutHooks.useSendTestWebhook();
   const rotateMut = strutHooks.useRotateWebhookSecret();
@@ -56,8 +55,7 @@ export function WebhooksPage() {
     e.preventDefault();
     createMut.mutate(
       {
-        workspaceId:
-          activeWorkspaceId === "all" ? "ws_core" : activeWorkspaceId,
+        workspaceId: "active",
         name,
         url,
         events: ["records.updated", "approvals.decided"],

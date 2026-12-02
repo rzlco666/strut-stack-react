@@ -1,5 +1,6 @@
 import type { UserStatus } from "@strut/core";
 import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { workspaces } from "./workspaces";
 
 export const user = pgTable(
   "user",
@@ -10,6 +11,7 @@ export const user = pgTable(
     emailVerified: boolean("email_verified").notNull().default(false),
     image: text("image"),
     status: text("status").$type<UserStatus>().notNull().default("active"),
+    isPlatformAdmin: boolean("is_platform_admin").notNull().default(false),
     department: text("department"),
     jobTitle: text("job_title"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -39,6 +41,10 @@ export const session = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    activeWorkspaceId: text("active_workspace_id").references(
+      () => workspaces.id,
+      { onDelete: "set null" },
+    ),
   },
   (t) => [index("session_user_idx").on(t.userId)],
 );

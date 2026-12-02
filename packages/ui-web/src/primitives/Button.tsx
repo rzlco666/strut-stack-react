@@ -6,6 +6,7 @@ export type ButtonVariant =
   | "accent"
   | "secondary"
   | "tertiary"
+  | "rim"
   | "glass"
   | "ghost"
   | "destructive";
@@ -26,7 +27,9 @@ const variantStyles: Record<ButtonVariant, string> = {
     "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)] hover:bg-surface-secondary",
   tertiary:
     "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)] hover:bg-surface-secondary",
-  glass: "glass-pill text-text-primary hover:bg-surface-secondary/70",
+  rim: "bg-surface-elevated text-text-primary border border-border-strong shadow-[inset_0_1px_0_0_rgb(255_255_255_/_0.18),var(--strut-shadow-button)] hover:bg-surface-secondary",
+  glass:
+    "glass-pill strut-press-stretch text-text-primary hover:bg-surface-secondary/70",
   ghost:
     "bg-transparent text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
   destructive:

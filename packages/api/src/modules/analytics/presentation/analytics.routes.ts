@@ -13,8 +13,10 @@ export function createAnalyticsRoutes(service: AnalyticsService) {
         c.req.query("range") ?? "30d",
       );
       const range = parsedRange.success ? parsedRange.data : "30d";
-      const workspaceId = c.req.query("workspaceId") ?? "all";
-      return respondResult(c, await service.getOverview(range, workspaceId));
+      return respondResult(
+        c,
+        await service.getOverview(range, c.get("authUser").activeWorkspaceId),
+      );
     },
   );
 }

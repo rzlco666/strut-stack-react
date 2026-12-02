@@ -1,4 +1,5 @@
 import { Eye, EyeSlash } from "@gravity-ui/icons";
+import { isTranslationKey } from "@strut/core";
 import { strutKeys } from "@strut/core/hooks";
 import {
   Button,
@@ -10,11 +11,19 @@ import {
   useToast,
 } from "@strut/ui-web";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { LoginShowcasePanel } from "../components/auth/LoginShowcasePanel";
 import { LoginSocialRow } from "../components/auth/LoginSocialRow";
-import { queryClient, strutHooks } from "../lib/api-client";
-import { authClient, extractAuthErrorCode } from "../lib/auth-client";
+import {
+  queryClient,
+  setClientWorkspaceId,
+  strutHooks,
+} from "../lib/api-client";
+import {
+  authClient,
+  extractAuthErrorCode,
+  useAuthSession,
+} from "../lib/auth-client";
 import { usePreferences, useT } from "../lib/preferences";
 
 export function LoginPage() {
@@ -27,7 +36,19 @@ function LoginForm() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const { data: settings } = strutHooks.usePublicSettings();
+  const { data: session, isPending: isSessionPending } = useAuthSession();
+  const redirectedRef = useRef(false);
   const allowSignUp = settings?.allowPublicSignUp ?? true;
+
+  useEffect(() => {
+    if (isSessionPending || !session?.user || redirectedRef.current) return;
+    redirectedRef.current = true;
+    toast({
+      title: t("auth.alreadySignedIn"),
+      description: t("auth.alreadySignedInDesc"),
+    });
+    void navigate({ to: "/dashboard", replace: true });
+  }, [isSessionPending, session, navigate, toast, t]);
 
   const [tab, setTab] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
@@ -40,9 +61,22 @@ function LoginForm() {
   const activeTab = allowSignUp ? tab : "signin";
 
   const completeAuth = async (title: string) => {
+    redirectedRef.current = true;
+    setClientWorkspaceId(null);
+    queryClient.clear();
     await queryClient.invalidateQueries({ queryKey: strutKeys.me });
     toast({ title });
     await navigate({ to: "/dashboard" });
+  };
+
+  const resolveAuthError = (authErr: {
+    code?: string | undefined;
+    message?: string | undefined;
+  }) => {
+    const code = extractAuthErrorCode(authErr);
+    const key = `error.${code}`;
+    if (isTranslationKey(key)) return t(key);
+    return authErr.message || t("error.UNAUTHORIZED");
   };
 
   const [actionError, formAction, isActionPending] = useActionState<
@@ -56,8 +90,7 @@ function LoginForm() {
           ? await authClient.signIn.email({ email, password })
           : await authClient.signUp.email({ name, email, password });
       if (res.error) {
-        const code = extractAuthErrorCode(res.error);
-        const msg = t(`error.${code}` as Parameters<typeof t>[0]);
+        const msg = resolveAuthError(res.error);
         toast({ title: t("common.errorTitle"), description: msg });
         return msg;
       }
@@ -86,8 +119,7 @@ function LoginForm() {
         password: targetPassword,
       });
       if (res.error) {
-        const code = extractAuthErrorCode(res.error);
-        const msg = t(`error.${code}` as Parameters<typeof t>[0]);
+        const msg = resolveAuthError(res.error);
         setQuickError(msg);
         toast({ title: t("common.errorTitle"), description: msg });
         return;
@@ -101,6 +133,10 @@ function LoginForm() {
       setQuickPending(false);
     }
   };
+
+  if (isSessionPending || session?.user) {
+    return null;
+  }
 
   return (
     <div className="grid min-h-screen bg-surface text-text-primary lg:grid-cols-2">
@@ -261,25 +297,55 @@ function LoginForm() {
           {import.meta.env.DEV ? (
             <div className="mt-6 rounded-card border border-border-hairline bg-surface-secondary/50 p-3">
               <p className="mb-2 text-meta font-medium text-text-muted">
-                {t("auth.quickDev")}
+                {t("auth.demoAccountsTitle")}
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => signInWith("admin@strut.dev", "Admin123!")}
-                >
-                  {t("auth.signInAdmin")}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => signInWith("member@strut.dev", "Member123!")}
-                >
-                  {t("auth.signInMember")}
-                </Button>
+              <div className="grid grid-cols-1 gap-1.5">
+                {[
+                  {
+                    email: "platform.admin@strut.dev",
+                    pass: "Admin123!",
+                    label: "Raka Pratama · Platform Super Admin",
+                    sub: "All 3 tenants",
+                  },
+                  {
+                    email: "multi.tenant@strut.dev",
+                    pass: "Member123!",
+                    label: "Nadia Kusuma · Multi-Tenant",
+                    sub: "Acme Admin · Nova Member",
+                  },
+                  {
+                    email: "acme.admin@strut.dev",
+                    pass: "Admin123!",
+                    label: "Budi Santoso · Acme Logistics",
+                    sub: "Tenant Admin",
+                  },
+                  {
+                    email: "nova.manager@strut.dev",
+                    pass: "Member123!",
+                    label: "Siti Rahma · Nova Fintech",
+                    sub: "Manager",
+                  },
+                  {
+                    email: "karya.member@strut.dev",
+                    pass: "Member123!",
+                    label: "Deni Wijaya · Karya Health",
+                    sub: "Member",
+                  },
+                ].map((acc) => (
+                  <Button
+                    key={acc.email}
+                    variant="secondary"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => signInWith(acc.email, acc.pass)}
+                    className="h-auto justify-between py-1.5 text-left"
+                  >
+                    <span className="truncate font-medium">{acc.label}</span>
+                    <span className="shrink-0 text-[11px] text-text-muted">
+                      {acc.sub}
+                    </span>
+                  </Button>
+                ))}
               </div>
             </div>
           ) : null}

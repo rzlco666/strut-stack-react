@@ -21,6 +21,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "db:push": "bun --env-file=../../.env run drizzle-kit push",
+    "db:rls": "bun --env-file=../../.env run src/apply-rls.ts",
     "db:seed": "bun --env-file=../../.env run src/seed.ts"
   }
 }

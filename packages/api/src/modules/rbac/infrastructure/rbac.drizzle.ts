@@ -1,5 +1,5 @@
 import type { CreateRoleInput, RoleDto, UpdateRoleInput } from "@strut/core";
-import type { StrutDb } from "@strut/db";
+import { type StrutDb, withTenantDb } from "@strut/db";
 import {
   groupRoles,
   permissions,
@@ -8,148 +8,246 @@ import {
   userGroups,
   userRoles,
 } from "@strut/db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { dbTry } from "../../../lib/domain-error";
 import type { RbacRepository } from "../domain/rbac.port";
 
 export class DrizzleRbacRepository implements RbacRepository {
   constructor(private readonly db: StrutDb) {}
 
-  private async hydrate(
-    rows: (typeof roles.$inferSelect)[],
-  ): Promise<RoleDto[]> {
-    if (rows.length === 0) return [];
-    const roleIds = rows.map((r) => r.id);
-    const rp = await this.db
-      .select()
-      .from(rolePermissions)
-      .where(inArray(rolePermissions.roleId, roleIds));
-    return rows.map((r) => ({
-      id: r.id,
-      slug: r.slug,
-      name: r.name,
-      description: r.description,
-      isSystem: r.isSystem,
-      permissions: rp
-        .filter((x) => x.roleId === r.id)
-        .map((x) => x.permissionCode),
-    }));
+  async list(workspaceId: string) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const roleRows = await tx
+          .select()
+          .from(roles)
+          .where(eq(roles.workspaceId, workspaceId))
+          .orderBy(asc(roles.createdAt));
+        const rpRows = await tx
+          .select()
+          .from(rolePermissions)
+          .where(eq(rolePermissions.workspaceId, workspaceId));
+        const permRows = await tx.select().from(permissions);
+        const permMap = new Map<string, string[]>();
+        for (const rp of rpRows) {
+          const list = permMap.get(rp.roleId) ?? [];
+          list.push(rp.permissionCode);
+          permMap.set(rp.roleId, list);
+        }
+        return {
+          roles: roleRows.map((r) => ({
+            id: r.id,
+            slug: r.slug,
+            name: r.name,
+            description: r.description,
+            isSystem: r.isSystem,
+            permissions: permMap.get(r.id) ?? [],
+          })),
+          permissions: permRows,
+        };
+      }),
+    );
   }
 
-  list() {
-    return dbTry(async () => {
-      const [rRows, pRows] = await Promise.all([
-        this.db.select().from(roles),
-        this.db.select().from(permissions),
-      ]);
-      return { roles: await this.hydrate(rRows), permissions: pRows };
-    });
+  async findRole(workspaceId: string, id: string) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const [r] = await tx
+          .select()
+          .from(roles)
+          .where(and(eq(roles.workspaceId, workspaceId), eq(roles.id, id)));
+        if (!r) return null;
+        const rps = await tx
+          .select()
+          .from(rolePermissions)
+          .where(
+            and(
+              eq(rolePermissions.workspaceId, workspaceId),
+              eq(rolePermissions.roleId, id),
+            ),
+          );
+        return {
+          id: r.id,
+          slug: r.slug,
+          name: r.name,
+          description: r.description,
+          isSystem: r.isSystem,
+          permissions: rps.map((p) => p.permissionCode),
+        } satisfies RoleDto;
+      }),
+    );
   }
 
-  findRole(id: string) {
-    return dbTry(async () => {
-      const [row] = await this.db.select().from(roles).where(eq(roles.id, id));
-      if (!row) return null;
-      return (await this.hydrate([row]))[0] ?? null;
-    });
-  }
-
-  getUserEffectiveRoleIds(userId: string) {
-    return dbTry(async () => {
-      const [directRows, groupRows] = await Promise.all([
-        this.db
+  async getUserEffectiveRoleIds(workspaceId: string, userId: string) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const uRoles = await tx
           .select({ roleId: userRoles.roleId })
           .from(userRoles)
-          .where(eq(userRoles.userId, userId)),
-        this.db
-          .select({ roleId: groupRoles.roleId })
+          .where(
+            and(
+              eq(userRoles.workspaceId, workspaceId),
+              eq(userRoles.userId, userId),
+            ),
+          );
+        const uGroups = await tx
+          .select({ groupId: userGroups.groupId })
           .from(userGroups)
-          .innerJoin(groupRoles, eq(userGroups.groupId, groupRoles.groupId))
-          .where(eq(userGroups.userId, userId)),
-      ]);
-      return Array.from(
-        new Set([
-          ...directRows.map((r) => r.roleId),
-          ...groupRows.map((r) => r.roleId),
-        ]),
-      );
-    });
+          .where(
+            and(
+              eq(userGroups.workspaceId, workspaceId),
+              eq(userGroups.userId, userId),
+            ),
+          );
+        const gIds = uGroups.map((g) => g.groupId);
+        const gRoles =
+          gIds.length > 0
+            ? await tx
+                .select({ roleId: groupRoles.roleId })
+                .from(groupRoles)
+                .where(
+                  and(
+                    eq(groupRoles.workspaceId, workspaceId),
+                    inArray(groupRoles.groupId, gIds),
+                  ),
+                )
+            : [];
+        return Array.from(
+          new Set([
+            ...uRoles.map((r) => r.roleId),
+            ...gRoles.map((r) => r.roleId),
+          ]),
+        );
+      }),
+    );
   }
 
-  createRole(input: CreateRoleInput) {
-    return dbTry(async () => {
-      const id = `role_${crypto.randomUUID().slice(0, 8)}`;
-      const uniquePerms = Array.from(new Set(input.permissions));
-      const row = await this.db.transaction(async (tx) => {
-        const [inserted] = await tx
-          .insert(roles)
-          .values({
-            id,
-            slug: input.slug,
-            name: input.name,
-            description: input.description ?? null,
-            isSystem: false,
+  async createRole(workspaceId: string, input: CreateRoleInput) {
+    const id = `role_${crypto.randomUUID().slice(0, 8)}`;
+    const uniquePerms = Array.from(new Set(input.permissions));
+    return dbTry(
+      () =>
+        withTenantDb(this.db, workspaceId, async (tx) => {
+          const [created] = await tx
+            .insert(roles)
+            .values({
+              id,
+              workspaceId,
+              slug: input.slug,
+              name: input.name,
+              description: input.description ?? null,
+              isSystem: false,
+            })
+            .returning();
+          if (!created) throw new Error("Failed to create role");
+          if (uniquePerms.length > 0) {
+            await tx.insert(rolePermissions).values(
+              uniquePerms.map((code) => ({
+                workspaceId,
+                roleId: id,
+                permissionCode: code,
+              })),
+            );
+          }
+          return {
+            id: created.id,
+            slug: created.slug,
+            name: created.name,
+            description: created.description,
+            isSystem: created.isSystem,
+            permissions: uniquePerms,
+          };
+        }),
+      "Role slug already exists",
+    );
+  }
+
+  async updateRole(workspaceId: string, id: string, input: UpdateRoleInput) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const [updated] = await tx
+          .update(roles)
+          .set({
+            ...(input.name !== undefined ? { name: input.name } : {}),
+            ...(input.description !== undefined
+              ? { description: input.description }
+              : {}),
           })
+          .where(and(eq(roles.workspaceId, workspaceId), eq(roles.id, id)))
           .returning();
+        if (!updated) return null;
+        const rps = await tx
+          .select()
+          .from(rolePermissions)
+          .where(
+            and(
+              eq(rolePermissions.workspaceId, workspaceId),
+              eq(rolePermissions.roleId, id),
+            ),
+          );
+        return {
+          id: updated.id,
+          slug: updated.slug,
+          name: updated.name,
+          description: updated.description,
+          isSystem: updated.isSystem,
+          permissions: rps.map((p) => p.permissionCode),
+        };
+      }),
+    );
+  }
+
+  async updateRolePermissions(
+    workspaceId: string,
+    id: string,
+    perms: string[],
+  ) {
+    const uniquePerms = Array.from(new Set(perms));
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        await tx
+          .delete(rolePermissions)
+          .where(
+            and(
+              eq(rolePermissions.workspaceId, workspaceId),
+              eq(rolePermissions.roleId, id),
+            ),
+          );
         if (uniquePerms.length > 0) {
           await tx.insert(rolePermissions).values(
-            uniquePerms.map((permissionCode) => ({
+            uniquePerms.map((code) => ({
+              workspaceId,
               roleId: id,
-              permissionCode,
+              permissionCode: code,
             })),
           );
         }
-        return inserted;
-      });
-      if (!row) throw new Error("Failed to create role");
-      const hydrated = await this.hydrate([row]);
-      const dto = hydrated[0];
-      if (!dto) throw new Error("Failed to hydrate role");
-      return dto;
-    }, "Role slug already exists");
+        const [r] = await tx
+          .select()
+          .from(roles)
+          .where(and(eq(roles.workspaceId, workspaceId), eq(roles.id, id)));
+        if (!r) return null;
+        return {
+          id: r.id,
+          slug: r.slug,
+          name: r.name,
+          description: r.description,
+          isSystem: r.isSystem,
+          permissions: uniquePerms,
+        };
+      }),
+    );
   }
 
-  updateRole(id: string, input: UpdateRoleInput) {
-    return dbTry(async () => {
-      const [row] = await this.db
-        .update(roles)
-        .set(input)
-        .where(eq(roles.id, id))
-        .returning();
-      if (!row) return null;
-      return (await this.hydrate([row]))[0] ?? null;
-    });
-  }
-
-  updateRolePermissions(id: string, perms: string[]) {
-    return dbTry(async () => {
-      const uniquePerms = Array.from(new Set(perms));
-      const row = await this.db.transaction(async (tx) => {
-        const [found] = await tx.select().from(roles).where(eq(roles.id, id));
-        if (!found) return null;
-        await tx.delete(rolePermissions).where(eq(rolePermissions.roleId, id));
-        if (uniquePerms.length > 0) {
-          await tx.insert(rolePermissions).values(
-            uniquePerms.map((permissionCode) => ({
-              roleId: id,
-              permissionCode,
-            })),
-          );
-        }
-        return found;
-      });
-      if (!row) return null;
-      return (await this.hydrate([row]))[0] ?? null;
-    });
-  }
-
-  deleteRole(id: string) {
-    return dbTry(async () => {
-      const del = await this.db
-        .delete(roles)
-        .where(eq(roles.id, id))
-        .returning({ id: roles.id });
-      return del.length > 0;
-    });
+  async deleteRole(workspaceId: string, id: string) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const res = await tx
+          .delete(roles)
+          .where(and(eq(roles.workspaceId, workspaceId), eq(roles.id, id)))
+          .returning({ id: roles.id });
+        return res.length > 0;
+      }),
+    );
   }
 }

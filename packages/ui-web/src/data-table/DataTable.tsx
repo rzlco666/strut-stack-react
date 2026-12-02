@@ -124,7 +124,7 @@ export function DataTable<TData>({
       {isLoading ? (
         <DataTableSkeleton columns={columns.length} />
       ) : (
-        <div className="overflow-x-auto tactile-card">
+        <div className="w-full max-w-full overflow-x-auto overscroll-x-contain tactile-card">
           <table className="w-full border-collapse text-body tabular-nums">
             <DataTableHeader headerGroups={table.getHeaderGroups()} />
             <tbody className="divide-y divide-border-hairline">

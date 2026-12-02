@@ -3,6 +3,20 @@ import { z } from "zod";
 export const WorkspacePlanSchema = z.enum(["starter", "growth", "enterprise"]);
 export const WorkspaceStatusSchema = z.enum(["active", "suspended"]);
 
+export const WorkspaceMembershipSummarySchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  plan: WorkspacePlanSchema,
+  status: WorkspaceStatusSchema,
+  region: z.string(),
+  roleNames: z.array(z.string()),
+});
+
+export const SwitchWorkspaceInputSchema = z.object({
+  workspaceId: z.string().min(1),
+});
+
 export const WorkspaceItemSchema = z.object({
   id: z.string(),
   slug: z.string(),
@@ -44,5 +58,9 @@ export const UpdateWorkspaceSchema = CreateWorkspaceSchema.partial().extend({
 });
 
 export type WorkspaceItem = z.infer<typeof WorkspaceItemSchema>;
+export type WorkspaceMembershipSummary = z.infer<
+  typeof WorkspaceMembershipSummarySchema
+>;
+export type SwitchWorkspaceInput = z.infer<typeof SwitchWorkspaceInputSchema>;
 export type CreateWorkspaceInput = z.infer<typeof CreateWorkspaceSchema>;
 export type UpdateWorkspaceInput = z.infer<typeof UpdateWorkspaceSchema>;

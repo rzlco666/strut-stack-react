@@ -8,6 +8,7 @@ export const UserSummarySchema = z.object({
   name: z.string(),
   email: z.email(),
   status: UserStatusSchema,
+  isPlatformAdmin: z.boolean().optional(),
   department: z.string().nullable().optional(),
   jobTitle: z.string().nullable().optional(),
   roles: z.array(

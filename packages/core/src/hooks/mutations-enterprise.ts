@@ -12,6 +12,17 @@ import { strutKeys } from "./queries";
 
 export function createEnterpriseMutationHooks(client: StrutApiClient) {
   return {
+    useSwitchWorkspace: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (workspaceId: string) =>
+          client.switchWorkspace(workspaceId),
+        onSuccess: (freshMe) => {
+          qc.clear();
+          qc.setQueryData(strutKeys.me, freshMe);
+        },
+      });
+    },
     useCreateWorkspace: () => {
       const qc = useQueryClient();
       return useMutation({

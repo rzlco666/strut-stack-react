@@ -21,22 +21,34 @@ export function createRecordsRoutes(service: RecordsService) {
       requirePermission("records:read"),
       validate("query", RecordsQuerySchema),
       async (c) => {
-        return respondResult(c, await service.list(c.req.valid("query")));
+        return respondResult(
+          c,
+          await service.list(
+            c.get("authUser").activeWorkspaceId,
+            c.req.valid("query"),
+          ),
+        );
       },
     )
     .get("/views", requirePermission("records:read"), async (c) => {
-      return respondResult(c, await service.listViews(c.get("authUser").id));
+      const u = c.get("authUser");
+      return respondResult(
+        c,
+        await service.listViews(u.activeWorkspaceId, u.id),
+      );
     })
     .post(
       "/views",
       requirePermission("records:read"),
       validate("json", CreateSavedViewInputSchema),
       async (c) => {
+        const u = c.get("authUser");
         const body = c.req.valid("json");
         return respondResult(
           c,
           await service.createView(
-            c.get("authUser").id,
+            u.activeWorkspaceId,
+            u.id,
             body.name,
             body.filters,
           ),
@@ -45,8 +57,10 @@ export function createRecordsRoutes(service: RecordsService) {
       },
     )
     .delete("/views/:viewId", requirePermission("records:read"), async (c) => {
+      const u = c.get("authUser");
       const res = await service.deleteView(
-        c.get("authUser").id,
+        u.activeWorkspaceId,
+        u.id,
         c.req.param("viewId"),
       );
       if (!res.ok) return respondResult(c, res);
@@ -68,7 +82,13 @@ export function createRecordsRoutes(service: RecordsService) {
       },
     )
     .get("/:id/comments", requirePermission("records:read"), async (c) => {
-      return respondResult(c, await service.listComments(c.req.param("id")));
+      return respondResult(
+        c,
+        await service.listComments(
+          c.get("authUser").activeWorkspaceId,
+          c.req.param("id"),
+        ),
+      );
     })
     .post(
       "/:id/comments",

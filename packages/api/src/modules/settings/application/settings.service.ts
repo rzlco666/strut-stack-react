@@ -18,16 +18,20 @@ export class SettingsService {
     private readonly rbacRepo: RbacRepository,
   ) {}
 
-  get() {
-    return this.repo.get();
+  get(workspaceId: string) {
+    return this.repo.get(workspaceId);
   }
 
   async update(
     actor: AuthContextUser,
     input: UpdateAppSettingsInput,
   ): Promise<Result<AppSettings, DomainError>> {
+    const wsId = actor.activeWorkspaceId;
     if (input.defaultSignupRoleId !== undefined) {
-      const roleRes = await this.rbacRepo.findRole(input.defaultSignupRoleId);
+      const roleRes = await this.rbacRepo.findRole(
+        wsId,
+        input.defaultSignupRoleId,
+      );
       if (!roleRes.ok) return roleRes;
       const role = roleRes.data;
       if (!role) {
@@ -37,6 +41,7 @@ export class SettingsService {
         });
       }
       if (
+        role.slug === "tenant_admin" ||
         role.slug === "super_admin" ||
         !actorHoldsAllPermissions(actor.permissions, role.permissions)
       ) {
@@ -46,27 +51,30 @@ export class SettingsService {
         });
       }
     }
-    const res = await this.repo.update(input);
+    const res = await this.repo.update(wsId, input);
     if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "settings.update",
       resource: "settings",
-      targetId: "default",
+      targetId: wsId,
       metadata: { ...input },
     });
     return res;
   }
 
-  listApiKeys() {
-    return this.repo.listApiKeys();
+  listApiKeys(workspaceId: string) {
+    return this.repo.listApiKeys(workspaceId);
   }
 
   async createApiKey(actor: AuthContextUser, input: CreateApiKeyInput) {
-    const res = await this.repo.createApiKey(input, actor.email);
+    const wsId = actor.activeWorkspaceId;
+    const res = await this.repo.createApiKey(wsId, input, actor.email);
     if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "settings.api_key.create",
@@ -81,12 +89,14 @@ export class SettingsService {
     actor: AuthContextUser,
     id: string,
   ): Promise<Result<{ ok: true }, DomainError>> {
-    const res = await this.repo.revokeApiKey(id);
+    const wsId = actor.activeWorkspaceId;
+    const res = await this.repo.revokeApiKey(wsId, id);
     if (!res.ok) return res;
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "API key not found" });
     }
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "settings.api_key.revoke",

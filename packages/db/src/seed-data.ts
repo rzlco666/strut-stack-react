@@ -5,20 +5,28 @@ import {
   WILDCARD_PERMISSION,
 } from "@strut/core";
 
-export const SEED_ROLES = [
+export interface SeedRole {
+  id: string;
+  workspaceId: string;
+  slug: string;
+  name: string;
+  description: string;
+  isSystem: boolean;
+  permissions: readonly string[];
+}
+
+export const TENANT_ROLE_TEMPLATES = [
   {
-    id: "role_super_admin",
-    slug: "super_admin",
-    name: "Super Admin",
-    description: "Full platform access",
+    slug: "tenant_admin",
+    name: "Tenant Admin",
+    description: "Full access within this workspace",
     isSystem: true,
-    permissions: [WILDCARD_PERMISSION],
+    permissions: [WILDCARD_PERMISSION] as readonly string[],
   },
   {
-    id: "role_manager",
     slug: "manager",
     name: "Manager",
-    description: "Manage records, users, and groups",
+    description: "Manage records, users, groups, and approvals",
     isSystem: true,
     permissions: [
       "records:read",
@@ -37,10 +45,9 @@ export const SEED_ROLES = [
       "approvals:create",
       "approvals:decide",
       "webhooks:read",
-    ],
+    ] as readonly string[],
   },
   {
-    id: "role_member",
     slug: "member",
     name: "Member",
     description: "Standard workspace member",
@@ -55,265 +62,379 @@ export const SEED_ROLES = [
       "workspaces:read",
       "approvals:read",
       "approvals:create",
-    ],
+    ] as readonly string[],
   },
 ] as const;
 
+export function buildTenantSystemRoles(workspaceId: string): SeedRole[] {
+  const suffix = workspaceId.replace(/^ws_/, "");
+  return TENANT_ROLE_TEMPLATES.map((tpl) => ({
+    id: `role_${suffix}_${tpl.slug}`,
+    workspaceId,
+    slug: tpl.slug,
+    name: tpl.name,
+    description: tpl.description,
+    isSystem: tpl.isSystem,
+    permissions: tpl.permissions,
+  }));
+}
+
+export const SEED_WORKSPACE_IDS = ["ws_acme", "ws_nova", "ws_karya"] as const;
+
+export const SEED_ROLES: SeedRole[] = SEED_WORKSPACE_IDS.flatMap((wsId) =>
+  buildTenantSystemRoles(wsId),
+);
+
 export const SEED_GROUPS = [
   {
-    id: "grp_platform",
-    name: "Platform Engineering",
-    description: "Core infrastructure and API maintainers",
-    roleIds: ["role_manager"],
+    id: "grp_acme_fleet",
+    workspaceId: "ws_acme",
+    name: "Fleet & Customs",
+    description: "Acme freight dispatch and customs clearance",
+    roleIds: ["role_acme_manager"],
   },
   {
-    id: "grp_design",
-    name: "Design Systems",
-    description: "UI primitives and token architecture",
-    roleIds: ["role_member"],
+    id: "grp_acme_ops",
+    workspaceId: "ws_acme",
+    name: "Warehouse Ops",
+    description: "Regional hub operations",
+    roleIds: ["role_acme_member"],
   },
   {
-    id: "grp_ops",
-    name: "Operations",
-    description: "Daily operations and compliance",
-    roleIds: ["role_member"],
+    id: "grp_nova_risk",
+    workspaceId: "ws_nova",
+    name: "Risk & Treasury",
+    description: "Nova settlement and fraud controls",
+    roleIds: ["role_nova_manager"],
+  },
+  {
+    id: "grp_karya_clinic",
+    workspaceId: "ws_karya",
+    name: "Clinical Compliance",
+    description: "Karya Health patient data governance",
+    roleIds: ["role_karya_member"],
   },
 ] as const;
 
 export const SEED_USERS = [
   {
-    id: "usr_admin",
-    name: "Admin Strut",
-    email: "admin@strut.dev",
+    id: "usr_platform_admin",
+    name: "Raka Pratama",
+    email: "platform.admin@strut.dev",
     passwordPlain: "Admin123!",
     status: "active" as const,
-    department: "Platform Engineering",
-    jobTitle: "Principal Architect",
-    roleIds: ["role_super_admin"],
-    groupIds: ["grp_platform"],
+    isPlatformAdmin: true,
+    department: "Platform",
+    jobTitle: "Platform Super Admin",
   },
   {
-    id: "usr_member",
-    name: "Member Strut",
-    email: "member@strut.dev",
+    id: "usr_multi_tenant",
+    name: "Nadia Kusuma",
+    email: "multi.tenant@strut.dev",
     passwordPlain: "Member123!",
     status: "active" as const,
-    department: "Design Systems",
-    jobTitle: "Product Engineer",
-    roleIds: ["role_member"],
-    groupIds: ["grp_design"],
-  },
-  {
-    id: "usr_aria",
-    name: "Aria Vance",
-    email: "aria.vance@strut.dev",
-    passwordPlain: "Member123!",
-    status: "active" as const,
-    department: "Security & Risk",
-    jobTitle: "Security Lead",
-    roleIds: ["role_manager"],
-    groupIds: ["grp_platform"],
-  },
-  {
-    id: "usr_liam",
-    name: "Liam Chen",
-    email: "liam.chen@strut.dev",
-    passwordPlain: "Member123!",
-    status: "active" as const,
-    department: "Platform Engineering",
-    jobTitle: "Staff Backend Engineer",
-    roleIds: ["role_manager"],
-    groupIds: ["grp_platform"],
-  },
-  {
-    id: "usr_nadia",
-    name: "Nadia Patel",
-    email: "nadia.patel@strut.dev",
-    passwordPlain: "Member123!",
-    status: "active" as const,
+    isPlatformAdmin: false,
     department: "Operations",
-    jobTitle: "Operations Director",
-    roleIds: ["role_manager"],
-    groupIds: ["grp_ops"],
+    jobTitle: "Cross-Org Lead",
   },
   {
-    id: "usr_marcus",
-    name: "Marcus Thorne",
-    email: "marcus.thorne@strut.dev",
+    id: "usr_acme_admin",
+    name: "Budi Santoso",
+    email: "acme.admin@strut.dev",
+    passwordPlain: "Admin123!",
+    status: "active" as const,
+    isPlatformAdmin: false,
+    department: "Logistics",
+    jobTitle: "Acme Tenant Admin",
+  },
+  {
+    id: "usr_acme_ops",
+    name: "Dimas Hartono",
+    email: "dimas.hartono@acme.local",
     passwordPlain: "Member123!",
     status: "active" as const,
-    department: "Finance",
-    jobTitle: "Finance Controller",
-    roleIds: ["role_member"],
-    groupIds: ["grp_ops"],
+    isPlatformAdmin: false,
+    department: "Warehouse",
+    jobTitle: "Dispatch Coordinator",
   },
   {
-    id: "usr_elena",
-    name: "Elena Rostova",
-    email: "elena.rostova@strut.dev",
-    passwordPlain: "Member123!",
-    status: "active" as const,
-    department: "Design Systems",
-    jobTitle: "Principal Designer",
-    roleIds: ["role_member"],
-    groupIds: ["grp_design"],
-  },
-  {
-    id: "usr_david",
-    name: "David Kim",
-    email: "david.kim@strut.dev",
-    passwordPlain: "Member123!",
-    status: "active" as const,
-    department: "Platform Engineering",
-    jobTitle: "Infrastructure SRE",
-    roleIds: ["role_member"],
-    groupIds: ["grp_platform"],
-  },
-  {
-    id: "usr_sofia",
-    name: "Sofia Alvarez",
-    email: "sofia.alvarez@strut.dev",
-    passwordPlain: "Member123!",
-    status: "active" as const,
-    department: "Operations",
-    jobTitle: "Compliance Auditor",
-    roleIds: ["role_member"],
-    groupIds: ["grp_ops"],
-  },
-  {
-    id: "usr_omar",
+    id: "usr_acme_suspended",
     name: "Omar Farooq",
-    email: "omar.farooq@strut.dev",
+    email: "omar.farooq@acme.local",
     passwordPlain: "Member123!",
     status: "suspended" as const,
-    department: "Engineering",
-    jobTitle: "Contractor (Former)",
-    roleIds: ["role_member"],
-    groupIds: ["grp_design"],
+    isPlatformAdmin: false,
+    department: "Contractors",
+    jobTitle: "Former Vendor",
+  },
+  {
+    id: "usr_nova_manager",
+    name: "Siti Rahma",
+    email: "nova.manager@strut.dev",
+    passwordPlain: "Member123!",
+    status: "active" as const,
+    isPlatformAdmin: false,
+    department: "Treasury",
+    jobTitle: "Nova Risk Manager",
+  },
+  {
+    id: "usr_nova_admin",
+    name: "Kevin Tan",
+    email: "kevin.tan@nova.local",
+    passwordPlain: "Admin123!",
+    status: "active" as const,
+    isPlatformAdmin: false,
+    department: "Security",
+    jobTitle: "Nova Tenant Admin",
+  },
+  {
+    id: "usr_karya_member",
+    name: "Deni Wijaya",
+    email: "karya.member@strut.dev",
+    passwordPlain: "Member123!",
+    status: "active" as const,
+    isPlatformAdmin: false,
+    department: "Clinical Ops",
+    jobTitle: "Karya Member",
+  },
+  {
+    id: "usr_karya_admin",
+    name: "Dr. Ratna Sari",
+    email: "ratna.sari@karya.local",
+    passwordPlain: "Admin123!",
+    status: "active" as const,
+    isPlatformAdmin: false,
+    department: "Medical Governance",
+    jobTitle: "Karya Tenant Admin",
   },
 ] as const;
 
-export const SEED_SETTINGS = {
-  id: "default",
-  appName: "Strut Stack",
-  tagline: "Ship admin apps on day one",
-  supportEmail: "ops@strut.dev",
-  glassIntensity: "liquid" as const,
-  allowPublicSignUp: true,
-  defaultSignupRoleId: "role_member",
-  minPasswordLength: 8,
-  sessionTtlHours: 168,
-  maintenanceMode: false,
-  updatedAt: "2026-11-01T00:00:00.000Z",
-};
+export const SEED_WORKSPACE_MEMBERS = [
+  // Acme Logistics: Raka (Platform), Nadia (Tenant Admin), Budi (Tenant Admin), Dimas (Member), Omar (Suspended)
+  {
+    workspaceId: "ws_acme",
+    userId: "usr_platform_admin",
+    status: "active" as const,
+    roleIds: ["role_acme_tenant_admin"],
+    groupIds: ["grp_acme_fleet"],
+  },
+  {
+    workspaceId: "ws_acme",
+    userId: "usr_multi_tenant",
+    status: "active" as const,
+    roleIds: ["role_acme_tenant_admin"],
+    groupIds: ["grp_acme_fleet"],
+  },
+  {
+    workspaceId: "ws_acme",
+    userId: "usr_acme_admin",
+    status: "active" as const,
+    roleIds: ["role_acme_tenant_admin"],
+    groupIds: ["grp_acme_fleet"],
+  },
+  {
+    workspaceId: "ws_acme",
+    userId: "usr_acme_ops",
+    status: "active" as const,
+    roleIds: ["role_acme_member"],
+    groupIds: ["grp_acme_ops"],
+  },
+  {
+    workspaceId: "ws_acme",
+    userId: "usr_acme_suspended",
+    status: "suspended" as const,
+    roleIds: ["role_acme_member"],
+    groupIds: [] as string[],
+  },
+  // Nova Fintech: Nadia (Member - downgraded role!), Siti (Manager), Kevin (Tenant Admin)
+  {
+    workspaceId: "ws_nova",
+    userId: "usr_multi_tenant",
+    status: "active" as const,
+    roleIds: ["role_nova_member"],
+    groupIds: [] as string[],
+  },
+  {
+    workspaceId: "ws_nova",
+    userId: "usr_nova_manager",
+    status: "active" as const,
+    roleIds: ["role_nova_manager"],
+    groupIds: ["grp_nova_risk"],
+  },
+  {
+    workspaceId: "ws_nova",
+    userId: "usr_nova_admin",
+    status: "active" as const,
+    roleIds: ["role_nova_tenant_admin"],
+    groupIds: ["grp_nova_risk"],
+  },
+  // Karya Health: Deni (Member), Dr. Ratna (Tenant Admin) — Nadia has NO access here
+  {
+    workspaceId: "ws_karya",
+    userId: "usr_karya_member",
+    status: "active" as const,
+    roleIds: ["role_karya_member"],
+    groupIds: ["grp_karya_clinic"],
+  },
+  {
+    workspaceId: "ws_karya",
+    userId: "usr_karya_admin",
+    status: "active" as const,
+    roleIds: ["role_karya_tenant_admin"],
+    groupIds: ["grp_karya_clinic"],
+  },
+] as const;
 
-const OWNERS = [
-  "Aria Vance",
-  "Liam Chen",
-  "Nadia Patel",
-  "Marcus Thorne",
-  "Elena Rostova",
-];
-const DEPARTMENTS = ["Engineering", "Operations", "Finance", "Security"];
-const TAG_POOL = ["q4", "compliance", "infra", "enterprise", "priority"];
+export const SEED_SETTINGS_BY_WORKSPACE = [
+  {
+    id: "ws_acme",
+    appName: "Acme Logistics",
+    tagline: "Global freight & customs command",
+    supportEmail: "ops@acme.local",
+    glassIntensity: "liquid" as const,
+    allowPublicSignUp: true,
+    defaultSignupRoleId: "role_acme_member",
+    minPasswordLength: 8,
+    sessionTtlHours: 168,
+    maintenanceMode: false,
+    updatedAt: "2026-11-01T00:00:00.000Z",
+  },
+  {
+    id: "ws_nova",
+    appName: "Nova Fintech",
+    tagline: "Treasury & settlement controls",
+    supportEmail: "risk@nova.local",
+    glassIntensity: "liquid" as const,
+    allowPublicSignUp: false,
+    defaultSignupRoleId: "role_nova_member",
+    minPasswordLength: 10,
+    sessionTtlHours: 72,
+    maintenanceMode: false,
+    updatedAt: "2026-11-01T00:00:00.000Z",
+  },
+  {
+    id: "ws_karya",
+    appName: "Karya Health",
+    tagline: "Clinical compliance & patient ops",
+    supportEmail: "compliance@karya.local",
+    glassIntensity: "subtle" as const,
+    allowPublicSignUp: false,
+    defaultSignupRoleId: "role_karya_member",
+    minPasswordLength: 8,
+    sessionTtlHours: 48,
+    maintenanceMode: false,
+    updatedAt: "2026-11-01T00:00:00.000Z",
+  },
+] as const;
 
-const WORKSPACE_IDS = ["ws_core", "ws_apac", "ws_sec"] as const;
+export const SEED_SETTINGS = SEED_SETTINGS_BY_WORKSPACE[0];
 
-const REALISTIC_TITLES = [
-  "SOC 2 Type II evidence collection",
-  "EU-West Postgres failover drill",
-  "Enterprise SAML SSO rollout",
-  "Q4 cloud spend consolidation",
-  "Webhook HMAC key rotation",
-  "Zero-downtime Drizzle migration",
-  "APAC edge cache warming",
-  "RBAC policy audit export",
-  "Billing ledger reconciliation",
-  "Customer API rate-limit tiering",
-  "Incident runbook automation",
-  "Audit log retention archival",
-  "TLS 1.3 cipher suite enforcement",
-  "Multi-region read replica tuning",
-  "Automated backup restore test",
-  "Service account token expiry",
-  "GDPR data export pipeline",
-  "Tenant quota threshold alerting",
-  "Production secret rotation",
-  "OAuth PKCE flow verification",
+const TENANT_RECORD_CONFIG = [
+  {
+    workspaceId: "ws_acme",
+    prefix: "ACM",
+    count: 18,
+    owners: ["Budi Santoso", "Nadia Kusuma", "Dimas Hartono"],
+    departments: ["Freight", "Customs", "Warehouse"],
+    titles: [
+      "Jakarta-Singapore container manifest",
+      "Port customs tariff reconciliation",
+      "Cold-chain fleet GPS calibration",
+      "Q4 carrier SLA settlement",
+      "Bonded warehouse audit log",
+      "Cross-border airway bill batch",
+    ],
+  },
+  {
+    workspaceId: "ws_nova",
+    prefix: "NOV",
+    count: 18,
+    owners: ["Kevin Tan", "Siti Rahma", "Nadia Kusuma"],
+    departments: ["Treasury", "Risk", "Compliance"],
+    titles: [
+      "SWIFT Nostro ledger reconciliation",
+      "AML transaction threshold tuning",
+      "PCI-DSS key ceremony evidence",
+      "Instant payout liquidity buffer",
+      "Chargeback dispute reserve batch",
+      "KYB merchant onboarding review",
+    ],
+  },
+  {
+    workspaceId: "ws_karya",
+    prefix: "KRY",
+    count: 12,
+    owners: ["Dr. Ratna Sari", "Deni Wijaya"],
+    departments: ["Clinical", "Pharmacy", "Governance"],
+    titles: [
+      "EMR access audit trail export",
+      "Vaccine cold-storage compliance",
+      "BPJS claim batch verification",
+      "Lab diagnostic vendor contract",
+    ],
+  },
 ] as const;
 
 const WEIGHTED_STATUSES: readonly ("active" | "draft" | "archived")[] = [
   "active",
   "active",
   "active",
-  "active",
-  "active",
-  "active",
   "draft",
-  "draft",
-  "archived",
   "archived",
 ];
 
-const ORGANIC_DAYS_AGO = [
-  1, 1, 2, 3, 3, 4, 5, 5, 5, 6, 8, 9, 9, 11, 12, 13, 14, 14, 15, 17, 19, 20, 21,
-  22, 24, 25, 27, 28, 29, 29, 34, 38, 41, 45, 49, 52, 56, 61, 65, 70, 74, 79,
-  82, 85, 88, 92, 96, 102, 108, 112, 118, 124,
-] as const;
-
 export function buildSeedRecords() {
   const nowMs = Date.now();
-  return Array.from({ length: 60 }, (_, idx) => {
-    const num = idx + 1;
-    const code = `STR-${String(num).padStart(4, "0")}`;
-    const workspaceId = WORKSPACE_IDS[idx % WORKSPACE_IDS.length] ?? "ws_core";
-    const status =
-      WEIGHTED_STATUSES[idx % WEIGHTED_STATUSES.length] ?? "active";
-    const priority =
-      RECORD_PRIORITIES[idx % RECORD_PRIORITIES.length] ?? "medium";
-    const category =
-      RECORD_CATEGORIES[idx % RECORD_CATEGORIES.length] ?? "operations";
-    const ownerName = OWNERS[idx % OWNERS.length] ?? "Aria Vance";
-    const department = DEPARTMENTS[idx % DEPARTMENTS.length] ?? "Engineering";
-    const titleBase =
-      REALISTIC_TITLES[idx % REALISTIC_TITLES.length] ?? "Operational review";
-    const tags = [
-      TAG_POOL[idx % TAG_POOL.length] ?? "enterprise",
-      TAG_POOL[(idx + 2) % TAG_POOL.length] ?? "q4",
-    ];
-    const daysAgo = ORGANIC_DAYS_AGO[idx % ORGANIC_DAYS_AGO.length] ?? 14;
-    let createdAt: string;
-    if (idx >= 48 && idx <= 50) {
-      createdAt = new Date(Date.UTC(2026, 9, idx - 47, 9, 0, 0)).toISOString();
-    } else {
-      let ts = nowMs - daysAgo * 86_400_000;
-      const isoDay = new Date(ts).toISOString().slice(0, 10);
-      if (isoDay >= "2026-10-01" && isoDay <= "2026-10-03") {
-        ts -= 4 * 86_400_000;
-      }
-      createdAt = new Date(ts).toISOString();
+  const out: {
+    id: string;
+    workspaceId: string;
+    code: string;
+    title: string;
+    status: "active" | "draft" | "archived";
+    priority: (typeof RECORD_PRIORITIES)[number];
+    category: (typeof RECORD_CATEGORIES)[number];
+    amountCents: number;
+    ownerName: string;
+    department: string;
+    tags: string[];
+    dueDate: string;
+    notes: string;
+    createdAt: string;
+    updatedAt: string;
+  }[] = [];
+
+  let globalIdx = 0;
+  for (const cfg of TENANT_RECORD_CONFIG) {
+    for (let i = 0; i < cfg.count; i++) {
+      globalIdx++;
+      const num = i + 1;
+      const code = `${cfg.prefix}-${String(num).padStart(4, "0")}`;
+      const ts = nowMs - (((globalIdx * 2) % 45) + 1) * 86_400_000;
+      const createdAt = new Date(ts).toISOString();
+      const dueDate = new Date(
+        nowMs + ((i % 14) + 2) * 86_400_000,
+      ).toISOString();
+      out.push({
+        id: `rec_${cfg.prefix.toLowerCase()}_${String(num).padStart(3, "0")}`,
+        workspaceId: cfg.workspaceId,
+        code,
+        title: cfg.titles[i % cfg.titles.length] ?? "Operational record",
+        status: WEIGHTED_STATUSES[i % WEIGHTED_STATUSES.length] ?? "active",
+        priority: RECORD_PRIORITIES[i % RECORD_PRIORITIES.length] ?? "medium",
+        category:
+          RECORD_CATEGORIES[i % RECORD_CATEGORIES.length] ?? "operations",
+        amountCents: ((num * 17500) % 850_000) + 35_000,
+        ownerName: cfg.owners[i % cfg.owners.length] ?? "Owner",
+        department: cfg.departments[i % cfg.departments.length] ?? "Operations",
+        tags: [cfg.prefix.toLowerCase(), "q4"],
+        dueDate,
+        notes: `Tenant ${cfg.workspaceId} deterministic seed ${code}`,
+        createdAt,
+        updatedAt: createdAt,
+      });
     }
-    const dueDate = new Date(
-      nowMs + ((idx % 21) + 2) * 86_400_000,
-    ).toISOString();
-    return {
-      id: `rec_${String(num).padStart(4, "0")}`,
-      workspaceId,
-      code,
-      title: `${titleBase}`,
-      status,
-      priority,
-      category,
-      amountCents: ((num * 13750) % 950_000) + 25_000,
-      ownerName,
-      department,
-      tags,
-      dueDate,
-      notes: `Deterministic seed record ${code}`,
-      createdAt,
-      updatedAt: createdAt,
-    };
-  });
+  }
+  return out;
 }
 
 export const SEED_PERMISSIONS = DEFAULT_PERMISSIONS.map((p, i) => ({

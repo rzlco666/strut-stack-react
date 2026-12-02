@@ -16,7 +16,12 @@ export function Stepper({
   className?: string;
 }) {
   return (
-    <ol className={cn("grid gap-3 sm:grid-cols-3", className)}>
+    <ol
+      className={cn(
+        "@container grid grid-cols-1 gap-2.5 @lg:grid-cols-3",
+        className,
+      )}
+    >
       {steps.map((step, idx) => (
         <li
           key={step.id}
@@ -44,7 +49,7 @@ export function Stepper({
             )}
           </span>
           <div className="min-w-0">
-            <p className="text-xs font-medium text-text-primary">
+            <p className="truncate text-xs font-medium text-text-primary">
               {step.title}
             </p>
             {step.description ? (

@@ -9,14 +9,12 @@ import {
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { RecordsRepository } from "../domain/records.port";
 
-function matchesBase(r: StrutRecord, q: RecordsQuery): boolean {
-  if (
-    q.workspaceId &&
-    q.workspaceId !== "all" &&
-    r.workspaceId !== q.workspaceId
-  ) {
-    return false;
-  }
+function matchesBase(
+  workspaceId: string,
+  r: StrutRecord,
+  q: RecordsQuery,
+): boolean {
+  if (r.workspaceId !== workspaceId) return false;
   if (q.search) {
     const s = q.search.toLowerCase();
     const hay = `${r.code} ${r.title} ${r.ownerName}`.toLowerCase();
@@ -48,11 +46,26 @@ function compareField(a: StrutRecord, b: StrutRecord, field: string): number {
   }
 }
 
+function workspacePrefix(workspaceId: string): string {
+  if (workspaceId === "ws_acme") return "ACM";
+  if (workspaceId === "ws_nova") return "NOV";
+  if (workspaceId === "ws_karya") return "KRY";
+  return (
+    workspaceId
+      .replace(/^ws_/, "")
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(0, 3)
+      .toUpperCase() || "STR"
+  );
+}
+
 export class MemoryRecordsRepository implements RecordsRepository {
   constructor(private readonly store: MemoryStore) {}
 
-  async list(query: RecordsQuery) {
-    const base = this.store.records.filter((r) => matchesBase(r, query));
+  async list(workspaceId: string, query: RecordsQuery) {
+    const base = this.store.records.filter((r) =>
+      matchesBase(workspaceId, r, query),
+    );
 
     const countFacet = (
       omit: "status" | "priority" | "category",
@@ -78,7 +91,8 @@ export class MemoryRecordsRepository implements RecordsRepository {
           !query.category.includes(r.category)
         )
           continue;
-        counts[r[key]] = (counts[r[key]] ?? 0) + 1;
+        const val = r[key];
+        counts[val] = (counts[val] ?? 0) + 1;
       }
       return counts;
     };
@@ -90,21 +104,24 @@ export class MemoryRecordsRepository implements RecordsRepository {
       return true;
     });
 
-    filtered.sort((a, b) => {
-      for (const spec of query.sort) {
-        const [field = "createdAt", dir = "desc"] = spec.split(".");
-        const cmp = compareField(a, b, field);
+    const sorted = [...filtered].sort((a, b) => {
+      for (const token of query.sort) {
+        const [field, dir] = token.split(".");
+        const cmp = compareField(a, b, field ?? "createdAt");
         if (cmp !== 0) return dir === "asc" ? cmp : -cmp;
       }
       return 0;
     });
 
-    const total = filtered.length;
+    const total = sorted.length;
     const pageCount = Math.max(1, Math.ceil(total / query.pageSize));
     const start = (query.page - 1) * query.pageSize;
+    const items = sorted.slice(start, start + query.pageSize);
+    const totalAmountCents = filtered.reduce((s, r) => s + r.amountCents, 0);
+    const activeCount = filtered.filter((r) => r.status === "active").length;
 
     return ok({
-      items: filtered.slice(start, start + query.pageSize),
+      items,
       total,
       page: query.page,
       pageSize: query.pageSize,
@@ -114,24 +131,38 @@ export class MemoryRecordsRepository implements RecordsRepository {
         priority: countFacet("priority", "priority"),
         category: countFacet("category", "category"),
       },
-      summary: {
-        totalAmountCents: filtered.reduce((acc, r) => acc + r.amountCents, 0),
-        activeCount: filtered.filter((r) => r.status === "active").length,
-      },
+      summary: { totalAmountCents, activeCount },
     });
   }
 
-  async findById(id: string) {
-    return ok(this.store.records.find((r) => r.id === id) ?? null);
+  async findById(workspaceId: string, id: string) {
+    return ok(
+      this.store.records.find(
+        (r) => r.workspaceId === workspaceId && r.id === id,
+      ) ?? null,
+    );
   }
 
-  async create(input: CreateRecordInput) {
-    this.store.recordSeq += 1;
+  async countRecords(workspaceId: string) {
+    return ok(
+      this.store.records.filter((r) => r.workspaceId === workspaceId).length,
+    );
+  }
+
+  async getRecordLimit(workspaceId: string) {
+    const ws = this.store.workspaces.find((w) => w.id === workspaceId);
+    return ok(ws?.recordLimit ?? 5000);
+  }
+
+  async create(workspaceId: string, input: CreateRecordInput) {
+    const next = (this.store.recordSeqByWs.get(workspaceId) ?? 0) + 1;
+    this.store.recordSeqByWs.set(workspaceId, next);
+    const prefix = workspacePrefix(workspaceId);
     const now = new Date().toISOString();
     const rec: StrutRecord = {
       id: `rec_${crypto.randomUUID().slice(0, 8)}`,
-      workspaceId: input.workspaceId ?? "ws_core",
-      code: `STR-${String(this.store.recordSeq).padStart(4, "0")}`,
+      workspaceId,
+      code: `${prefix}-${String(next).padStart(4, "0")}`,
       title: input.title,
       status: input.status,
       priority: input.priority,
@@ -149,63 +180,56 @@ export class MemoryRecordsRepository implements RecordsRepository {
     return ok(rec);
   }
 
-  async update(id: string, input: UpdateRecordInput) {
-    const idx = this.store.records.findIndex((r) => r.id === id);
-    if (idx === -1) return ok(null);
-    const cur = this.store.records[idx];
-    if (!cur) return ok(null);
-    const updated: StrutRecord = {
-      ...cur,
-      workspaceId: input.workspaceId ?? cur.workspaceId,
-      title: input.title ?? cur.title,
-      status: input.status ?? cur.status,
-      priority: input.priority ?? cur.priority,
-      category: input.category ?? cur.category,
-      amountCents: input.amountCents ?? cur.amountCents,
-      ownerName: input.ownerName ?? cur.ownerName,
-      department: input.department ?? cur.department,
-      tags: input.tags ?? cur.tags,
-      dueDate: input.dueDate !== undefined ? input.dueDate : cur.dueDate,
-      notes: input.notes !== undefined ? input.notes : cur.notes,
-      updatedAt: new Date().toISOString(),
-    };
-    this.store.records[idx] = updated;
-    return ok(updated);
+  async update(workspaceId: string, id: string, input: UpdateRecordInput) {
+    const rec = this.store.records.find(
+      (r) => r.workspaceId === workspaceId && r.id === id,
+    );
+    if (!rec) return ok(null);
+    Object.assign(rec, input, { updatedAt: new Date().toISOString() });
+    return ok(rec);
   }
 
-  async bulk(input: BulkRecordActionInput) {
+  async bulk(workspaceId: string, input: BulkRecordActionInput) {
     const idSet = new Set(input.ids);
+    let affected = 0;
     if (input.action === "delete") {
       const before = this.store.records.length;
-      this.store.records = this.store.records.filter((r) => !idSet.has(r.id));
-      return ok(before - this.store.records.length);
-    }
-    const nextStatus =
-      input.action === "archive" ? "archived" : (input.status ?? "active");
-    let count = 0;
-    const now = new Date().toISOString();
-    for (const r of this.store.records) {
-      if (idSet.has(r.id)) {
-        r.status = nextStatus;
-        r.updatedAt = now;
-        count += 1;
+      this.store.records = this.store.records.filter(
+        (r) => !(r.workspaceId === workspaceId && idSet.has(r.id)),
+      );
+      affected = before - this.store.records.length;
+    } else {
+      const targetStatus =
+        input.action === "archive" ? "archived" : (input.status ?? "active");
+      const now = new Date().toISOString();
+      for (const r of this.store.records) {
+        if (r.workspaceId === workspaceId && idSet.has(r.id)) {
+          r.status = targetStatus;
+          r.updatedAt = now;
+          affected++;
+        }
       }
     }
-    return ok(count);
+    return ok(affected);
   }
 
-  async importMany(items: CreateRecordInput[]) {
+  async importMany(workspaceId: string, items: CreateRecordInput[]) {
     for (const item of items) {
-      await this.create(item);
+      await this.create(workspaceId, item);
     }
     return ok(items.length);
   }
 
-  async listComments(recordId: string) {
-    return ok(this.store.recordComments.filter((c) => c.recordId === recordId));
+  async listComments(workspaceId: string, recordId: string) {
+    return ok(
+      this.store.recordComments.filter(
+        (c) => c.workspaceId === workspaceId && c.recordId === recordId,
+      ),
+    );
   }
 
   async addComment(
+    workspaceId: string,
     recordId: string,
     authorId: string,
     authorName: string,
@@ -213,6 +237,7 @@ export class MemoryRecordsRepository implements RecordsRepository {
   ) {
     const comment = {
       id: `cmt_${crypto.randomUUID().slice(0, 8)}`,
+      workspaceId,
       recordId,
       authorId,
       authorName,
@@ -223,17 +248,23 @@ export class MemoryRecordsRepository implements RecordsRepository {
     return ok(comment);
   }
 
-  async listViews(userId: string) {
-    return ok(this.store.savedViews.filter((v) => v.userId === userId));
+  async listViews(workspaceId: string, userId: string) {
+    return ok(
+      this.store.savedViews.filter(
+        (v) => v.workspaceId === workspaceId && v.userId === userId,
+      ),
+    );
   }
 
   async createView(
+    workspaceId: string,
     userId: string,
     name: string,
     filters: Record<string, unknown>,
   ) {
     const view = {
       id: `view_${crypto.randomUUID().slice(0, 8)}`,
+      workspaceId,
       userId,
       name,
       resource: "records",
@@ -244,10 +275,15 @@ export class MemoryRecordsRepository implements RecordsRepository {
     return ok(view);
   }
 
-  async deleteView(userId: string, viewId: string) {
+  async deleteView(workspaceId: string, userId: string, viewId: string) {
     const before = this.store.savedViews.length;
     this.store.savedViews = this.store.savedViews.filter(
-      (v) => !(v.id === viewId && v.userId === userId),
+      (v) =>
+        !(
+          v.workspaceId === workspaceId &&
+          v.id === viewId &&
+          v.userId === userId
+        ),
     );
     return ok(this.store.savedViews.length < before);
   }

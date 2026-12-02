@@ -14,11 +14,11 @@ export function renderApiPort(spec: CrudSpec): string {
 import type { DbError } from "../../../lib/domain-error";
 
 export interface ${pascal}Repository {
-  list(query: ${pascal}Query): Promise<Result<${pascal}ListResponse, DbError>>;
-  create(input: Create${pascal}Input): Promise<Result<${pascal}, DbError>>;
-  update(id: string, input: Update${pascal}Input): Promise<Result<${pascal} | null, DbError>>;
-  remove(id: string): Promise<Result<boolean, DbError>>;
-  bulk(input: Bulk${pascal}ActionInput): Promise<Result<number, DbError>>;
+  list(workspaceId: string, query: ${pascal}Query): Promise<Result<${pascal}ListResponse, DbError>>;
+  create(workspaceId: string, input: Create${pascal}Input): Promise<Result<${pascal}, DbError>>;
+  update(workspaceId: string, id: string, input: Update${pascal}Input): Promise<Result<${pascal} | null, DbError>>;
+  remove(workspaceId: string, id: string): Promise<Result<boolean, DbError>>;
+  bulk(workspaceId: string, input: Bulk${pascal}ActionInput): Promise<Result<number, DbError>>;
 }
 `;
 }
@@ -44,14 +44,16 @@ export class ${pascal}Service {
     private readonly audit: AuditLogger,
   ) {}
 
-  list(query: ${pascal}Query) {
-    return this.repo.list(query);
+  list(workspaceId: string, query: ${pascal}Query) {
+    return this.repo.list(workspaceId, query);
   }
 
   async create(actor: AuthContextUser, input: Create${pascal}Input) {
-    const res = await this.repo.create(input);
+    const wsId = actor.activeWorkspaceId;
+    const res = await this.repo.create(wsId, input);
     if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "${s}.create",
@@ -63,12 +65,14 @@ export class ${pascal}Service {
   }
 
   async update(actor: AuthContextUser, id: string, input: Update${pascal}Input) {
-    const res = await this.repo.update(id, input);
+    const wsId = actor.activeWorkspaceId;
+    const res = await this.repo.update(wsId, id, input);
     if (!res.ok) return res;
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "${pascal} not found" } as const);
     }
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "${s}.update",
@@ -80,12 +84,14 @@ export class ${pascal}Service {
   }
 
   async remove(actor: AuthContextUser, id: string) {
-    const res = await this.repo.remove(id);
+    const wsId = actor.activeWorkspaceId;
+    const res = await this.repo.remove(wsId, id);
     if (!res.ok) return res;
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "${pascal} not found" } as const);
     }
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "${s}.delete",
@@ -100,9 +106,11 @@ export class ${pascal}Service {
     if (!hasPermission(actor.permissions, "${s}:delete")) {
       return err({ type: "FORBIDDEN", message: "Permission denied" } as const);
     }
-    const res = await this.repo.bulk(input);
+    const wsId = actor.activeWorkspaceId;
+    const res = await this.repo.bulk(wsId, input);
     if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "${s}.bulk.delete",
@@ -134,7 +142,7 @@ import type { ${pascal}Service } from "../application/${s}.service";
 export function create${pascal}Routes(service: ${pascal}Service) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("${s}:read"), validate("query", ${pascal}QuerySchema), async (c) => {
-      return respondResult(c, await service.list(c.req.valid("query")));
+      return respondResult(c, await service.list(c.get("authUser").activeWorkspaceId, c.req.valid("query")));
     })
     .post("/", requirePermission("${s}:create"), validate("json", Create${pascal}InputSchema), async (c) => {
       return respondResult(c, await service.create(c.get("authUser"), c.req.valid("json")), 201);

@@ -62,7 +62,7 @@ export function MotionPlayground() {
         <Card>
           <CardContent className="p-4">
             <p className="text-meta font-semibold text-text-muted">
-              5 Adaptive accents
+              11 Adaptive accents
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {ACCENTS.map((acc) => (

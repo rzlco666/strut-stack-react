@@ -26,11 +26,11 @@ export const strutKeys = {
   approvals: (q?: { status?: string; workspaceId?: string }) =>
     ["strut", "approvals", q ?? {}] as const,
   webhooks: (workspaceId?: string) =>
-    ["strut", "webhooks", workspaceId ?? "all"] as const,
+    ["strut", "webhooks", workspaceId ?? "active"] as const,
   webhookDeliveries: (endpointId: string) =>
     ["strut", "webhooks", endpointId, "deliveries"] as const,
   overviewAnalytics: (range: AnalyticsRange, workspaceId?: string) =>
-    ["strut", "analytics", "overview", range, workspaceId ?? "all"] as const,
+    ["strut", "analytics", "overview", range, workspaceId ?? "active"] as const,
 };
 
 export interface QueryOpts {

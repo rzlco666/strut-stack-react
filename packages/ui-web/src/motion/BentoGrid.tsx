@@ -8,7 +8,7 @@ export function BentoGrid({
   return (
     <div
       className={cn(
-        "grid grid-cols-1 gap-4 md:grid-cols-3 auto-rows-[minmax(160px,auto)]",
+        "@container grid grid-cols-1 gap-4 @2xl:grid-cols-3 auto-rows-[minmax(160px,auto)]",
         className,
       )}
       {...props}
@@ -35,9 +35,9 @@ export function BentoCard({
   return (
     <div
       className={cn(
-        "flex flex-col justify-between rounded-2xl bg-surface-elevated border border-black/8 dark:border-white/10 p-5 shadow-xs",
-        span === 2 && "md:col-span-2",
-        span === 3 && "md:col-span-3",
+        "flex min-w-0 flex-col justify-between rounded-2xl bg-surface-elevated border border-black/8 dark:border-white/10 p-5 shadow-xs",
+        span === 2 && "@2xl:col-span-2",
+        span === 3 && "@2xl:col-span-3",
         className,
       )}
       {...props}

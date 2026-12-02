@@ -14,7 +14,10 @@ import type { RbacService } from "../application/rbac.service";
 export function createRbacRoutes(service: RbacService) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("rbac:read"), async (c) => {
-      return respondResult(c, await service.list());
+      return respondResult(
+        c,
+        await service.list(c.get("authUser").activeWorkspaceId),
+      );
     })
     .post(
       "/roles",
@@ -78,7 +81,13 @@ export function createRbacRoutes(service: RbacService) {
       requirePermission("rbac:read"),
       validate("json", SimulateRbacInputSchema),
       async (c) => {
-        return respondResult(c, await service.simulate(c.req.valid("json")));
+        return respondResult(
+          c,
+          await service.simulate(
+            c.get("authUser").activeWorkspaceId,
+            c.req.valid("json"),
+          ),
+        );
       },
     );
 }

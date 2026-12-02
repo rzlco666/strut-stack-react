@@ -28,7 +28,7 @@ function drizzleCol(f: FieldSpec): string {
 export function renderDbSchema(spec: CrudSpec): string {
   const camel = slugToCamel(spec.slug);
   const table = slugToSnake(spec.slug);
-  const imports = new Set<string>(["pgTable", "text", "timestamp"]);
+  const imports = new Set<string>(["index", "pgTable", "text", "timestamp"]);
   for (const f of spec.fields) {
     if (f.type === "number") imports.add("doublePrecision");
     if (f.type === "money") imports.add("integer");
@@ -38,12 +38,24 @@ export function renderDbSchema(spec: CrudSpec): string {
   const cols = spec.fields.map(drizzleCol).join("\n");
 
   return `import { ${sortedImports} } from "drizzle-orm/pg-core";
+import { tenantRlsPolicy } from "./rls";
+import { workspaces } from "./workspaces";
 
-export const ${camel} = pgTable("${table}", {
-  id: text("id").primaryKey(),
+export const ${camel} = pgTable(
+  "${table}",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
 ${cols}
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("${table}_ws_idx").on(t.workspaceId),
+    tenantRlsPolicy("${table}", t.workspaceId),
+  ],
+).enableRLS();
 `;
 }

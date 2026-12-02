@@ -4,18 +4,23 @@ import {
   ok,
   type Result,
   resolveEffectivePermissions,
+  WILDCARD_PERMISSION,
+  type WorkspaceMembershipSummary,
 } from "@strut/core";
-import type { StrutDb } from "@strut/db";
+import { type StrutDb, withSystemDb } from "@strut/db";
 import {
   groupRoles,
   groups,
   rolePermissions,
   roles,
+  session as sessionTable,
   userGroups,
   userRoles,
   user as userTable,
+  workspaceMembers,
+  workspaces,
 } from "@strut/db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Context, MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
 import type { MemoryStore } from "../shared/memory-store";
@@ -55,24 +60,103 @@ export function resolveMemoryUser(
       message: "Your account has been suspended",
     });
   }
-  const directRoleIds = store.userRoles.get(u.id) ?? new Set<string>();
-  const directRoles = store.roles.filter((r) => directRoleIds.has(r.id));
-  const userGroupList = store.groups.filter((g) => g.memberIds.includes(u.id));
+
+  const activeMemberships = store.workspaceMembers.filter(
+    (m) => m.userId === u.id && m.status === "active",
+  );
+  const accessibleWorkspaces = u.isPlatformAdmin
+    ? store.workspaces
+    : store.workspaces.filter((w) =>
+        activeMemberships.some((m) => m.workspaceId === w.id),
+      );
+
+  if (accessibleWorkspaces.length === 0) {
+    return err({
+      type: "NO_WORKSPACE_ACCESS",
+      message: "You do not have access to any workspace",
+    });
+  }
+
+  const activeWs =
+    accessibleWorkspaces.find((w) => w.id === sess.activeWorkspaceId) ??
+    accessibleWorkspaces.find((w) => w.status === "active") ??
+    accessibleWorkspaces[0];
+
+  if (!activeWs) {
+    return err({
+      type: "NO_WORKSPACE_ACCESS",
+      message: "You do not have access to any workspace",
+    });
+  }
+  if (sess.activeWorkspaceId !== activeWs.id) {
+    sess.activeWorkspaceId = activeWs.id;
+  }
+
+  const workspaceSummaries: WorkspaceMembershipSummary[] =
+    accessibleWorkspaces.map((w) => {
+      const rIds = store.userRoles.get(`${w.id}:${u.id}`) ?? new Set<string>();
+      const roleNames = store.roles
+        .filter((r) => r.workspaceId === w.id && rIds.has(r.id))
+        .map((r) => r.name);
+      if (u.isPlatformAdmin && roleNames.length === 0) {
+        roleNames.push("Platform Admin");
+      }
+      return {
+        id: w.id,
+        slug: w.slug,
+        name: w.name,
+        plan: w.plan,
+        status: w.status,
+        region: w.region,
+        roleNames,
+      };
+    });
+
+  const activeSummary =
+    workspaceSummaries.find((w) => w.id === activeWs.id) ??
+    workspaceSummaries[0];
+  if (!activeSummary) {
+    return err({
+      type: "NO_WORKSPACE_ACCESS",
+      message: "You do not have access to any workspace",
+    });
+  }
+
+  const wsId = activeWs.id;
+  const directRoleIds =
+    store.userRoles.get(`${wsId}:${u.id}`) ?? new Set<string>();
+  const directRoles = store.roles.filter(
+    (r) => r.workspaceId === wsId && directRoleIds.has(r.id),
+  );
+  const userGroupList = store.groups.filter(
+    (g) => g.workspaceId === wsId && g.memberIds.includes(u.id),
+  );
   const groupRoleIds = new Set(userGroupList.flatMap((g) => g.roleIds));
-  const groupRoleList = store.roles.filter((r) => groupRoleIds.has(r.id));
+  const groupRoleList = store.roles.filter(
+    (r) => r.workspaceId === wsId && groupRoleIds.has(r.id),
+  );
+
+  const basePerms = resolveEffectivePermissions(
+    directRoles.flatMap((r) => r.permissions),
+    groupRoleList.flatMap((r) => r.permissions),
+  );
+  const permissions = u.isPlatformAdmin
+    ? Array.from(new Set([...basePerms, WILDCARD_PERMISSION]))
+    : basePerms;
 
   return ok({
     id: u.id,
     name: u.name,
     email: u.email,
     status: u.status,
+    isPlatformAdmin: u.isPlatformAdmin,
+    activeWorkspaceId: wsId,
+    activeWorkspace: activeSummary,
+    workspaces: workspaceSummaries,
     roles: directRoles.map((r) => ({ id: r.id, slug: r.slug, name: r.name })),
     groups: userGroupList.map((g) => ({ id: g.id, name: g.name })),
     effectiveRoleIds: Array.from(new Set([...directRoleIds, ...groupRoleIds])),
-    permissions: resolveEffectivePermissions(
-      directRoles.flatMap((r) => r.permissions),
-      groupRoleList.flatMap((r) => r.permissions),
-    ),
+    permissions,
     sessionId: sess.id,
   });
 }
@@ -91,90 +175,191 @@ export async function resolveDbUser(
     return err({ type: "UNAUTHORIZED", message: "Authentication required" });
   }
 
-  const userRes = await dbTry(async () => {
-    const [u] = await db
-      .select({
-        id: userTable.id,
-        name: userTable.name,
-        email: userTable.email,
-        status: userTable.status,
-      })
-      .from(userTable)
-      .where(eq(userTable.id, session.user.id));
-    return u ?? null;
-  });
-  if (!userRes.ok) return userRes;
-  const u = userRes.data;
-  if (!u) {
-    return err({ type: "UNAUTHORIZED", message: "Authentication required" });
-  }
-  if (u.status === "suspended") {
-    return err({
-      type: "ACCOUNT_SUSPENDED",
-      message: "Your account has been suspended",
-    });
-  }
+  return dbTry(async () =>
+    withSystemDb(db, async (tx) => {
+      const [u] = await tx
+        .select({
+          id: userTable.id,
+          name: userTable.name,
+          email: userTable.email,
+          status: userTable.status,
+          isPlatformAdmin: userTable.isPlatformAdmin,
+        })
+        .from(userTable)
+        .where(eq(userTable.id, session.user.id));
 
-  const rgRes = await dbTry(() =>
-    Promise.all([
-      db
-        .select({ id: roles.id, slug: roles.slug, name: roles.name })
+      if (!u) {
+        return err({
+          type: "UNAUTHORIZED",
+          message: "Authentication required",
+        } as const);
+      }
+      if (u.status === "suspended") {
+        return err({
+          type: "ACCOUNT_SUSPENDED",
+          message: "Your account has been suspended",
+        } as const);
+      }
+
+      const allWs = await tx.select().from(workspaces);
+      const memRows = await tx
+        .select()
+        .from(workspaceMembers)
+        .where(
+          and(
+            eq(workspaceMembers.userId, u.id),
+            eq(workspaceMembers.status, "active"),
+          ),
+        );
+      const sessRow = await tx
+        .select({ activeWorkspaceId: sessionTable.activeWorkspaceId })
+        .from(sessionTable)
+        .where(eq(sessionTable.id, session.session.id));
+
+      const memberWsIds = new Set(memRows.map((m) => m.workspaceId));
+      const accessible = u.isPlatformAdmin
+        ? allWs
+        : allWs.filter((w) => memberWsIds.has(w.id));
+
+      if (accessible.length === 0) {
+        return err({
+          type: "NO_WORKSPACE_ACCESS",
+          message: "You do not have access to any workspace",
+        } as const);
+      }
+
+      const currentActiveId = sessRow[0]?.activeWorkspaceId ?? null;
+      const activeWs =
+        accessible.find((w) => w.id === currentActiveId) ??
+        accessible.find((w) => w.status === "active") ??
+        accessible[0];
+
+      if (!activeWs) {
+        return err({
+          type: "NO_WORKSPACE_ACCESS",
+          message: "You do not have access to any workspace",
+        } as const);
+      }
+
+      if (currentActiveId !== activeWs.id) {
+        await tx
+          .update(sessionTable)
+          .set({ activeWorkspaceId: activeWs.id })
+          .where(eq(sessionTable.id, session.session.id));
+      }
+
+      const allUserRoles = await tx
+        .select({
+          workspaceId: userRoles.workspaceId,
+          id: roles.id,
+          slug: roles.slug,
+          name: roles.name,
+        })
         .from(userRoles)
         .innerJoin(roles, eq(userRoles.roleId, roles.id))
-        .where(eq(userRoles.userId, u.id)),
-      db
+        .where(eq(userRoles.userId, u.id));
+
+      const workspaceSummaries: WorkspaceMembershipSummary[] = accessible.map(
+        (w) => {
+          const roleNames = allUserRoles
+            .filter((r) => r.workspaceId === w.id)
+            .map((r) => r.name);
+          if (u.isPlatformAdmin && roleNames.length === 0) {
+            roleNames.push("Platform Admin");
+          }
+          return {
+            id: w.id,
+            slug: w.slug,
+            name: w.name,
+            plan: w.plan,
+            status: w.status,
+            region: w.region,
+            roleNames,
+          };
+        },
+      );
+
+      const activeSummary =
+        workspaceSummaries.find((w) => w.id === activeWs.id) ??
+        workspaceSummaries[0];
+      if (!activeSummary) {
+        return err({
+          type: "NO_WORKSPACE_ACCESS",
+          message: "You do not have access to any workspace",
+        } as const);
+      }
+
+      const uRoles = allUserRoles
+        .filter((r) => r.workspaceId === activeWs.id)
+        .map(({ id, slug, name }) => ({ id, slug, name }));
+
+      const uGroups = await tx
         .select({ id: groups.id, name: groups.name })
         .from(userGroups)
         .innerJoin(groups, eq(userGroups.groupId, groups.id))
-        .where(eq(userGroups.userId, u.id)),
-    ]),
-  );
-  if (!rgRes.ok) return rgRes;
-  const [uRoles, uGroups] = rgRes.data;
+        .where(
+          and(
+            eq(userGroups.workspaceId, activeWs.id),
+            eq(userGroups.userId, u.id),
+          ),
+        );
 
-  const gIds = uGroups.map((g) => g.id);
-  const gRolesRes =
-    gIds.length > 0
-      ? await dbTry(() =>
-          db
-            .select({ roleId: groupRoles.roleId })
-            .from(groupRoles)
-            .where(inArray(groupRoles.groupId, gIds)),
-        )
-      : ok([] as { roleId: string }[]);
-  if (!gRolesRes.ok) return gRolesRes;
+      const gIds = uGroups.map((g) => g.id);
+      const gRoles =
+        gIds.length > 0
+          ? await tx
+              .select({ roleId: groupRoles.roleId })
+              .from(groupRoles)
+              .where(
+                and(
+                  eq(groupRoles.workspaceId, activeWs.id),
+                  inArray(groupRoles.groupId, gIds),
+                ),
+              )
+          : [];
 
-  const allRoleIds = Array.from(
-    new Set([
-      ...uRoles.map((r) => r.id),
-      ...gRolesRes.data.map((r) => r.roleId),
-    ]),
-  );
-  const permsRes =
-    allRoleIds.length > 0
-      ? await dbTry(() =>
-          db
-            .select({ code: rolePermissions.permissionCode })
-            .from(rolePermissions)
-            .where(inArray(rolePermissions.roleId, allRoleIds)),
-        )
-      : ok([] as { code: string }[]);
-  if (!permsRes.ok) return permsRes;
+      const allRoleIds = Array.from(
+        new Set([...uRoles.map((r) => r.id), ...gRoles.map((r) => r.roleId)]),
+      );
 
-  return ok({
-    id: u.id,
-    name: u.name,
-    email: u.email,
-    status: u.status,
-    roles: uRoles,
-    groups: uGroups,
-    effectiveRoleIds: allRoleIds,
-    permissions: resolveEffectivePermissions(
-      permsRes.data.map((p) => p.code),
-      [],
-    ),
-    sessionId: session.session.id,
-  });
+      const perms =
+        allRoleIds.length > 0
+          ? await tx
+              .select({ code: rolePermissions.permissionCode })
+              .from(rolePermissions)
+              .where(
+                and(
+                  eq(rolePermissions.workspaceId, activeWs.id),
+                  inArray(rolePermissions.roleId, allRoleIds),
+                ),
+              )
+          : [];
+
+      const basePerms = resolveEffectivePermissions(
+        perms.map((p) => p.code),
+        [],
+      );
+      const permissions = u.isPlatformAdmin
+        ? Array.from(new Set([...basePerms, WILDCARD_PERMISSION]))
+        : basePerms;
+
+      return ok({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        status: u.status,
+        isPlatformAdmin: u.isPlatformAdmin,
+        activeWorkspaceId: activeWs.id,
+        activeWorkspace: activeSummary,
+        workspaces: workspaceSummaries,
+        roles: uRoles,
+        groups: uGroups,
+        effectiveRoleIds: allRoleIds,
+        permissions,
+        sessionId: session.session.id,
+      });
+    }),
+  ).then((outer) => (outer.ok ? outer.data : outer));
 }
 
 export function createRequireAuth(

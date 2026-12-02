@@ -9,12 +9,19 @@ import type {
 import type { DbError } from "../../../lib/domain-error";
 
 export interface SettingsRepository {
-  get(): Promise<Result<AppSettings, DbError>>;
-  update(input: UpdateAppSettingsInput): Promise<Result<AppSettings, DbError>>;
-  listApiKeys(): Promise<Result<ApiKeyDto[], DbError>>;
+  get(workspaceId: string): Promise<Result<AppSettings, DbError>>;
+  update(
+    workspaceId: string,
+    input: UpdateAppSettingsInput,
+  ): Promise<Result<AppSettings, DbError>>;
+  listApiKeys(workspaceId: string): Promise<Result<ApiKeyDto[], DbError>>;
   createApiKey(
+    workspaceId: string,
     input: CreateApiKeyInput,
     createdBy: string,
   ): Promise<Result<CreateApiKeyResponse, DbError>>;
-  revokeApiKey(id: string): Promise<Result<boolean, DbError>>;
+  revokeApiKey(
+    workspaceId: string,
+    id: string,
+  ): Promise<Result<boolean, DbError>>;
 }

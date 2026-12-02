@@ -22,7 +22,13 @@ export function createUsersRoutes(service: UsersService) {
       requirePermission("users:read"),
       validate("query", UsersQuerySchema),
       async (c) => {
-        return respondResult(c, await service.list(c.req.valid("query")));
+        return respondResult(
+          c,
+          await service.list(
+            c.get("authUser").activeWorkspaceId,
+            c.req.valid("query"),
+          ),
+        );
       },
     )
     .post(
@@ -122,5 +128,13 @@ export function createUsersRoutes(service: UsersService) {
         if (!res.ok) return respondResult(c, res);
         return respondResult(c, ok({ success: true }));
       },
-    );
+    )
+    .delete("/:id", requirePermission("users:manage"), async (c) => {
+      const res = await service.removeMembership(
+        c.get("authUser"),
+        c.req.param("id"),
+      );
+      if (!res.ok) return respondResult(c, res);
+      return respondResult(c, ok({ success: true }));
+    });
 }

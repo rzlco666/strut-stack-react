@@ -1,5 +1,5 @@
 import { Bell, Check } from "@gravity-ui/icons";
-import type { TranslationKey } from "@strut/core";
+import { isTranslationKey } from "@strut/core";
 import { Button, Popover } from "@strut/ui-web";
 import { strutHooks } from "../../lib/api-client";
 import { useHasPermission } from "../../lib/permissions";
@@ -64,10 +64,9 @@ export function NotificationBell() {
             >
               <div className="min-w-0">
                 <p className="text-xs font-medium text-text-primary">
-                  {t(
-                    item.titleKey as TranslationKey,
-                    item.bodyParams ?? undefined,
-                  )}
+                  {isTranslationKey(item.titleKey)
+                    ? t(item.titleKey, item.bodyParams ?? undefined)
+                    : item.titleKey}
                 </p>
                 <p className="mt-0.5 text-[11px] text-text-muted">
                   {formatDate(item.createdAt)}

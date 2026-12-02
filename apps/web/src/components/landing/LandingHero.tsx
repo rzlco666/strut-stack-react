@@ -1,13 +1,17 @@
-import { Button, TextReveal } from "@strut/ui-web";
+import { Button, DitherBackground, TextReveal } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../lib/preferences";
 import { WorkspacePreviewPane } from "./WorkspacePreviewPane";
 
 export interface LandingHeroProps {
   title: string;
+  isAuthenticated?: boolean;
 }
 
-export function LandingHero({ title }: LandingHeroProps) {
+export function LandingHero({
+  title,
+  isAuthenticated = false,
+}: LandingHeroProps) {
   const { t } = useT();
   const words = title.trim().split(/\s+/);
   const splitIdx = words.length >= 4 ? Math.ceil(words.length / 2) : 0;
@@ -30,6 +34,7 @@ export function LandingHero({ title }: LandingHeroProps) {
           alt=""
           className="block h-full w-full object-cover object-bottom opacity-75 dark:hidden"
         />
+        <DitherBackground variant="wave" tone="accent" opacity={0.22} />
         <div className="absolute inset-0 bg-gradient-to-b from-surface/35 via-surface/30 to-surface" />
       </div>
 
@@ -59,11 +64,13 @@ export function LandingHero({ title }: LandingHeroProps) {
               {t("landing.openDashboard")}
             </Button>
           </Link>
-          <Link to="/login">
-            <Button variant="secondary" size="lg">
-              {t("nav.signIn")}
-            </Button>
-          </Link>
+          {!isAuthenticated ? (
+            <Link to="/login">
+              <Button variant="rim" size="lg">
+                {t("nav.signIn")}
+              </Button>
+            </Link>
+          ) : null}
         </div>
         <p className="mt-5 font-mono text-[11px] tracking-[0.02em] text-text-muted">
           React 19 · Hono RPC · Drizzle PG · Better Auth

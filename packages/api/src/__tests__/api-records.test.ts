@@ -6,7 +6,10 @@ async function signInAdmin(app: ReturnType<typeof createApp>): Promise<string> {
   const res = await app.request("/api/auth/sign-in/email", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "admin@strut.dev", password: "Admin123!" }),
+    body: JSON.stringify({
+      email: "platform.admin@strut.dev",
+      password: "Admin123!",
+    }),
   });
   return (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 }
@@ -16,7 +19,7 @@ describe("@strut/api records edge cases", () => {
     const app = createApp({ store: new MemoryStore() });
     const cookie = await signInAdmin(app);
 
-    const ok = await app.request("/api/records/rec_0001", {
+    const ok = await app.request("/api/records/rec_acm_001", {
       method: "PATCH",
       headers: { "Content-Type": "application/json", cookie },
       body: JSON.stringify({ title: "Updated Title", status: "active" }),
@@ -35,7 +38,12 @@ describe("@strut/api records edge cases", () => {
   });
 
   test("inclusive UTC date range and multi-sort allowlist", async () => {
-    const app = createApp({ store: new MemoryStore() });
+    const store = new MemoryStore();
+    const acmeRecs = store.records.filter((r) => r.workspaceId === "ws_acme");
+    if (acmeRecs[0]) acmeRecs[0].createdAt = "2026-10-01T09:00:00.000Z";
+    if (acmeRecs[1]) acmeRecs[1].createdAt = "2026-10-02T09:00:00.000Z";
+    if (acmeRecs[2]) acmeRecs[2].createdAt = "2026-10-03T09:00:00.000Z";
+    const app = createApp({ store });
     const cookie = await signInAdmin(app);
 
     const range = await app.request(

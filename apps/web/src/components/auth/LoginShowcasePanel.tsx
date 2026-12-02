@@ -1,3 +1,4 @@
+import { DitherBackground, StatusIsland } from "@strut/ui-web";
 import { useT } from "../../lib/preferences";
 
 export function LoginShowcasePanel() {
@@ -14,18 +15,18 @@ export function LoginShowcasePanel() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
       />
+      <DitherBackground variant="grain" tone="neutral" opacity={0.18} />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-surface/75 via-surface/55 to-surface/95"
       />
 
       <div className="relative z-10 flex items-center justify-between">
-        <div className="inline-flex items-center gap-2 rounded-full border border-border-strong bg-surface-elevated/80 px-3 py-1 backdrop-blur-md">
-          <span className="h-2 w-2 rounded-full bg-success" />
-          <span className="font-mono text-[11px] text-text-secondary">
-            v2.4 · Operational
-          </span>
-        </div>
+        <StatusIsland
+          tone="success"
+          title="v2.4 · Operational"
+          detail="Better Auth · Hono RPC · RLS"
+        />
         <span className="font-mono text-[11px] text-text-muted">
           React 19 · Hono RPC
         </span>

@@ -21,14 +21,34 @@ export class RecordsService {
     private readonly notifications: NotificationDispatcher,
   ) {}
 
-  list(query: RecordsQuery) {
-    return this.repo.list(query);
+  list(workspaceId: string, query: RecordsQuery) {
+    return this.repo.list(workspaceId, { ...query, workspaceId });
+  }
+
+  private async checkRecordQuota(workspaceId: string, incomingCount: number) {
+    const [countRes, limitRes] = await Promise.all([
+      this.repo.countRecords(workspaceId),
+      this.repo.getRecordLimit(workspaceId),
+    ]);
+    if (!countRes.ok) return countRes;
+    if (!limitRes.ok) return limitRes;
+    if (countRes.data + incomingCount > limitRes.data) {
+      return err({
+        type: "QUOTA_EXCEEDED",
+        message: `Workspace record limit (${limitRes.data}) reached`,
+      } as const);
+    }
+    return ok(undefined);
   }
 
   async create(actor: AuthContextUser, input: CreateRecordInput) {
-    const res = await this.repo.create(input);
+    const wsId = actor.activeWorkspaceId;
+    const quota = await this.checkRecordQuota(wsId, 1);
+    if (!quota.ok) return quota;
+    const res = await this.repo.create(wsId, input);
     if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "records.create",
@@ -40,9 +60,10 @@ export class RecordsService {
   }
 
   async update(actor: AuthContextUser, id: string, input: UpdateRecordInput) {
-    const beforeRes = await this.repo.findById(id);
+    const wsId = actor.activeWorkspaceId;
+    const beforeRes = await this.repo.findById(wsId, id);
     const before = beforeRes.ok ? beforeRes.data : null;
-    const updatedRes = await this.repo.update(id, input);
+    const updatedRes = await this.repo.update(wsId, id, input);
     if (!updatedRes.ok) return updatedRes;
     if (!updatedRes.data) {
       return err({
@@ -52,6 +73,7 @@ export class RecordsService {
     }
     const updated = updatedRes.data;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "records.update",
@@ -76,9 +98,13 @@ export class RecordsService {
   }
 
   async importMany(actor: AuthContextUser, items: CreateRecordInput[]) {
-    const res = await this.repo.importMany(items);
+    const wsId = actor.activeWorkspaceId;
+    const quota = await this.checkRecordQuota(wsId, items.length);
+    if (!quota.ok) return quota;
+    const res = await this.repo.importMany(wsId, items);
     if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "records.import",
@@ -89,12 +115,13 @@ export class RecordsService {
     return ok({ imported: res.data });
   }
 
-  listComments(recordId: string) {
-    return this.repo.listComments(recordId);
+  listComments(workspaceId: string, recordId: string) {
+    return this.repo.listComments(workspaceId, recordId);
   }
 
   async addComment(actor: AuthContextUser, recordId: string, body: string) {
-    const recRes = await this.repo.findById(recordId);
+    const wsId = actor.activeWorkspaceId;
+    const recRes = await this.repo.findById(wsId, recordId);
     if (!recRes.ok) return recRes;
     if (!recRes.data) {
       return err({
@@ -102,37 +129,53 @@ export class RecordsService {
         message: "Record not found",
       } as const);
     }
-    const commentRes = await this.repo.addComment(
+    const res = await this.repo.addComment(
+      wsId,
       recordId,
       actor.id,
       actor.name,
       body,
     );
-    if (!commentRes.ok) return commentRes;
+    if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "records.comment",
       resource: "records",
       targetId: recordId,
-      metadata: { commentId: commentRes.data.id },
+      metadata: { commentId: res.data.id },
     });
-    return commentRes;
+    return res;
   }
 
-  listViews(userId: string) {
-    return this.repo.listViews(userId);
+  listViews(workspaceId: string, userId: string) {
+    return this.repo.listViews(workspaceId, userId);
   }
 
-  createView(userId: string, name: string, filters: Record<string, unknown>) {
-    return this.repo.createView(userId, name, filters);
+  createView(
+    workspaceId: string,
+    userId: string,
+    name: string,
+    filters: Record<string, unknown>,
+  ) {
+    return this.repo.createView(workspaceId, userId, name, filters);
   }
 
-  deleteView(userId: string, viewId: string) {
-    return this.repo.deleteView(userId, viewId);
+  async deleteView(workspaceId: string, userId: string, viewId: string) {
+    const res = await this.repo.deleteView(workspaceId, userId, viewId);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({
+        type: "NOT_FOUND",
+        message: "Saved view not found",
+      } as const);
+    }
+    return ok({ deleted: true });
   }
 
   async bulk(actor: AuthContextUser, input: BulkRecordActionInput) {
+    const wsId = actor.activeWorkspaceId;
     if (
       input.action === "delete" &&
       !hasPermission(actor.permissions, "records:delete")
@@ -142,25 +185,33 @@ export class RecordsService {
         message: "You do not have permission to delete records",
       } as const);
     }
-    const res = await this.repo.bulk(input);
+    if (input.action === "setStatus" && !input.status) {
+      return err({
+        type: "VALIDATION_ERROR",
+        message: "status is required when action is setStatus",
+      } as const);
+    }
+    const res = await this.repo.bulk(wsId, input);
     if (!res.ok) return res;
-    const affected = res.data;
     await Promise.all([
       this.audit.log({
+        workspaceId: wsId,
         actorId: actor.id,
         actorEmail: actor.email,
         action: `records.bulk.${input.action}`,
         resource: "records",
         targetId: null,
-        metadata: { ids: input.ids, affected, status: input.status },
+        severity: input.action === "delete" ? "warning" : "info",
+        metadata: { ids: input.ids, affected: res.data, status: input.status },
       }),
       this.notifications.dispatch({
+        workspaceId: wsId,
         userId: actor.id,
-        titleKey: "notifications.recordsBulk",
-        bodyParams: { action: input.action, count: affected },
+        titleKey: "notifications.bulkComplete",
+        bodyParams: { count: res.data, action: input.action },
         type: "info",
       }),
     ]);
-    return ok({ affected });
+    return ok({ affected: res.data });
   }
 }

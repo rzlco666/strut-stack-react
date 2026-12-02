@@ -23,7 +23,7 @@ export function DiffViewer({ before, after, className }: DiffViewerProps) {
   return (
     <div
       className={cn(
-        "divide-y divide-border-hairline rounded-xl border border-border-hairline bg-surface-elevated text-xs",
+        "@container divide-y divide-border-hairline rounded-xl border border-border-hairline bg-surface-elevated text-xs",
         className,
       )}
     >
@@ -34,7 +34,7 @@ export function DiffViewer({ before, after, className }: DiffViewerProps) {
         return (
           <div
             key={key}
-            className="grid grid-cols-[minmax(96px,120px)_1fr] items-start gap-3 px-3.5 py-2.5"
+            className="flex flex-col gap-1.5 px-3.5 py-2.5 @sm:grid @sm:grid-cols-[minmax(96px,120px)_1fr] @sm:items-start @sm:gap-3"
           >
             <span className="truncate font-mono text-text-muted" title={key}>
               {key}
@@ -43,7 +43,7 @@ export function DiffViewer({ before, after, className }: DiffViewerProps) {
               {b !== undefined ? (
                 <span
                   className={cn(
-                    "max-w-full break-all rounded-md px-1.5 py-0.5",
+                    "max-w-full whitespace-nowrap rounded-md px-1.5 py-0.5",
                     changed
                       ? "bg-destructive-soft text-destructive line-through"
                       : "bg-surface-secondary text-text-secondary",
@@ -53,7 +53,7 @@ export function DiffViewer({ before, after, className }: DiffViewerProps) {
                 </span>
               ) : null}
               {changed && a !== undefined ? (
-                <span className="max-w-full break-all rounded-md bg-success-soft px-1.5 py-0.5 text-success">
+                <span className="max-w-full whitespace-nowrap rounded-md bg-success-soft px-1.5 py-0.5 text-success">
                   {formatDiffValue(a)}
                 </span>
               ) : null}

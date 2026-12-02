@@ -44,9 +44,13 @@ describe("@strut/api admin & edge cases", () => {
 
   test("RBAC protects super_admin from delete and permission stripping", async () => {
     const app = createApp({ store: new MemoryStore() });
-    const { cookie } = await signIn(app, "admin@strut.dev", "Admin123!");
+    const { cookie } = await signIn(
+      app,
+      "platform.admin@strut.dev",
+      "Admin123!",
+    );
 
-    const del = await app.request("/api/rbac/roles/role_super_admin", {
+    const del = await app.request("/api/rbac/roles/role_acme_tenant_admin", {
       method: "DELETE",
       headers: { cookie },
     });
@@ -56,7 +60,7 @@ describe("@strut/api admin & edge cases", () => {
     );
 
     const strip = await app.request(
-      "/api/rbac/roles/role_super_admin/permissions",
+      "/api/rbac/roles/role_acme_tenant_admin/permissions",
       {
         method: "PUT",
         headers: { "Content-Type": "application/json", cookie },
@@ -74,7 +78,11 @@ describe("@strut/api admin & edge cases", () => {
     const pub = await app.request("/api/settings/public");
     expect(pub.status).toBe(200);
 
-    const { cookie } = await signIn(app, "admin@strut.dev", "Admin123!");
+    const { cookie } = await signIn(
+      app,
+      "platform.admin@strut.dev",
+      "Admin123!",
+    );
     const patch = await app.request("/api/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json", cookie },

@@ -1,0 +1,48 @@
+import { sql } from "drizzle-orm";
+import { type AnyPgColumn, pgPolicy } from "drizzle-orm/pg-core";
+
+export function tenantRlsPolicy(
+  tableName: string,
+  workspaceIdCol: AnyPgColumn,
+) {
+  const col = workspaceIdCol.name;
+  const predicate = sql.raw(
+    `coalesce(current_setting('app.bypass_rls', true), '') = 'on' OR "${col}" = nullif(current_setting('app.tenant_id', true), '')`,
+  );
+  return pgPolicy(`${tableName}_tenant_isolation`, {
+    as: "permissive",
+    for: "all",
+    to: "public",
+    using: predicate,
+    withCheck: predicate,
+  });
+}
+
+export const TENANT_SCOPED_TABLES: readonly string[] = [
+  "workspace_members",
+  "roles",
+  "role_permissions",
+  "groups",
+  "user_groups",
+  "user_roles",
+  "group_roles",
+  "records",
+  "record_comments",
+  "saved_views",
+  "approval_requests",
+  "webhook_endpoints",
+  "webhook_deliveries",
+  "audit_logs",
+  "app_settings",
+  "api_keys",
+  "notifications",
+  // @strut:gen:rls-tables
+];
+
+export const TENANT_SCOPED_TABLE_COLS: readonly {
+  table: string;
+  column: string;
+}[] = TENANT_SCOPED_TABLES.map((table) => ({
+  table,
+  column: table === "app_settings" ? "id" : "workspace_id",
+}));

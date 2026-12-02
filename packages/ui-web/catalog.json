@@ -564,6 +564,863 @@
       "filePath": "src/primitives/Separator.tsx",
       "usage": "<Separator label=\"or\" />",
       "rules": ["Use to separate logical sections"]
+    },
+    {
+      "name": "LiquidGlass",
+      "category": "primitive",
+      "summary": "Floating chrome surface with opt-in SVG optical refraction and press stretch",
+      "keyProps": ["variant", "refraction", "pressStretch", "bend", "frost"],
+      "filePath": "src/primitives/LiquidGlass.tsx",
+      "usage": "<LiquidGlass variant=\"regular\" refraction>{children}</LiquidGlass>",
+      "rules": [
+        "Use only on floating navigation & control chrome, never on data tables or forms"
+      ]
+    },
+    {
+      "name": "NotchToolbar",
+      "category": "primitive",
+      "summary": "Bottom-docked floating notch toolbar with concave SVG feet and / search",
+      "keyProps": ["menuItems", "onOpenSearch", "actions"],
+      "filePath": "src/primitives/NotchToolbar.tsx",
+      "usage": "<NotchToolbar menuItems={items} onOpenSearch={() => setOpen(true)} />",
+      "rules": ["Use for quick navigation and contextual workbench actions"]
+    },
+    {
+      "name": "StatusIsland",
+      "category": "primitive",
+      "summary": "Expandable dynamic-island status pill with spring layout morph",
+      "keyProps": ["tone", "title", "detail", "action"],
+      "filePath": "src/primitives/StatusIsland.tsx",
+      "usage": "<StatusIsland tone=\"active\" title=\"Operational\" detail=\"All systems normal\" />",
+      "rules": ["Use for live operational or preview-mode status indicators"]
+    },
+    {
+      "name": "DitherBackground",
+      "category": "foundation",
+      "summary": "Pure SVG dithered wave, grain, and dot-field procedural background",
+      "keyProps": ["variant", "tone", "opacity"],
+      "filePath": "src/primitives/DitherBackground.tsx",
+      "usage": "<DitherBackground variant=\"wave\" tone=\"accent\" opacity={0.24} />",
+      "rules": ["Adapts automatically to active theme preset via CSS variables"]
+    },
+    {
+      "name": "DotMatrixLoader",
+      "category": "primitive",
+      "summary": "3x3 dot-matrix animated craft loader respecting reduced motion",
+      "keyProps": ["size", "label"],
+      "filePath": "src/primitives/DotMatrixLoader.tsx",
+      "usage": "<DotMatrixLoader size=\"md\" label=\"Loading\" />",
+      "rules": ["Prefer over generic spinning borders"]
+    },
+    {
+      "name": "ColorSpecimenCard",
+      "category": "primitive",
+      "summary": "Color, typography, and 5-stop gradient specimen cards with WCAG Aa and anti-pattern notes",
+      "keyProps": ["specimen"],
+      "filePath": "src/pro/SpecimenCard.tsx",
+      "usage": "<ColorSpecimenCard specimen={COLOR_SPECIMENS[0]} />",
+      "rules": ["Drive strictly from @strut/tokens metadata"]
+    },
+    {
+      "name": "OpticalLens",
+      "category": "motion",
+      "summary": "Interactive draggable Liquid Glass dome lens with live optical sliders",
+      "keyProps": ["className"],
+      "filePath": "src/pro/OpticalLens.tsx",
+      "usage": "<OpticalLens />",
+      "rules": ["Use in Design System Workbench Liquid Glass Lab"]
+    },
+    {
+      "name": "ThemeCustomizerPanel",
+      "category": "primitive",
+      "group": "layout",
+      "summary": "3-tab live theme, typography, and sidebar layout customizer with AI/CSS export",
+      "keyProps": ["values", "onChangeTheme", "onChangePreset", "onCopyAgent"],
+      "filePath": "src/pro/ThemeCustomizerPanel.tsx",
+      "usage": "<ThemeCustomizerPanel values={prefs} ... />",
+      "rules": ["Never use native select or prompt() inside customizer"]
+    },
+    {
+      "name": "Spinner",
+      "category": "primitive",
+      "group": "feedback",
+      "replacesNative": "native CSS spinner",
+      "summary": "iOS 12-spoke, ring, and dots activity indicator",
+      "keyProps": ["variant", "size", "tone", "label"],
+      "filePath": "src/primitives/Spinner.tsx",
+      "usage": "<Spinner variant=\"ios\" size=\"md\" />",
+      "rules": ["Always provide accessible label"]
+    },
+    {
+      "name": "Modal",
+      "category": "primitive",
+      "group": "overlays",
+      "replacesNative": "<dialog>",
+      "summary": "Centered modal with icon header, size variants, and optional Liquid Glass",
+      "keyProps": ["open", "onOpenChange", "title", "size", "glass", "footer"],
+      "filePath": "src/primitives/Modal.tsx",
+      "usage": "<Modal open={open} onOpenChange={setOpen} title=\"Details\">{children}</Modal>",
+      "rules": ["Use for centered rich modals or fullscreen editors"]
+    },
+    {
+      "name": "Drawer",
+      "category": "primitive",
+      "group": "overlays",
+      "replacesNative": "<dialog>",
+      "summary": "Multi-directional slide drawer (bottom/left/right/top) with drag handle",
+      "keyProps": ["open", "onOpenChange", "side", "glass", "backdrop"],
+      "filePath": "src/primitives/Drawer.tsx",
+      "usage": "<Drawer open={open} onOpenChange={setOpen} side=\"bottom\" title=\"Filter\">{children}</Drawer>",
+      "rules": ["Use bottom side for mobile-friendly action sheets"]
+    },
+    {
+      "name": "TimePicker",
+      "category": "primitive",
+      "group": "forms",
+      "replacesNative": "<input type='time'>",
+      "summary": "24-hour popover time selector with Now and Clear actions",
+      "keyProps": ["value", "onChange", "placeholder", "disabled"],
+      "filePath": "src/primitives/TimePicker.tsx",
+      "usage": "<TimePicker value={time} onChange={setTime} />",
+      "rules": ["Use instead of native <input type='time'>"]
+    },
+    {
+      "name": "ColorPicker",
+      "category": "primitive",
+      "group": "forms",
+      "replacesNative": "<input type='color'>",
+      "summary": "OKLCH color picker with Lightness/Chroma/Hue sliders and preset swatches",
+      "keyProps": ["value", "onChange", "label"],
+      "filePath": "src/primitives/ColorPicker.tsx",
+      "usage": "<ColorPicker value={oklch} onChange={setOklch} />",
+      "rules": ["Always outputs OKLCH strings with zero hardcoded hex"]
+    },
+    {
+      "name": "PasswordInput",
+      "category": "primitive",
+      "group": "forms",
+      "replacesNative": "<input type='password'>",
+      "summary": "Password field with visibility toggle and 4-bar strength meter",
+      "keyProps": ["value", "onChange", "showStrength"],
+      "filePath": "src/primitives/PasswordInput.tsx",
+      "usage": "<PasswordInput value={pw} onChange={...} showStrength />",
+      "rules": ["Use for all password and secret inputs"]
+    },
+    {
+      "name": "TagInput",
+      "category": "primitive",
+      "group": "forms",
+      "summary": "Chip-based multi-tag input with Enter/comma add and Backspace remove",
+      "keyProps": ["values", "onValuesChange", "placeholder", "maxTags"],
+      "filePath": "src/primitives/TagInput.tsx",
+      "usage": "<TagInput values={tags} onValuesChange={setTags} />",
+      "rules": ["Use for freeform tags or keyword lists"]
+    },
+    {
+      "name": "Toggle",
+      "category": "primitive",
+      "group": "controls",
+      "summary": "Pressable toggle button and ToggleGroup (single/multiple)",
+      "keyProps": ["pressed", "onPressedChange", "variant", "size"],
+      "filePath": "src/primitives/Toggle.tsx",
+      "usage": "<ToggleGroup type=\"single\" value={v} onValueChange={setV} options={opts} />",
+      "rules": ["Use for toolbar formatting or view mode toggles"]
+    },
+    {
+      "name": "Collapsible",
+      "category": "primitive",
+      "group": "navigation",
+      "replacesNative": "<details>",
+      "summary": "Base UI accessible expandable disclosure panel",
+      "keyProps": ["title", "badge", "defaultOpen", "open", "onOpenChange"],
+      "filePath": "src/primitives/Collapsible.tsx",
+      "usage": "<Collapsible title=\"Advanced options\">{children}</Collapsible>",
+      "rules": ["Use instead of native <details>/<summary>"]
+    },
+    {
+      "name": "Meter",
+      "category": "primitive",
+      "group": "feedback",
+      "replacesNative": "<meter>",
+      "summary": "Base UI semantic threshold gauge (success/warning/destructive)",
+      "keyProps": ["value", "min", "max", "low", "high", "label"],
+      "filePath": "src/primitives/Meter.tsx",
+      "usage": "<Meter label=\"CPU\" value={72} low={50} high={85} />",
+      "rules": ["Use instead of native <meter>"]
+    },
+    {
+      "name": "Toolbar",
+      "category": "primitive",
+      "group": "navigation",
+      "summary": "Base UI floating glass or solid action toolbar with groups and separators",
+      "keyProps": ["variant", "sticky", "children"],
+      "filePath": "src/primitives/Toolbar.tsx",
+      "usage": "<Toolbar variant=\"glass\"><ToolbarGroup>...</ToolbarGroup></Toolbar>",
+      "rules": ["Use for editor or canvas action bars"]
+    },
+    {
+      "name": "TabBar",
+      "category": "primitive",
+      "group": "navigation",
+      "summary": "Floating pill tab bar with LazyMotion spring active indicator",
+      "keyProps": ["value", "onChange", "items", "glass"],
+      "filePath": "src/primitives/TabBar.tsx",
+      "usage": "<TabBar value={tab} onChange={setTab} items={items} />",
+      "rules": ["Use for pill-style primary view switching"]
+    },
+    {
+      "name": "Pagination",
+      "category": "primitive",
+      "group": "navigation",
+      "summary": "Standalone pagination bar with smart ellipsis and tabular numerals",
+      "keyProps": ["page", "pageCount", "onPageChange"],
+      "filePath": "src/primitives/Pagination.tsx",
+      "usage": "<Pagination page={page} pageCount={12} onPageChange={setPage} />",
+      "rules": ["Use for paginated lists outside DataTable"]
+    },
+    {
+      "name": "CodeBlock",
+      "category": "primitive",
+      "group": "layout",
+      "summary": "AI-friendly code and prompt container with Copy Code and Copy for AI",
+      "keyProps": ["code", "language", "filename", "aiPrompt"],
+      "filePath": "src/pro/CodeBlock.tsx",
+      "usage": "<CodeBlock code={snippet} filename=\"App.tsx\" aiPrompt={prompt} />",
+      "rules": ["Use for all code examples and AI prompt exports"]
+    },
+    {
+      "name": "PromptInput",
+      "category": "primitive",
+      "group": "ai",
+      "summary": "Multi-line AI prompt composer with Enter submit and Stop/Send controls",
+      "keyProps": ["value", "onChange", "onSubmit", "streaming", "onStop"],
+      "filePath": "src/ai/PromptInput.tsx",
+      "usage": "<PromptInput value={p} onChange={setP} onSubmit={send} />",
+      "rules": ["Use for AI chat and agent prompt inputs"]
+    },
+    {
+      "name": "StreamingText",
+      "category": "motion",
+      "group": "ai",
+      "summary": "Animated token-reveal text with blinking cursor",
+      "keyProps": ["text", "speedMs", "streaming"],
+      "filePath": "src/ai/StreamingText.tsx",
+      "usage": "<StreamingText text={reply} streaming />",
+      "rules": ["Respects reduced motion"]
+    },
+    {
+      "name": "ThinkingIndicator",
+      "category": "primitive",
+      "group": "ai",
+      "summary": "Expandable AI reasoning pill with step list",
+      "keyProps": ["durationLabel", "steps", "active"],
+      "filePath": "src/ai/ThinkingIndicator.tsx",
+      "usage": "<ThinkingIndicator steps={steps} active />",
+      "rules": ["Use to show agent reasoning steps"]
+    },
+    {
+      "name": "CitationChip",
+      "category": "primitive",
+      "group": "ai",
+      "summary": "Inline source citation pill with HoverCard preview",
+      "keyProps": ["index", "title", "url", "excerpt"],
+      "filePath": "src/ai/CitationChip.tsx",
+      "usage": "<CitationChip index={1} title=\"Docs\" url=\"https://...\" />",
+      "rules": ["Use for grounded AI citations"]
+    },
+    {
+      "name": "ChatMessage",
+      "category": "primitive",
+      "group": "ai",
+      "summary": "Role-aware user/assistant chat message bubble",
+      "keyProps": ["role", "content", "timestamp", "actions"],
+      "filePath": "src/ai/ChatMessage.tsx",
+      "usage": "<ChatMessage role=\"assistant\" content={msg} />",
+      "rules": ["Use for conversational AI threads"]
+    },
+    {
+      "name": "ToolCallCard",
+      "category": "primitive",
+      "group": "ai",
+      "summary": "Collapsible AI tool execution card with status and output",
+      "keyProps": ["name", "status", "durationMs", "output"],
+      "filePath": "src/ai/ToolCallCard.tsx",
+      "usage": "<ToolCallCard name=\"search_ui\" status=\"success\" durationMs={18} />",
+      "rules": ["Use to display agent tool invocations"]
+    },
+    {
+      "name": "PromptSuggestions",
+      "category": "primitive",
+      "group": "ai",
+      "summary": "Clickable starter prompt pills",
+      "keyProps": ["items", "onSelect"],
+      "filePath": "src/ai/PromptSuggestions.tsx",
+      "usage": "<PromptSuggestions items={items} onSelect={setPrompt} />",
+      "rules": ["Use for empty chat starter prompts"]
+    },
+    {
+      "name": "ConfidenceMeter",
+      "category": "primitive",
+      "group": "ai",
+      "summary": "Semantic AI confidence bar and percentage badge",
+      "keyProps": ["score", "label"],
+      "filePath": "src/ai/ConfidenceMeter.tsx",
+      "usage": "<ConfidenceMeter score={92} />",
+      "rules": ["Use for model confidence readouts"]
+    },
+    {
+      "name": "Rating",
+      "category": "primitive",
+      "group": "forms",
+      "summary": "Interactive 5-star rating control",
+      "keyProps": ["value", "onChange", "max", "readonly"],
+      "filePath": "src/primitives/Rating.tsx",
+      "usage": "<Rating value={4} onChange={setRating} />",
+      "rules": ["Use for feedback and review scores"]
+    },
+    {
+      "name": "CurrencyInput",
+      "category": "primitive",
+      "group": "forms",
+      "summary": "Currency selector + decimal input with tabular numerals",
+      "keyProps": ["currency", "onCurrencyChange", "amount", "onAmountChange"],
+      "filePath": "src/primitives/CurrencyInput.tsx",
+      "usage": "<CurrencyInput currency={c} onCurrencyChange={setC} amount={a} onAmountChange={setA} />",
+      "rules": ["Use for monetary inputs"]
+    },
+    {
+      "name": "PhoneInput",
+      "category": "primitive",
+      "group": "forms",
+      "summary": "Country dial-code selector + tel input",
+      "keyProps": [
+        "countryCode",
+        "onCountryCodeChange",
+        "phone",
+        "onPhoneChange"
+      ],
+      "filePath": "src/primitives/PhoneInput.tsx",
+      "usage": "<PhoneInput countryCode=\"+62\" ... />",
+      "rules": ["Use for international phone numbers"]
+    },
+    {
+      "name": "RangeSlider",
+      "category": "primitive",
+      "group": "forms",
+      "summary": "Dual-thumb min/max range slider built on Base UI",
+      "keyProps": ["value", "onValueChange", "min", "max", "label"],
+      "filePath": "src/primitives/RangeSlider.tsx",
+      "usage": "<RangeSlider value={[20, 80]} onValueChange={setRange} />",
+      "rules": ["Use for min/max range filters"]
+    },
+    {
+      "name": "StatRing",
+      "category": "primitive",
+      "group": "feedback",
+      "summary": "Circular SVG progress ring with tabular percentage",
+      "keyProps": ["value", "size", "label", "tone"],
+      "filePath": "src/primitives/StatRing.tsx",
+      "usage": "<StatRing value={78} label=\"Uptime\" />",
+      "rules": ["Use for compact KPI progress rings"]
+    },
+    {
+      "name": "Sparkline",
+      "category": "primitive",
+      "group": "data-table",
+      "summary": "Inline micro-trend SVG sparkline",
+      "keyProps": ["data", "width", "height", "tone"],
+      "filePath": "src/primitives/Sparkline.tsx",
+      "usage": "<Sparkline data={[10, 14, 12, 19]} />",
+      "rules": ["Use inside table cells or KPI strips"]
+    },
+    {
+      "name": "Banner",
+      "category": "primitive",
+      "group": "feedback",
+      "summary": "Full-width dismissible announcement bar",
+      "keyProps": ["tone", "title", "action", "onDismiss"],
+      "filePath": "src/primitives/Banner.tsx",
+      "usage": "<Banner tone=\"accent\" title=\"v2.5 released\" />",
+      "rules": ["Use for top-level announcements"]
+    },
+    {
+      "name": "Carousel",
+      "category": "primitive",
+      "group": "navigation",
+      "summary": "Scroll-snap horizontal card carousel with pan-y touch",
+      "keyProps": ["children"],
+      "filePath": "src/primitives/Carousel.tsx",
+      "usage": "<Carousel>{cards}</Carousel>",
+      "rules": ["Uses native scroll-snap + touch-action: pan-y"]
+    },
+    {
+      "name": "CalendarGrid",
+      "category": "primitive",
+      "group": "forms",
+      "summary": "Inline interactive month calendar grid",
+      "keyProps": ["value", "onChange"],
+      "filePath": "src/primitives/CalendarGrid.tsx",
+      "usage": "<CalendarGrid value={date} onChange={setDate} />",
+      "rules": ["Use for embedded date selection"]
+    },
+    {
+      "name": "ResizableSplit",
+      "category": "primitive",
+      "group": "layout",
+      "summary": "Pointer-draggable horizontal split pane",
+      "keyProps": ["left", "right", "defaultRatio"],
+      "filePath": "src/pro/ResizableSplit.tsx",
+      "usage": "<ResizableSplit left={a} right={b} />",
+      "rules": ["Collapses cleanly on narrow containers"]
+    },
+    {
+      "name": "ShortcutList",
+      "category": "primitive",
+      "group": "layout",
+      "summary": "Grouped keyboard shortcuts cheat-sheet",
+      "keyProps": ["groups"],
+      "filePath": "src/pro/ShortcutList.tsx",
+      "usage": "<ShortcutList groups={groups} />",
+      "rules": ["Use for command/shortcut reference"]
+    },
+    {
+      "name": "ActionBar",
+      "category": "primitive",
+      "group": "overlays",
+      "summary": "Floating contextual selection action bar",
+      "keyProps": ["count", "onClear", "children"],
+      "filePath": "src/pro/ActionBar.tsx",
+      "usage": "<ActionBar count={3} onClear={clear}>{actions}</ActionBar>",
+      "rules": ["Use for multi-select bulk actions"]
+    },
+    {
+      "name": "Blockquote",
+      "category": "primitive",
+      "summary": "Editorial quote block with optional author and citation",
+      "keyProps": ["quote", "author", "cite"],
+      "filePath": "src/editorial/EditorialBlocks.tsx",
+      "usage": "<Blockquote quote=\"Zero-hex OKLCH\" author=\"Strut\" />",
+      "rules": ["Use Sentence case"]
+    },
+    {
+      "name": "Callout",
+      "category": "primitive",
+      "summary": "Semantic callout banner for info, tip, warning, and danger",
+      "keyProps": ["tone", "title", "children"],
+      "filePath": "src/editorial/EditorialBlocks.tsx",
+      "usage": "<Callout tone=\"tip\" title=\"Tip\">Use semantic tokens</Callout>",
+      "rules": ["Use semantic tones"]
+    },
+    {
+      "name": "InlineCode",
+      "category": "primitive",
+      "summary": "Inline monospace code pill with optional copy button",
+      "keyProps": ["children", "copyable"],
+      "filePath": "src/editorial/EditorialBlocks.tsx",
+      "usage": "<InlineCode copyable>bun run lint</InlineCode>",
+      "rules": ["Keep concise"]
+    },
+    {
+      "name": "MarkHighlight",
+      "category": "primitive",
+      "summary": "Semantic text highlight marker",
+      "keyProps": ["children", "tone"],
+      "filePath": "src/editorial/EditorialBlocks.tsx",
+      "usage": "<MarkHighlight tone=\"accent\">key</MarkHighlight>",
+      "rules": ["Use sparingly"]
+    },
+    {
+      "name": "ProseContainer",
+      "category": "primitive",
+      "summary": "Readable 65ch editorial prose container",
+      "keyProps": ["children", "className"],
+      "filePath": "src/editorial/EditorialBlocks.tsx",
+      "usage": "<ProseContainer><p>...</p></ProseContainer>",
+      "rules": ["Limit to editorial text"]
+    },
+    {
+      "name": "ChangelogEntry",
+      "category": "pro",
+      "summary": "Release notes card with version, date, tag, and bullet list",
+      "keyProps": ["version", "date", "tag", "items"],
+      "filePath": "src/editorial/EditorialMeta.tsx",
+      "usage": "<ChangelogEntry version=\"v2.4.0\" date=\"2026-12-02\" items={[\"Added 47 components\"]} />",
+      "rules": ["Keep items concise"]
+    },
+    {
+      "name": "DefinitionList",
+      "category": "primitive",
+      "summary": "Structured term-description list",
+      "keyProps": ["items", "className"],
+      "filePath": "src/editorial/EditorialMeta.tsx",
+      "usage": "<DefinitionList items={[{ term: \"Engine\", description: \"OKLCH\" }]} />",
+      "rules": ["Pair short terms"]
+    },
+    {
+      "name": "FigureCaption",
+      "category": "primitive",
+      "summary": "Media frame with caption and optional credit",
+      "keyProps": ["caption", "credit", "children"],
+      "filePath": "src/editorial/EditorialMeta.tsx",
+      "usage": "<FigureCaption caption=\"Token map\">...</FigureCaption>",
+      "rules": ["Always provide caption"]
+    },
+    {
+      "name": "FootnoteRef",
+      "category": "primitive",
+      "summary": "Superscript footnote reference with inline note",
+      "keyProps": ["index", "note"],
+      "filePath": "src/editorial/EditorialMeta.tsx",
+      "usage": "<FootnoteRef index={1} note=\"WCAG AA verified\" />",
+      "rules": ["Number sequentially"]
+    },
+    {
+      "name": "ReadingTime",
+      "category": "primitive",
+      "summary": "Monospace reading time and word count badge",
+      "keyProps": ["minutes", "words"],
+      "filePath": "src/editorial/EditorialMeta.tsx",
+      "usage": "<ReadingTime minutes={4} words={820} />",
+      "rules": ["Use positive numbers"]
+    },
+    {
+      "name": "UptimeStrip",
+      "category": "pro",
+      "summary": "30-day service uptime bar strip",
+      "keyProps": ["days", "uptimePercent"],
+      "filePath": "src/telemetry/StatusMetrics.tsx",
+      "usage": "<UptimeStrip days={days} uptimePercent=\"99.98%\" />",
+      "rules": ["Provide unique day IDs"]
+    },
+    {
+      "name": "LatencyBadge",
+      "category": "primitive",
+      "summary": "Color-coded latency pill in milliseconds",
+      "keyProps": ["ms", "label"],
+      "filePath": "src/telemetry/StatusMetrics.tsx",
+      "usage": "<LatencyBadge ms={18} label=\"p99\" />",
+      "rules": ["Use numeric ms"]
+    },
+    {
+      "name": "QuotaMeter",
+      "category": "pro",
+      "summary": "Resource quota progress bar with reset label",
+      "keyProps": ["label", "used", "limit", "unit"],
+      "filePath": "src/telemetry/StatusMetrics.tsx",
+      "usage": "<QuotaMeter label=\"Seats\" used={8} limit={10} />",
+      "rules": ["Keep limit > 0"]
+    },
+    {
+      "name": "PulseDot",
+      "category": "primitive",
+      "summary": "Animated live status indicator dot",
+      "keyProps": ["tone", "label"],
+      "filePath": "src/telemetry/StatusMetrics.tsx",
+      "usage": "<PulseDot tone=\"success\" label=\"Live\" />",
+      "rules": ["Use for live states"]
+    },
+    {
+      "name": "SeverityPill",
+      "category": "primitive",
+      "summary": "Incident severity badge (p0-p3, info)",
+      "keyProps": ["level"],
+      "filePath": "src/telemetry/StatusMetrics.tsx",
+      "usage": "<SeverityPill level=\"p1\" />",
+      "rules": ["Use lowercase level"]
+    },
+    {
+      "name": "LogLine",
+      "category": "pro",
+      "summary": "Structured monospace log entry row",
+      "keyProps": ["timestamp", "level", "message", "source"],
+      "filePath": "src/telemetry/ObservabilityViews.tsx",
+      "usage": "<LogLine timestamp=\"14:20:01\" level=\"info\" message=\"Ready\" />",
+      "rules": ["Use ISO or HH:MM:SS"]
+    },
+    {
+      "name": "HealthGrid",
+      "category": "pro",
+      "summary": "Responsive service health status grid",
+      "keyProps": ["services"],
+      "filePath": "src/telemetry/ObservabilityViews.tsx",
+      "usage": "<HealthGrid services={services} />",
+      "rules": ["Provide unique service IDs"]
+    },
+    {
+      "name": "MetricDelta",
+      "category": "pro",
+      "summary": "Before/after metric comparison card with delta %",
+      "keyProps": ["label", "previous", "current", "deltaPercent"],
+      "filePath": "src/telemetry/ObservabilityViews.tsx",
+      "usage": "<MetricDelta label=\"Latency\" previous=\"24ms\" current=\"18ms\" deltaPercent={-25} />",
+      "rules": ["Use tabular-nums"]
+    },
+    {
+      "name": "HeatmapRow",
+      "category": "pro",
+      "summary": "5-level activity heatmap cell row",
+      "keyProps": ["cells", "label"],
+      "filePath": "src/telemetry/ObservabilityViews.tsx",
+      "usage": "<HeatmapRow label=\"Mon\" cells={cells} />",
+      "rules": ["Use level 0-4"]
+    },
+    {
+      "name": "AuditRow",
+      "category": "pro",
+      "summary": "Compact security audit trail row",
+      "keyProps": ["actor", "action", "target", "timestamp", "status"],
+      "filePath": "src/telemetry/ObservabilityViews.tsx",
+      "usage": "<AuditRow actor=\"Aria\" action=\"updated\" target=\"rbac\" timestamp=\"2m ago\" />",
+      "rules": ["Include actor and target"]
+    },
+    {
+      "name": "PinGrid",
+      "category": "primitive",
+      "summary": "Numeric PIN entry grid with optional masking",
+      "keyProps": ["length", "value", "onChange", "masked"],
+      "filePath": "src/inputs/StructuredInputs.tsx",
+      "usage": "<PinGrid value={pin} onChange={setPin} />",
+      "rules": ["Use 4-6 digits"]
+    },
+    {
+      "name": "CronInput",
+      "category": "pro",
+      "summary": "Cron expression input with quick preset pills",
+      "keyProps": ["value", "onChange"],
+      "filePath": "src/inputs/StructuredInputs.tsx",
+      "usage": "<CronInput value={cron} onChange={setCron} />",
+      "rules": ["Validate 5-field cron"]
+    },
+    {
+      "name": "UrlInput",
+      "category": "primitive",
+      "summary": "URL input with protocol prefix",
+      "keyProps": ["value", "onChange", "protocol"],
+      "filePath": "src/inputs/StructuredInputs.tsx",
+      "usage": "<UrlInput value={url} onChange={setUrl} />",
+      "rules": ["Omit protocol from value"]
+    },
+    {
+      "name": "SlugInput",
+      "category": "primitive",
+      "summary": "Auto-normalized URL slug input with prefix",
+      "keyProps": ["value", "onChange", "prefix"],
+      "filePath": "src/inputs/StructuredInputs.tsx",
+      "usage": "<SlugInput value={slug} onChange={setSlug} />",
+      "rules": ["Normalizes to [a-z0-9-]"]
+    },
+    {
+      "name": "SecretField",
+      "category": "primitive",
+      "summary": "Masked secret viewer with reveal toggle and copy",
+      "keyProps": ["value", "label"],
+      "filePath": "src/inputs/StructuredInputs.tsx",
+      "usage": "<SecretField value=\"sk_live_demo\" label=\"API key\" />",
+      "rules": ["Never log secrets"]
+    },
+    {
+      "name": "StepperInput",
+      "category": "primitive",
+      "summary": "Numeric increment/decrement stepper control",
+      "keyProps": ["value", "onChange", "min", "max"],
+      "filePath": "src/inputs/PickerInputs.tsx",
+      "usage": "<StepperInput value={qty} onChange={setQty} />",
+      "rules": ["Set min and max"]
+    },
+    {
+      "name": "ChipSelect",
+      "category": "primitive",
+      "summary": "Multi or single-select pill chip group",
+      "keyProps": ["options", "value", "onChange", "multiple"],
+      "filePath": "src/inputs/PickerInputs.tsx",
+      "usage": "<ChipSelect options={opts} value={sel} onChange={setSel} />",
+      "rules": ["Keep labels short"]
+    },
+    {
+      "name": "DurationInput",
+      "category": "primitive",
+      "summary": "Hours, minutes, and seconds duration input",
+      "keyProps": ["hours", "minutes", "seconds", "onChange"],
+      "filePath": "src/inputs/PickerInputs.tsx",
+      "usage": "<DurationInput hours={1} minutes={30} onChange={setDur} />",
+      "rules": ["Clamps to valid ranges"]
+    },
+    {
+      "name": "CreditCardInput",
+      "category": "primitive",
+      "summary": "Formatted 16-digit card input with network hint",
+      "keyProps": ["value", "onChange"],
+      "filePath": "src/inputs/PickerInputs.tsx",
+      "usage": "<CreditCardInput value={card} onChange={setCard} />",
+      "rules": ["Never store raw PAN"]
+    },
+    {
+      "name": "BrowserFrame",
+      "category": "pro",
+      "summary": "macOS-style browser window frame for previews",
+      "keyProps": ["url", "children"],
+      "filePath": "src/surfaces/SurfaceFrames.tsx",
+      "usage": "<BrowserFrame url=\"https://strut.dev\">...</BrowserFrame>",
+      "rules": ["Use for UI previews"]
+    },
+    {
+      "name": "DeviceMockup",
+      "category": "pro",
+      "summary": "Mobile device bezel frame for responsive previews",
+      "keyProps": ["label", "children"],
+      "filePath": "src/surfaces/SurfaceFrames.tsx",
+      "usage": "<DeviceMockup label=\"iOS\">...</DeviceMockup>",
+      "rules": ["Keep content responsive"]
+    },
+    {
+      "name": "GlassCard",
+      "category": "primitive",
+      "summary": "Liquid glass surface card with optional header/footer",
+      "keyProps": ["title", "subtitle", "footer", "children"],
+      "filePath": "src/surfaces/SurfaceFrames.tsx",
+      "usage": "<GlassCard title=\"Preview\">...</GlassCard>",
+      "rules": ["Use on layered surfaces"]
+    },
+    {
+      "name": "InsetPanel",
+      "category": "primitive",
+      "summary": "Recessed secondary surface panel",
+      "keyProps": ["title", "children"],
+      "filePath": "src/surfaces/SurfaceFrames.tsx",
+      "usage": "<InsetPanel title=\"Details\">...</InsetPanel>",
+      "rules": ["Use for grouped metadata"]
+    },
+    {
+      "name": "SectionHeader",
+      "category": "primitive",
+      "summary": "Section heading with eyebrow, description, and action",
+      "keyProps": ["eyebrow", "title", "description", "action"],
+      "filePath": "src/surfaces/SurfaceFrames.tsx",
+      "usage": "<SectionHeader title=\"Overview\" />",
+      "rules": ["Use Sentence case"]
+    },
+    {
+      "name": "AspectBox",
+      "category": "primitive",
+      "summary": "Aspect-ratio locked media container",
+      "keyProps": ["ratio", "children"],
+      "filePath": "src/surfaces/SurfaceHelpers.tsx",
+      "usage": "<AspectBox ratio=\"16/9\">...</AspectBox>",
+      "rules": ["Specify ratio"]
+    },
+    {
+      "name": "DividerWithAction",
+      "category": "primitive",
+      "summary": "Horizontal rule with centered label or action button",
+      "keyProps": ["label", "onAction"],
+      "filePath": "src/surfaces/SurfaceHelpers.tsx",
+      "usage": "<DividerWithAction label=\"Show more\" onAction={fn} />",
+      "rules": ["Keep label short"]
+    },
+    {
+      "name": "FloatingDock",
+      "category": "pro",
+      "summary": "Glass pill navigation dock",
+      "keyProps": ["items"],
+      "filePath": "src/surfaces/SurfaceHelpers.tsx",
+      "usage": "<FloatingDock items={items} />",
+      "rules": ["Provide aria labels"]
+    },
+    {
+      "name": "RibbonBanner",
+      "category": "primitive",
+      "summary": "Full-width semantic announcement ribbon",
+      "keyProps": ["label", "tone"],
+      "filePath": "src/surfaces/SurfaceHelpers.tsx",
+      "usage": "<RibbonBanner label=\"v2.4 live\" tone=\"accent\" />",
+      "rules": ["Keep to one line"]
+    },
+    {
+      "name": "PricingTierCard",
+      "category": "pro",
+      "summary": "SaaS pricing tier card with feature checklist",
+      "keyProps": ["name", "price", "features", "highlighted", "onSelect"],
+      "filePath": "src/saas/BillingWorkspace.tsx",
+      "usage": "<PricingTierCard name=\"Pro\" price=\"$29\" features={[\"Unlimited\"]} />",
+      "rules": ["Highlight one tier"]
+    },
+    {
+      "name": "UsageSummaryCard",
+      "category": "pro",
+      "summary": "Workspace seats and storage quota summary card",
+      "keyProps": [
+        "plan",
+        "seatsUsed",
+        "seatsLimit",
+        "storageUsedGb",
+        "storageLimitGb"
+      ],
+      "filePath": "src/saas/BillingWorkspace.tsx",
+      "usage": "<UsageSummaryCard plan=\"Pro\" seatsUsed={4} seatsLimit={10} storageUsedGb={12} storageLimitGb={50} />",
+      "rules": ["Show upgrade CTA when near limit"]
+    },
+    {
+      "name": "InvoiceRow",
+      "category": "pro",
+      "summary": "Billing invoice row with status badge and download",
+      "keyProps": ["id", "date", "amount", "status", "onDownload"],
+      "filePath": "src/saas/BillingWorkspace.tsx",
+      "usage": "<InvoiceRow id=\"INV-2026-041\" date=\"Dec 01\" amount=\"$29.00\" status=\"paid\" />",
+      "rules": ["Avoid # in IDs"]
+    },
+    {
+      "name": "WorkspaceBadge",
+      "category": "primitive",
+      "summary": "Compact workspace avatar and plan pill",
+      "keyProps": ["name", "plan"],
+      "filePath": "src/saas/BillingWorkspace.tsx",
+      "usage": "<WorkspaceBadge name=\"Karya Health\" plan=\"Pro\" />",
+      "rules": ["Use workspace name"]
+    },
+    {
+      "name": "MemberRow",
+      "category": "pro",
+      "summary": "Workspace member row with role badge and action",
+      "keyProps": ["name", "email", "role", "action"],
+      "filePath": "src/saas/BillingWorkspace.tsx",
+      "usage": "<MemberRow name=\"Aria\" email=\"aria@strut.dev\" role=\"Admin\" />",
+      "rules": ["Truncate long emails"]
+    },
+    {
+      "name": "PresenceStack",
+      "category": "primitive",
+      "summary": "Overlapping user avatar stack with online dots",
+      "keyProps": ["users", "max"],
+      "filePath": "src/saas/CollabBlocks.tsx",
+      "usage": "<PresenceStack users={users} max={4} />",
+      "rules": ["Provide unique user IDs"]
+    },
+    {
+      "name": "CommentThread",
+      "category": "pro",
+      "summary": "Comment card with author, timestamp, and reply count",
+      "keyProps": ["author", "timestamp", "body", "replyCount"],
+      "filePath": "src/saas/CollabBlocks.tsx",
+      "usage": "<CommentThread author=\"Aria\" timestamp=\"2m\" body=\"Looks good\" replyCount={2} />",
+      "rules": ["Format timestamp"]
+    },
+    {
+      "name": "ReactionBar",
+      "category": "primitive",
+      "summary": "Interactive emoji/label reaction pill bar",
+      "keyProps": ["reactions", "onToggle"],
+      "filePath": "src/saas/CollabBlocks.tsx",
+      "usage": "<ReactionBar reactions={items} onToggle={toggle} />",
+      "rules": ["Track reacted state"]
+    },
+    {
+      "name": "ChecklistCard",
+      "category": "pro",
+      "summary": "Interactive task checklist card with progress count",
+      "keyProps": ["title", "items", "onToggle"],
+      "filePath": "src/saas/CollabBlocks.tsx",
+      "usage": "<ChecklistCard title=\"Launch\" items={items} onToggle={toggle} />",
+      "rules": ["Provide unique item IDs"]
     }
   ]
 }

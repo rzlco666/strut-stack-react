@@ -7,6 +7,8 @@ import {
 import type { ThemeMode } from "@strut/tokens";
 import { createContext, type ReactNode, use, useEffect } from "react";
 import { useStore } from "zustand";
+import { syncDynamicFavicon } from "./favicon";
+import { loadFontPairing } from "./font-loader";
 
 const preferencesStore = createPreferencesStore(
   {
@@ -35,10 +37,20 @@ function resolveTheme(mode: ThemeMode): "light" | "dark" {
     : "light";
 }
 
-function applyTheme(mode: ThemeMode) {
+function applyTheme(mode: ThemeMode, origin?: { x: number; y: number }) {
   const next = resolveTheme(mode);
-  if (document.documentElement.getAttribute("data-theme") === next) return;
-  const run = () => document.documentElement.setAttribute("data-theme", next);
+  const root = document.documentElement;
+  if (root.getAttribute("data-theme") === next) return;
+  if (origin) {
+    const r = Math.hypot(
+      Math.max(origin.x, window.innerWidth - origin.x),
+      Math.max(origin.y, window.innerHeight - origin.y),
+    );
+    root.style.setProperty("--vt-x", `${origin.x}px`);
+    root.style.setProperty("--vt-y", `${origin.y}px`);
+    root.style.setProperty("--vt-r", `${Math.ceil(r)}px`);
+  }
+  const run = () => root.setAttribute("data-theme", next);
   const doc = document as Document & {
     startViewTransition?: (cb: () => void) => {
       ready?: Promise<void>;
@@ -56,9 +68,15 @@ const PreferencesContext = createContext(preferencesStore);
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const theme = useStore(preferencesStore, (s) => s.theme);
+  const preset = useStore(preferencesStore, (s) => s.preset);
   const accent = useStore(preferencesStore, (s) => s.accent);
   const locale = useStore(preferencesStore, (s) => s.locale);
   const glass = useStore(preferencesStore, (s) => s.glass);
+  const refraction = useStore(preferencesStore, (s) => s.refraction);
+  const pressStretch = useStore(preferencesStore, (s) => s.pressStretch);
+  const radius = useStore(preferencesStore, (s) => s.radius);
+  const density = useStore(preferencesStore, (s) => s.density);
+  const font = useStore(preferencesStore, (s) => s.font);
 
   useEffect(() => {
     applyTheme(theme);
@@ -68,6 +86,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     mq.addEventListener("change", listener);
     return () => mq.removeEventListener("change", listener);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-preset", preset);
+  }, [preset]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-accent", accent);
@@ -81,6 +103,38 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     document.documentElement.setAttribute("data-glass", glass);
   }, [glass]);
 
+  useEffect(() => {
+    document.documentElement.setAttribute(
+      "data-refraction",
+      refraction ? "on" : "off",
+    );
+  }, [refraction]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute(
+      "data-stretch",
+      pressStretch ? "on" : "off",
+    );
+  }, [pressStretch]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-radius", radius);
+  }, [radius]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-density", density);
+  }, [density]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-font", font);
+    loadFontPairing(font).catch(() => {});
+  }, [font]);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => syncDynamicFavicon());
+    return () => cancelAnimationFrame(id);
+  });
+
   return (
     <PreferencesContext value={preferencesStore}>{children}</PreferencesContext>
   );
@@ -88,7 +142,17 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
 export function usePreferences() {
   const store = use(PreferencesContext);
-  return useStore(store);
+  const state = useStore(store);
+  return {
+    ...state,
+    setThemeWithOrigin: (
+      mode: ThemeMode,
+      origin?: { x: number; y: number },
+    ) => {
+      if (origin) applyTheme(mode, origin);
+      state.setTheme(mode);
+    },
+  };
 }
 
 const I18N_HELPERS = {

@@ -40,7 +40,7 @@ describe("@strut/api security hardening", () => {
 
   test("security headers, CSRF sec-fetch-site, and VALIDATION_ERROR format", async () => {
     const app = createApp({ store: new MemoryStore() });
-    const cookie = await signIn(app, "admin@strut.dev", "Admin123!");
+    const cookie = await signIn(app, "platform.admin@strut.dev", "Admin123!");
 
     const h = await app.request("/api/health");
     expect(h.headers.get("x-content-type-options")).toBe("nosniff");
@@ -72,7 +72,11 @@ describe("@strut/api security hardening", () => {
   test("delegated *:manage cannot escalate to super_admin or strip *:*", async () => {
     const store = new MemoryStore();
     const app = createApp({ store });
-    const adminCookie = await signIn(app, "admin@strut.dev", "Admin123!");
+    const adminCookie = await signIn(
+      app,
+      "platform.admin@strut.dev",
+      "Admin123!",
+    );
 
     const roleRes = await app.request("/api/rbac/roles", {
       method: "POST",
@@ -86,13 +90,17 @@ describe("@strut/api security hardening", () => {
     expect(roleRes.status).toBe(201);
     const role = (await roleRes.json()) as { id: string };
 
-    await app.request("/api/users/usr_member/roles", {
+    await app.request("/api/users/usr_acme_ops/roles", {
       method: "PUT",
       headers: { "Content-Type": "application/json", cookie: adminCookie },
       body: JSON.stringify({ roleIds: [role.id] }),
     });
 
-    const mgrCookie = await signIn(app, "member@strut.dev", "Member123!");
+    const mgrCookie = await signIn(
+      app,
+      "dimas.hartono@acme.local",
+      "Member123!",
+    );
 
     const escRole = await app.request("/api/rbac/roles", {
       method: "POST",
@@ -105,22 +113,22 @@ describe("@strut/api security hardening", () => {
     });
     expect(escRole.status).toBe(403);
 
-    const escUser = await app.request("/api/users/usr_admin/roles", {
+    const escUser = await app.request("/api/users/usr_platform_admin/roles", {
       method: "PUT",
       headers: { "Content-Type": "application/json", cookie: mgrCookie },
-      body: JSON.stringify({ roleIds: ["role_super_admin"] }),
+      body: JSON.stringify({ roleIds: ["role_acme_tenant_admin"] }),
     });
     expect(escUser.status).toBe(403);
 
     const escSettings = await app.request("/api/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json", cookie: mgrCookie },
-      body: JSON.stringify({ defaultSignupRoleId: "role_super_admin" }),
+      body: JSON.stringify({ defaultSignupRoleId: "role_acme_tenant_admin" }),
     });
     expect(escSettings.status).toBe(403);
 
     const stripSuper = await app.request(
-      "/api/rbac/roles/role_super_admin/permissions",
+      "/api/rbac/roles/role_acme_tenant_admin/permissions",
       {
         method: "PUT",
         headers: { "Content-Type": "application/json", cookie: adminCookie },
@@ -132,7 +140,11 @@ describe("@strut/api security hardening", () => {
 
   test("GET /api/webhooks masks secret; password reset revokes sessions", async () => {
     const app = createApp({ store: new MemoryStore() });
-    const adminCookie = await signIn(app, "admin@strut.dev", "Admin123!");
+    const adminCookie = await signIn(
+      app,
+      "platform.admin@strut.dev",
+      "Admin123!",
+    );
 
     const listRes = await app.request("/api/webhooks", {
       headers: { cookie: adminCookie },
@@ -140,15 +152,19 @@ describe("@strut/api security hardening", () => {
     const list = (await listRes.json()) as { secret: string }[];
     expect(list[0]?.secret).toContain("••••");
 
-    const rotRes = await app.request("/api/webhooks/wh_01/rotate-secret", {
+    const rotRes = await app.request("/api/webhooks/wh_acme_01/rotate-secret", {
       method: "POST",
       headers: { cookie: adminCookie },
     });
     const rotated = (await rotRes.json()) as { secret: string };
     expect(rotated.secret).not.toContain("••••");
 
-    const memberCookie = await signIn(app, "member@strut.dev", "Member123!");
-    await app.request("/api/users/usr_member/reset-password", {
+    const memberCookie = await signIn(
+      app,
+      "dimas.hartono@acme.local",
+      "Member123!",
+    );
+    await app.request("/api/users/usr_acme_ops/reset-password", {
       method: "POST",
       headers: { "Content-Type": "application/json", cookie: adminCookie },
       body: JSON.stringify({ newPassword: "NewPassword123!" }),

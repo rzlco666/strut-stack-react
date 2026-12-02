@@ -35,7 +35,11 @@ describe("@strut/api", () => {
     const h = await app.request("/api/health");
     expect(h.status).toBe(200);
 
-    const { res, cookie } = await signIn(app, "admin@strut.dev", "Admin123!");
+    const { res, cookie } = await signIn(
+      app,
+      "platform.admin@strut.dev",
+      "Admin123!",
+    );
     expect(res.status).toBe(200);
     expect(cookie).toContain("better-auth.session_token=");
 
@@ -53,7 +57,8 @@ describe("@strut/api", () => {
 
   test("allowPublicSignUp=false returns 403 SIGNUP_DISABLED", async () => {
     const store = new MemoryStore();
-    store.settings.allowPublicSignUp = false;
+    const acmeSettings = store.settingsByWorkspace.get("ws_acme");
+    if (acmeSettings) acmeSettings.allowPublicSignUp = false;
     const app = createApp({ store });
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
@@ -71,11 +76,13 @@ describe("@strut/api", () => {
 
   test("suspended user gets 403 ACCOUNT_SUSPENDED", async () => {
     const store = new MemoryStore();
-    const member = store.users.find((u) => u.email === "member@strut.dev");
+    const member = store.users.find(
+      (u) => u.email === "dimas.hartono@acme.local",
+    );
     if (!member) throw new Error("Seed member missing");
     member.status = "suspended";
     const app = createApp({ store });
-    const { res } = await signIn(app, "member@strut.dev", "Member123!");
+    const { res } = await signIn(app, "dimas.hartono@acme.local", "Member123!");
     expect(res.status).toBe(403);
     const err = (await res.json()) as { error: { code: string } };
     expect(err.error.code).toBe("ACCOUNT_SUSPENDED");
@@ -84,54 +91,70 @@ describe("@strut/api", () => {
   test("RBAC: member 403 on delete, group role inheritance grants permission", async () => {
     const store = new MemoryStore();
     const app = createApp({ store });
-    const { cookie } = await signIn(app, "member@strut.dev", "Member123!");
+    const { cookie } = await signIn(
+      app,
+      "dimas.hartono@acme.local",
+      "Member123!",
+    );
 
     const delDenied = await app.request("/api/records/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json", cookie },
-      body: JSON.stringify({ ids: ["rec_0001"], action: "delete" }),
+      body: JSON.stringify({ ids: ["rec_acm_001"], action: "delete" }),
     });
     expect(delDenied.status).toBe(403);
 
-    // Promote grp_design (which member@strut.dev belongs to) to role_manager
+    // Promote grp_design (which member@strut.dev belongs to) to role_acme_manager
     const { cookie: adminCookie } = await signIn(
       app,
-      "admin@strut.dev",
+      "platform.admin@strut.dev",
       "Admin123!",
     );
-    const grpRes = await app.request("/api/groups/grp_design/roles", {
+    const grpRes = await app.request("/api/groups/grp_acme_ops/roles", {
       method: "PUT",
       headers: { "Content-Type": "application/json", cookie: adminCookie },
-      body: JSON.stringify({ roleIds: ["role_manager"] }),
+      body: JSON.stringify({ roleIds: ["role_acme_manager"] }),
     });
     expect(grpRes.status).toBe(200);
 
     const delAllowed = await app.request("/api/records/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json", cookie },
-      body: JSON.stringify({ ids: ["rec_0001"], action: "delete" }),
+      body: JSON.stringify({ ids: ["rec_acm_001"], action: "delete" }),
     });
     expect(delAllowed.status).toBe(200);
   });
 
   test("anti-self-lockout and LAST_SUPER_ADMIN_PROTECTED", async () => {
     const app = createApp({ store: new MemoryStore() });
-    const { cookie } = await signIn(app, "admin@strut.dev", "Admin123!");
+    const { cookie } = await signIn(
+      app,
+      "platform.admin@strut.dev",
+      "Admin123!",
+    );
 
-    const selfSuspend = await app.request("/api/users/usr_admin/status", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", cookie },
-      body: JSON.stringify({ status: "suspended" }),
-    });
+    const selfSuspend = await app.request(
+      "/api/users/usr_platform_admin/status",
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({ status: "suspended" }),
+      },
+    );
     expect(selfSuspend.status).toBe(400);
     expect(
       ((await selfSuspend.json()) as { error: { code: string } }).error.code,
     ).toBe("SELF_ACTION_FORBIDDEN");
 
-    const dropSuper = await app.request("/api/users/usr_admin/roles", {
+    await app.request("/api/workspaces/switch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ workspaceId: "ws_karya" }),
+    });
+    const dropSuper = await app.request("/api/users/usr_karya_admin/roles", {
       method: "PUT",
       headers: { "Content-Type": "application/json", cookie },
-      body: JSON.stringify({ roleIds: ["role_member"] }),
+      body: JSON.stringify({ roleIds: ["role_karya_member"] }),
     });
     expect(dropSuper.status).toBe(400);
     expect(
@@ -141,7 +164,11 @@ describe("@strut/api", () => {
 
   test("records: disjunctive facets, auto STR-XXXX, CRUD, audit & notifications", async () => {
     const app = createApp({ store: new MemoryStore() });
-    const { cookie } = await signIn(app, "admin@strut.dev", "Admin123!");
+    const { cookie } = await signIn(
+      app,
+      "platform.admin@strut.dev",
+      "Admin123!",
+    );
 
     const listRes = await app.request(
       "/api/records?status=active&pageSize=10",
@@ -171,7 +198,7 @@ describe("@strut/api", () => {
     });
     expect(createRes.status).toBe(201);
     const created = (await createRes.json()) as { code: string };
-    expect(created.code).toBe("STR-0061");
+    expect(created.code).toBe("ACM-0019");
 
     const auditRes = await app.request("/api/audit?resource=records", {
       headers: { cookie },
@@ -183,7 +210,11 @@ describe("@strut/api", () => {
 
   test("CSRF origin guard rejects mismatched Origin with cookie", async () => {
     const app = createApp({ store: new MemoryStore() });
-    const { cookie } = await signIn(app, "admin@strut.dev", "Admin123!");
+    const { cookie } = await signIn(
+      app,
+      "platform.admin@strut.dev",
+      "Admin123!",
+    );
     const res = await app.request("/api/records", {
       method: "POST",
       headers: {

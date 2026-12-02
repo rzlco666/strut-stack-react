@@ -18,12 +18,11 @@ import {
 import { type FormEvent, useState } from "react";
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
 import { ForbiddenView, useHasPermission } from "../lib/permissions";
-import { usePreferences, useT } from "../lib/preferences";
+import { useT } from "../lib/preferences";
 
 export function ApprovalsPage() {
   const { t, formatDate } = useT();
   const { toast } = useToast();
-  const { activeWorkspaceId } = usePreferences();
   const canRead = useHasPermission("approvals:read");
   const canCreate = useHasPermission("approvals:create");
   const canDecide = useHasPermission("approvals:decide");
@@ -32,7 +31,6 @@ export function ApprovalsPage() {
   const query = strutHooks.useApprovals(
     {
       status: statusTab,
-      workspaceId: activeWorkspaceId,
     },
     { enabled: canRead },
   );
@@ -78,8 +76,7 @@ export function ApprovalsPage() {
     e.preventDefault();
     createMut.mutate(
       {
-        workspaceId:
-          activeWorkspaceId === "all" ? "ws_core" : activeWorkspaceId,
+        workspaceId: "active",
         title,
         type: "record.release",
         priority: "medium",

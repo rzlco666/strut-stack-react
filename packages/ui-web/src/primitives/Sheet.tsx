@@ -18,6 +18,8 @@ export interface SheetProps {
   title?: string | undefined;
   description?: string | undefined;
   size?: keyof typeof SHEET_SIZES;
+  backdrop?: "dim" | "subtle" | "none";
+  glass?: boolean;
   footer?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -29,14 +31,23 @@ export function Sheet({
   title,
   description,
   size = "md",
+  backdrop = "dim",
+  glass = false,
   footer,
   children,
   className,
 }: SheetProps) {
+  const backdropClass =
+    backdrop === "none"
+      ? "fixed inset-0 z-50 bg-transparent"
+      : backdrop === "subtle"
+        ? "fixed inset-0 z-50 bg-black/15"
+        : "fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]";
+
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+        <BaseDialog.Backdrop className={backdropClass} />
         <BaseDialog.Popup
           render={
             <m.div
@@ -46,7 +57,8 @@ export function Sheet({
             />
           }
           className={cn(
-            "fixed inset-y-3 right-3 z-50 flex w-[calc(100vw-1.5rem)] flex-col overflow-hidden strut-overlay",
+            "fixed inset-y-3 right-3 z-50 flex w-[calc(100vw-1.5rem)] flex-col overflow-hidden",
+            glass ? "glass-overlay rounded-panel" : "strut-overlay",
             SHEET_SIZES[size],
             className,
           )}

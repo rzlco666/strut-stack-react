@@ -37,7 +37,7 @@ describe("@strut/api generated ${camel}", () => {
     const unauth = await app.request("/api/${s}");
     expect(unauth.status).toBe(401);
 
-    const adminCookie = await signIn(app, "admin@strut.dev", "Admin123!");
+    const adminCookie = await signIn(app, "platform.admin@strut.dev", "Admin123!");
     const createdRes = await app.request("/api/${s}", {
       method: "POST",
       headers: { "Content-Type": "application/json", cookie: adminCookie },

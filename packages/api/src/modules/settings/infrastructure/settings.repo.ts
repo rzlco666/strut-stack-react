@@ -7,9 +7,10 @@ import {
   type Result,
   type UpdateAppSettingsInput,
 } from "@strut/core";
-import type { StrutDb } from "@strut/db";
+import { type StrutDb, withTenantDb } from "@strut/db";
 import { apiKeys, appSettings } from "@strut/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { SEED_SETTINGS } from "@strut/db/seed-data";
+import { and, desc, eq } from "drizzle-orm";
 import { type DbError, dbTry } from "../../../lib/domain-error";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { SettingsRepository } from "../domain/settings.port";
@@ -22,12 +23,12 @@ function hashKey(secret: string): string {
 
 function mapSettingsRow(row?: typeof appSettings.$inferSelect): AppSettings {
   return {
-    appName: row?.appName ?? "Strut Stack",
-    tagline: row?.tagline ?? "Ship admin apps on day one",
-    supportEmail: row?.supportEmail ?? "ops@strut.dev",
+    appName: row?.appName ?? SEED_SETTINGS.appName,
+    tagline: row?.tagline ?? SEED_SETTINGS.tagline,
+    supportEmail: row?.supportEmail ?? SEED_SETTINGS.supportEmail,
     glassIntensity: row?.glassIntensity ?? "liquid",
     allowPublicSignUp: row?.allowPublicSignUp ?? true,
-    defaultSignupRoleId: row?.defaultSignupRoleId ?? "role_member",
+    defaultSignupRoleId: row?.defaultSignupRoleId ?? "role_acme_member",
     minPasswordLength: row?.minPasswordLength ?? 8,
     sessionTtlHours: row?.sessionTtlHours ?? 168,
     maintenanceMode: row?.maintenanceMode ?? false,
@@ -37,14 +38,24 @@ function mapSettingsRow(row?: typeof appSettings.$inferSelect): AppSettings {
 
 export class MemorySettingsRepository implements SettingsRepository {
   constructor(private readonly store: MemoryStore) {}
-  async get(): Promise<Result<AppSettings, DbError>> {
-    return ok({ ...this.store.settings });
+
+  async get(workspaceId: string): Promise<Result<AppSettings, DbError>> {
+    const cur = this.store.settingsByWorkspace.get(workspaceId);
+    return ok(
+      cur
+        ? { ...cur }
+        : { ...SEED_SETTINGS, updatedAt: new Date().toISOString() },
+    );
   }
+
   async update(
+    workspaceId: string,
     input: UpdateAppSettingsInput,
   ): Promise<Result<AppSettings, DbError>> {
-    const cur = this.store.settings;
-    this.store.settings = {
+    const cur = this.store.settingsByWorkspace.get(workspaceId) ?? {
+      ...SEED_SETTINGS,
+    };
+    const next: AppSettings = {
       appName: input.appName ?? cur.appName,
       tagline: input.tagline ?? cur.tagline,
       supportEmail: input.supportEmail ?? cur.supportEmail,
@@ -56,12 +67,22 @@ export class MemorySettingsRepository implements SettingsRepository {
       maintenanceMode: input.maintenanceMode ?? cur.maintenanceMode,
       updatedAt: new Date().toISOString(),
     };
-    return ok({ ...this.store.settings });
+    this.store.settingsByWorkspace.set(workspaceId, next);
+    return ok({ ...next });
   }
-  async listApiKeys(): Promise<Result<ApiKeyDto[], DbError>> {
-    return ok(this.store.apiKeys.map(({ keyHash: _, ...rest }) => rest));
+
+  async listApiKeys(
+    workspaceId: string,
+  ): Promise<Result<ApiKeyDto[], DbError>> {
+    return ok(
+      this.store.apiKeys
+        .filter((k) => k.workspaceId === workspaceId)
+        .map(({ keyHash: _, workspaceId: _w, ...rest }) => rest),
+    );
   }
+
   async createApiKey(
+    workspaceId: string,
     input: CreateApiKeyInput,
     createdBy: string,
   ): Promise<Result<CreateApiKeyResponse, DbError>> {
@@ -76,11 +97,21 @@ export class MemorySettingsRepository implements SettingsRepository {
       revokedAt: null,
       createdAt: new Date().toISOString(),
     };
-    this.store.apiKeys.unshift({ ...key, keyHash: hashKey(secret) });
+    this.store.apiKeys.unshift({
+      ...key,
+      workspaceId,
+      keyHash: hashKey(secret),
+    });
     return ok({ key, secret });
   }
-  async revokeApiKey(id: string): Promise<Result<boolean, DbError>> {
-    const found = this.store.apiKeys.find((k) => k.id === id);
+
+  async revokeApiKey(
+    workspaceId: string,
+    id: string,
+  ): Promise<Result<boolean, DbError>> {
+    const found = this.store.apiKeys.find(
+      (k) => k.workspaceId === workspaceId && k.id === id,
+    );
     if (!found) return ok(false);
     found.revokedAt = new Date().toISOString();
     return ok(true);
@@ -89,108 +120,135 @@ export class MemorySettingsRepository implements SettingsRepository {
 
 export class DrizzleSettingsRepository implements SettingsRepository {
   constructor(private readonly db: StrutDb) {}
-  async get(): Promise<Result<AppSettings, DbError>> {
-    return dbTry(async () => {
-      const [row] = await this.db
-        .select()
-        .from(appSettings)
-        .where(eq(appSettings.id, "default"));
-      return mapSettingsRow(row);
-    });
+
+  async get(workspaceId: string): Promise<Result<AppSettings, DbError>> {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(appSettings)
+          .where(eq(appSettings.id, workspaceId));
+        return mapSettingsRow(row);
+      }),
+    );
   }
+
   async update(
+    workspaceId: string,
     input: UpdateAppSettingsInput,
   ): Promise<Result<AppSettings, DbError>> {
-    const defaults = mapSettingsRow();
-    return dbTry(async () => {
-      const [row] = await this.db
-        .insert(appSettings)
-        .values({
-          id: "default",
-          appName: input.appName ?? defaults.appName,
-          tagline: input.tagline ?? defaults.tagline,
-          supportEmail: input.supportEmail ?? defaults.supportEmail,
-          glassIntensity: input.glassIntensity ?? defaults.glassIntensity,
-          allowPublicSignUp:
-            input.allowPublicSignUp ?? defaults.allowPublicSignUp,
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(appSettings)
+          .where(eq(appSettings.id, workspaceId));
+        const cur = mapSettingsRow(existing);
+        const merged = {
+          id: workspaceId,
+          appName: input.appName ?? cur.appName,
+          tagline: input.tagline ?? cur.tagline,
+          supportEmail: input.supportEmail ?? cur.supportEmail,
+          glassIntensity: input.glassIntensity ?? cur.glassIntensity,
+          allowPublicSignUp: input.allowPublicSignUp ?? cur.allowPublicSignUp,
           defaultSignupRoleId:
-            input.defaultSignupRoleId ?? defaults.defaultSignupRoleId,
-          minPasswordLength:
-            input.minPasswordLength ?? defaults.minPasswordLength,
-          sessionTtlHours: input.sessionTtlHours ?? defaults.sessionTtlHours,
-          maintenanceMode: input.maintenanceMode ?? defaults.maintenanceMode,
+            input.defaultSignupRoleId ?? cur.defaultSignupRoleId,
+          minPasswordLength: input.minPasswordLength ?? cur.minPasswordLength,
+          sessionTtlHours: input.sessionTtlHours ?? cur.sessionTtlHours,
+          maintenanceMode: input.maintenanceMode ?? cur.maintenanceMode,
           updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: appSettings.id,
-          set: { ...input, updatedAt: new Date() },
-        })
-        .returning();
-      return mapSettingsRow(row);
-    });
+        };
+        if (existing) {
+          const [row] = await tx
+            .update(appSettings)
+            .set(merged)
+            .where(eq(appSettings.id, workspaceId))
+            .returning();
+          return mapSettingsRow(row);
+        }
+        const [row] = await tx.insert(appSettings).values(merged).returning();
+        return mapSettingsRow(row);
+      }),
+    );
   }
-  async listApiKeys(): Promise<Result<ApiKeyDto[], DbError>> {
-    return dbTry(async () => {
-      const rows = await this.db
-        .select({
-          id: apiKeys.id,
-          name: apiKeys.name,
-          prefix: apiKeys.prefix,
-          scopes: apiKeys.scopes,
-          createdBy: apiKeys.createdBy,
-          lastUsedAt: apiKeys.lastUsedAt,
-          revokedAt: apiKeys.revokedAt,
-          createdAt: apiKeys.createdAt,
-        })
-        .from(apiKeys)
-        .orderBy(desc(apiKeys.createdAt))
-        .limit(100);
-      return rows.map((r) => ({
-        ...r,
-        lastUsedAt: r.lastUsedAt ? r.lastUsedAt.toISOString() : null,
-        revokedAt: r.revokedAt ? r.revokedAt.toISOString() : null,
-        createdAt: r.createdAt.toISOString(),
-      }));
-    });
+
+  async listApiKeys(
+    workspaceId: string,
+  ): Promise<Result<ApiKeyDto[], DbError>> {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const rows = await tx
+          .select()
+          .from(apiKeys)
+          .where(eq(apiKeys.workspaceId, workspaceId))
+          .orderBy(desc(apiKeys.createdAt))
+          .limit(50);
+        return rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          prefix: r.prefix,
+          scopes: r.scopes,
+          createdBy: r.createdBy,
+          lastUsedAt: r.lastUsedAt ? r.lastUsedAt.toISOString() : null,
+          revokedAt: r.revokedAt ? r.revokedAt.toISOString() : null,
+          createdAt: r.createdAt.toISOString(),
+        }));
+      }),
+    );
   }
+
   async createApiKey(
+    workspaceId: string,
     input: CreateApiKeyInput,
     createdBy: string,
   ): Promise<Result<CreateApiKeyResponse, DbError>> {
-    const secret = `sk_strut_${crypto.randomUUID().replaceAll("-", "")}`;
-    return dbTry(async () => {
-      const [row] = await this.db
-        .insert(apiKeys)
-        .values({
-          id: `key_${crypto.randomUUID().slice(0, 8)}`,
-          name: input.name,
-          prefix: secret.slice(0, 14),
-          keyHash: hashKey(secret),
-          scopes: input.scopes,
-          createdBy,
-        })
-        .returning();
-      if (!row) throw new Error("Failed to insert API key");
-      const { keyHash: _, ...rest } = row;
-      return {
-        key: {
-          ...rest,
-          lastUsedAt: null,
-          revokedAt: null,
-          createdAt: row.createdAt.toISOString(),
-        },
-        secret,
-      };
-    });
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const secret = `sk_strut_${crypto.randomUUID().replaceAll("-", "")}`;
+        const id = `key_${crypto.randomUUID().slice(0, 8)}`;
+        const [row] = await tx
+          .insert(apiKeys)
+          .values({
+            id,
+            workspaceId,
+            name: input.name,
+            prefix: secret.slice(0, 14),
+            keyHash: hashKey(secret),
+            scopes: input.scopes,
+            createdBy,
+          })
+          .returning();
+        if (!row) throw new Error("Failed to create API key");
+        return {
+          key: {
+            id: row.id,
+            name: row.name,
+            prefix: row.prefix,
+            scopes: row.scopes,
+            createdBy: row.createdBy,
+            lastUsedAt: null,
+            revokedAt: null,
+            createdAt: row.createdAt.toISOString(),
+          },
+          secret,
+        };
+      }),
+    );
   }
-  async revokeApiKey(id: string): Promise<Result<boolean, DbError>> {
-    return dbTry(async () => {
-      const updated = await this.db
-        .update(apiKeys)
-        .set({ revokedAt: new Date() })
-        .where(eq(apiKeys.id, id))
-        .returning({ id: apiKeys.id });
-      return updated.length > 0;
-    });
+
+  async revokeApiKey(
+    workspaceId: string,
+    id: string,
+  ): Promise<Result<boolean, DbError>> {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const rows = await tx
+          .update(apiKeys)
+          .set({ revokedAt: new Date() })
+          .where(and(eq(apiKeys.workspaceId, workspaceId), eq(apiKeys.id, id)))
+          .returning({ id: apiKeys.id });
+        return rows.length > 0;
+      }),
+    );
   }
 }

@@ -11,7 +11,7 @@ import type { SettingsService } from "../application/settings.service";
 export function createSettingsRoutes(service: SettingsService) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("settings:read"), async (c) =>
-      respondResult(c, await service.get()),
+      respondResult(c, await service.get(c.get("authUser").activeWorkspaceId)),
     )
     .patch(
       "/",
@@ -24,7 +24,10 @@ export function createSettingsRoutes(service: SettingsService) {
         ),
     )
     .get("/api-keys", requirePermission("settings:read"), async (c) =>
-      respondResult(c, await service.listApiKeys()),
+      respondResult(
+        c,
+        await service.listApiKeys(c.get("authUser").activeWorkspaceId),
+      ),
     )
     .post(
       "/api-keys",

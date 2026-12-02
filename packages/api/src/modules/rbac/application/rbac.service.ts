@@ -18,16 +18,18 @@ export class RbacService {
     private readonly audit: AuditLogger,
   ) {}
 
-  list() {
-    return this.repo.list();
+  list(workspaceId: string) {
+    return this.repo.list(workspaceId);
   }
 
   async createRole(actor: AuthContextUser, input: CreateRoleInput) {
     const permCheck = checkCanGrantPermissions(actor, input.permissions);
     if (!permCheck.ok) return permCheck;
-    const res = await this.repo.createRole(input);
+    const wsId = actor.activeWorkspaceId;
+    const res = await this.repo.createRole(wsId, input);
     if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "rbac.role.create",
@@ -39,14 +41,15 @@ export class RbacService {
   }
 
   async cloneRole(actor: AuthContextUser, id: string) {
-    const sourceRes = await this.repo.findRole(id);
+    const wsId = actor.activeWorkspaceId;
+    const sourceRes = await this.repo.findRole(wsId, id);
     if (!sourceRes.ok) return sourceRes;
     if (!sourceRes.data) {
       return err({ type: "NOT_FOUND", message: "Role not found" } as const);
     }
     const source = sourceRes.data;
     const suffix = crypto.randomUUID().slice(0, 4);
-    const createdRes = await this.repo.createRole({
+    const createdRes = await this.repo.createRole(wsId, {
       slug: `${source.slug}_copy_${suffix}`,
       name: `${source.name} (Copy)`,
       description: source.description ?? undefined,
@@ -56,6 +59,7 @@ export class RbacService {
     });
     if (!createdRes.ok) return createdRes;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "rbac.role.clone",
@@ -67,7 +71,8 @@ export class RbacService {
   }
 
   async updateRole(actor: AuthContextUser, id: string, input: UpdateRoleInput) {
-    const existingRes = await this.repo.findRole(id);
+    const wsId = actor.activeWorkspaceId;
+    const existingRes = await this.repo.findRole(wsId, id);
     if (!existingRes.ok) return existingRes;
     if (!existingRes.data) {
       return err({ type: "NOT_FOUND", message: "Role not found" } as const);
@@ -77,7 +82,7 @@ export class RbacService {
       existingRes.data.permissions,
     );
     if (!permCheck.ok) return permCheck;
-    const updatedRes = await this.repo.updateRole(id, input);
+    const updatedRes = await this.repo.updateRole(wsId, id, input);
     if (!updatedRes.ok) return updatedRes;
     if (!updatedRes.data) {
       return err({ type: "NOT_FOUND", message: "Role not found" } as const);
@@ -90,25 +95,30 @@ export class RbacService {
     id: string,
     perms: string[],
   ) {
-    const roleRes = await this.repo.findRole(id);
+    const wsId = actor.activeWorkspaceId;
+    const roleRes = await this.repo.findRole(wsId, id);
     if (!roleRes.ok) return roleRes;
     if (!roleRes.data) {
       return err({ type: "NOT_FOUND", message: "Role not found" } as const);
     }
     const role = roleRes.data;
-    if (role.slug === "super_admin" && !perms.includes(WILDCARD_PERMISSION)) {
+    if (
+      (role.slug === "tenant_admin" || role.slug === "super_admin") &&
+      !perms.includes(WILDCARD_PERMISSION)
+    ) {
       return err({
         type: "SYSTEM_ROLE_PROTECTED",
-        message: "Cannot remove core permissions from super_admin",
+        message: "Cannot remove core permissions from tenant_admin",
       } as const);
     }
     const existingCheck = checkCanGrantPermissions(actor, role.permissions);
     if (!existingCheck.ok) return existingCheck;
     const newCheck = checkCanGrantPermissions(actor, perms);
     if (!newCheck.ok) return newCheck;
-    const updatedRes = await this.repo.updateRolePermissions(id, perms);
+    const updatedRes = await this.repo.updateRolePermissions(wsId, id, perms);
     if (!updatedRes.ok) return updatedRes;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "rbac.role.permissions",
@@ -123,7 +133,8 @@ export class RbacService {
     actor: AuthContextUser,
     id: string,
   ): Promise<Result<void, DomainError>> {
-    const roleRes = await this.repo.findRole(id);
+    const wsId = actor.activeWorkspaceId;
+    const roleRes = await this.repo.findRole(wsId, id);
     if (!roleRes.ok) return roleRes;
     if (!roleRes.data) {
       return err({ type: "NOT_FOUND", message: "Role not found" } as const);
@@ -137,9 +148,10 @@ export class RbacService {
     }
     const permCheck = checkCanGrantPermissions(actor, role.permissions);
     if (!permCheck.ok) return permCheck;
-    const delRes = await this.repo.deleteRole(id);
+    const delRes = await this.repo.deleteRole(wsId, id);
     if (!delRes.ok) return delRes;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "rbac.role.delete",
@@ -150,10 +162,10 @@ export class RbacService {
     return ok(undefined);
   }
 
-  async simulate(input: SimulateRbacInput) {
+  async simulate(workspaceId: string, input: SimulateRbacInput) {
     const [listRes, effectiveRes] = await Promise.all([
-      this.repo.list(),
-      this.repo.getUserEffectiveRoleIds(input.userId),
+      this.repo.list(workspaceId),
+      this.repo.getUserEffectiveRoleIds(workspaceId, input.userId),
     ]);
     if (!listRes.ok) return listRes;
     if (!effectiveRes.ok) return effectiveRes;

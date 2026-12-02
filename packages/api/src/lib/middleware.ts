@@ -7,7 +7,7 @@ export function createCorsMiddleware(webOrigin: string) {
     origin: webOrigin,
     credentials: true,
     allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization"],
+    allowHeaders: ["Content-Type", "Authorization", "X-Workspace-Id"],
   });
 }
 

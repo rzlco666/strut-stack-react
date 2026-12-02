@@ -18,6 +18,10 @@ export type DomainError =
     }
   | { readonly type: "CSRF_ORIGIN_MISMATCH"; readonly message: string }
   | { readonly type: "RATE_LIMITED"; readonly message: string }
+  | { readonly type: "QUOTA_EXCEEDED"; readonly message: string }
+  | { readonly type: "WORKSPACE_SUSPENDED"; readonly message: string }
+  | { readonly type: "TENANT_MISMATCH"; readonly message: string }
+  | { readonly type: "NO_WORKSPACE_ACCESS"; readonly message: string }
   | { readonly type: "UNIQUE_VIOLATION"; readonly message: string }
   | { readonly type: "FK_VIOLATION"; readonly message: string }
   | { readonly type: "DB_UNAVAILABLE"; readonly message: string };

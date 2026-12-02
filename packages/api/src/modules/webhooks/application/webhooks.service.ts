@@ -1,7 +1,6 @@
 import {
   type CreateWebhookInput,
   err,
-  isSafeWebhookUrl,
   ok,
   type Result,
   type UpdateWebhookInput,
@@ -9,6 +8,7 @@ import {
   type WebhookEndpointItem,
 } from "@strut/core";
 import type { DomainError } from "../../../lib/domain-error";
+import { postSafeWebhook } from "../../../lib/safe-https";
 import type { AuditLogger, AuthContextUser } from "../../../shared/ports";
 import type { WebhooksRepository } from "../domain/webhooks.port";
 
@@ -42,7 +42,7 @@ export class WebhooksService {
   ) {}
 
   async list(
-    workspaceId?: string,
+    workspaceId: string,
   ): Promise<Result<WebhookEndpointItem[], DomainError>> {
     const res = await this.repo.list(workspaceId);
     if (!res.ok) return res;
@@ -53,10 +53,24 @@ export class WebhooksService {
     actor: AuthContextUser,
     input: CreateWebhookInput,
   ): Promise<Result<WebhookEndpointItem, DomainError>> {
+    const wsId = actor.activeWorkspaceId;
+    const [countRes, limitRes] = await Promise.all([
+      this.repo.countEndpoints(wsId),
+      this.repo.getWebhookLimit(wsId),
+    ]);
+    if (!countRes.ok) return countRes;
+    if (!limitRes.ok) return limitRes;
+    if (countRes.data >= limitRes.data) {
+      return err({
+        type: "QUOTA_EXCEEDED",
+        message: `Workspace webhook limit (${limitRes.data}) reached`,
+      });
+    }
     const secret = `whsec_live_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
-    const res = await this.repo.create(input, secret);
+    const res = await this.repo.create(wsId, input, secret);
     if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "webhooks.create",
@@ -69,10 +83,11 @@ export class WebhooksService {
   }
 
   async update(
+    workspaceId: string,
     id: string,
     input: UpdateWebhookInput,
   ): Promise<Result<WebhookEndpointItem, DomainError>> {
-    const res = await this.repo.update(id, input);
+    const res = await this.repo.update(workspaceId, id, input);
     if (!res.ok) return res;
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "Webhook not found" });
@@ -80,15 +95,24 @@ export class WebhooksService {
     return ok({ ...res.data, secret: maskSecret(res.data.secret) });
   }
 
-  remove(id: string) {
-    return this.repo.remove(id);
+  async remove(
+    workspaceId: string,
+    id: string,
+  ): Promise<Result<{ ok: true }, DomainError>> {
+    const res = await this.repo.remove(workspaceId, id);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "Webhook not found" });
+    }
+    return ok({ ok: true });
   }
 
   async rotateSecret(
+    workspaceId: string,
     id: string,
   ): Promise<Result<WebhookEndpointItem, DomainError>> {
     const secret = `whsec_live_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
-    const res = await this.repo.rotateSecret(id, secret);
+    const res = await this.repo.rotateSecret(workspaceId, id, secret);
     if (!res.ok) return res;
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "Webhook not found" });
@@ -96,8 +120,8 @@ export class WebhooksService {
     return ok(res.data);
   }
 
-  listDeliveries(endpointId: string) {
-    return this.repo.listDeliveries(endpointId);
+  listDeliveries(workspaceId: string, endpointId: string) {
+    return this.repo.listDeliveries(workspaceId, endpointId);
   }
 
   private async deliver(
@@ -124,34 +148,21 @@ export class WebhooksService {
         responseBody: '{"ok":true,"mode":"simulated_hmac"}',
       });
     }
-    if (!isSafeWebhookUrl(url)) {
-      return err({ type: "VALIDATION_ERROR", message: "Unsafe webhook URL" });
-    }
-    const start = Date.now();
     const sig = signal
       ? AbortSignal.any([signal, AbortSignal.timeout(5_000)])
       : AbortSignal.timeout(5_000);
-    const res = await fetch(url, {
-      method: "POST",
-      headers,
-      body,
-      redirect: "error",
+    return postSafeWebhook(url, headers, body, {
       signal: sig,
-    });
-    const text = (await res.text()).slice(0, 4096);
-    return ok({
-      statusCode: res.status,
-      latencyMs: Date.now() - start,
-      success: res.ok,
-      responseBody: text,
+      maxResponseBytes: 4096,
     });
   }
 
   async sendTest(
+    workspaceId: string,
     id: string,
     signal?: AbortSignal,
   ): Promise<Result<WebhookDeliveryItem, DomainError>> {
-    const epRes = await this.repo.findById(id);
+    const epRes = await this.repo.findById(workspaceId, id);
     if (!epRes.ok) return epRes;
     const ep = epRes.data;
     if (!ep) return err({ type: "NOT_FOUND", message: "Webhook not found" });
@@ -180,22 +191,23 @@ export class WebhooksService {
       payload,
       createdAt: new Date().toISOString(),
     };
-    const recRes = await this.repo.recordDelivery(delivery, true);
+    const recRes = await this.repo.recordDelivery(workspaceId, delivery, true);
     if (!recRes.ok) return recRes;
     return ok(delivery);
   }
 
   async replay(
+    workspaceId: string,
     deliveryId: string,
     signal?: AbortSignal,
   ): Promise<Result<WebhookDeliveryItem, DomainError>> {
-    const origRes = await this.repo.findDeliveryById(deliveryId);
+    const origRes = await this.repo.findDeliveryById(workspaceId, deliveryId);
     if (!origRes.ok) return origRes;
     const orig = origRes.data;
     if (!orig) {
       return err({ type: "NOT_FOUND", message: "Delivery not found" });
     }
-    const epRes = await this.repo.findById(orig.endpointId);
+    const epRes = await this.repo.findById(workspaceId, orig.endpointId);
     if (!epRes.ok) return epRes;
     const ep = epRes.data;
     const headers = orig.requestHeaders ?? {
@@ -225,7 +237,7 @@ export class WebhooksService {
       payload: orig.payload,
       createdAt: new Date().toISOString(),
     };
-    const recRes = await this.repo.recordDelivery(replayed, false);
+    const recRes = await this.repo.recordDelivery(workspaceId, replayed, false);
     if (!recRes.ok) return recRes;
     return ok(replayed);
   }

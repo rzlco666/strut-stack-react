@@ -21,7 +21,7 @@ export class MemoryAnalyticsRepository implements AnalyticsRepository {
     const prevCutoff = cutoff - days * 86_400_000;
 
     const inWs = this.store.records.filter(
-      (r) => workspaceId === "all" || r.workspaceId === workspaceId,
+      (r) => r.workspaceId === workspaceId,
     );
     const scoped = inWs.filter((r) => Date.parse(r.createdAt) >= cutoff);
     const prev = inWs.filter((r) => {
@@ -38,7 +38,9 @@ export class MemoryAnalyticsRepository implements AnalyticsRepository {
           : 0
         : Math.round(((cur - old) / old) * 1000) / 10;
 
-    const deliveries = this.store.webhookDeliveries;
+    const deliveries = this.store.webhookDeliveries.filter(
+      (d) => d.workspaceId === workspaceId,
+    );
     const webhookSuccessRate =
       deliveries.length === 0
         ? 100
@@ -65,9 +67,7 @@ export class MemoryAnalyticsRepository implements AnalyticsRepository {
         ).length,
         totalAmountCents,
         pendingApprovals: this.store.approvals.filter(
-          (a) =>
-            a.status === "pending" &&
-            (workspaceId === "all" || a.workspaceId === workspaceId),
+          (a) => a.status === "pending" && a.workspaceId === workspaceId,
         ).length,
         webhookSuccessRate,
         recordsDeltaPct: range === "all" ? 0 : pct(scoped.length, prev.length),

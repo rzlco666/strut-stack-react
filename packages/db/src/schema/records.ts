@@ -6,15 +6,20 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { tenantRlsPolicy } from "./rls";
+import { workspaces } from "./workspaces";
 
 export const records = pgTable(
   "records",
   {
     id: text("id").primaryKey(),
-    workspaceId: text("workspace_id").notNull().default("ws_core"),
-    code: text("code").notNull().unique(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
     title: text("title").notNull(),
     status: text("status")
       .$type<StrutRecord["status"]>()
@@ -42,19 +47,23 @@ export const records = pgTable(
       .defaultNow(),
   },
   (t) => [
-    index("records_ws_idx").on(t.workspaceId),
-    index("records_status_idx").on(t.status),
-    index("records_priority_idx").on(t.priority),
-    index("records_category_idx").on(t.category),
-    index("records_created_idx").on(t.createdAt),
-    index("records_amount_idx").on(t.amountCents),
+    uniqueIndex("records_ws_code_uidx").on(t.workspaceId, t.code),
+    index("records_ws_status_idx").on(t.workspaceId, t.status),
+    index("records_ws_priority_idx").on(t.workspaceId, t.priority),
+    index("records_ws_category_idx").on(t.workspaceId, t.category),
+    index("records_ws_created_idx").on(t.workspaceId, t.createdAt),
+    index("records_ws_amount_idx").on(t.workspaceId, t.amountCents),
+    tenantRlsPolicy("records", t.workspaceId),
   ],
-);
+).enableRLS();
 
 export const recordComments = pgTable(
   "record_comments",
   {
     id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     recordId: text("record_id")
       .notNull()
       .references(() => records.id, { onDelete: "cascade" }),
@@ -65,13 +74,23 @@ export const recordComments = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("record_comments_rec_idx").on(t.recordId, t.createdAt)],
-);
+  (t) => [
+    index("record_comments_ws_rec_idx").on(
+      t.workspaceId,
+      t.recordId,
+      t.createdAt,
+    ),
+    tenantRlsPolicy("record_comments", t.workspaceId),
+  ],
+).enableRLS();
 
 export const savedViews = pgTable(
   "saved_views",
   {
     id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -85,5 +104,8 @@ export const savedViews = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("saved_views_user_idx").on(t.userId, t.createdAt)],
-);
+  (t) => [
+    index("saved_views_ws_user_idx").on(t.workspaceId, t.userId, t.createdAt),
+    tenantRlsPolicy("saved_views", t.workspaceId),
+  ],
+).enableRLS();

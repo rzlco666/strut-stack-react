@@ -28,19 +28,27 @@ import {
   useToast,
 } from "@strut/ui-web";
 import { type FormEvent, useState } from "react";
-import { resolveErrorMessage, strutHooks } from "../lib/api-client";
+import {
+  resolveErrorMessage,
+  setClientWorkspaceId,
+  strutHooks,
+} from "../lib/api-client";
 import { ForbiddenView, useHasPermission } from "../lib/permissions";
-import { usePreferences, useT } from "../lib/preferences";
+import { useT } from "../lib/preferences";
 
 export function WorkspacesPage() {
   const { t } = useT();
   const { toast } = useToast();
-  const { activeWorkspaceId, setActiveWorkspaceId } = usePreferences();
+  const { data: me } = strutHooks.useMe();
+  const activeWorkspaceId = me?.activeWorkspace.id ?? "";
+  const isPlatformAdmin = me?.user.isPlatformAdmin ?? false;
   const canRead = useHasPermission("workspaces:read");
   const canManage = useHasPermission("workspaces:manage");
 
   const query = strutHooks.useWorkspaces({ enabled: canRead });
   const createMut = strutHooks.useCreateWorkspace();
+  const updateMut = strutHooks.useUpdateWorkspace();
+  const switchMut = strutHooks.useSwitchWorkspace();
 
   const [selected, setSelected] = useState<WorkspaceItem | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -102,7 +110,7 @@ export function WorkspacesPage() {
         title={t("workspaces.title")}
         description={t("workspaces.subtitle")}
         actions={
-          canManage ? (
+          canManage && isPlatformAdmin ? (
             <Button onClick={() => setCreateOpen(true)}>
               {t("workspaces.create")}
             </Button>
@@ -149,24 +157,78 @@ export function WorkspacesPage() {
             <div className="space-y-5">
               <div className="flex items-center justify-between gap-2">
                 <StatusPill status={activeItem.status} />
-                <Button
-                  size="sm"
-                  variant={
-                    activeWorkspaceId === activeItem.id
-                      ? "secondary"
-                      : "primary"
-                  }
-                  onClick={() => {
-                    setActiveWorkspaceId(activeItem.id);
-                    toast({
-                      title: "Active workspace updated",
-                      description: `${activeItem.name} (${activeItem.region})`,
-                      tone: "success",
-                    });
-                  }}
-                >
-                  {t("workspaces.setActive")}
-                </Button>
+                <div className="flex items-center gap-2">
+                  {isPlatformAdmin ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={updateMut.isPending}
+                      onClick={() => {
+                        const nextStatus =
+                          activeItem.status === "active"
+                            ? "suspended"
+                            : "active";
+                        updateMut.mutate(
+                          { id: activeItem.id, input: { status: nextStatus } },
+                          {
+                            onSuccess: (updated) => {
+                              setSelected(updated);
+                              toast({
+                                title: t("common.saved"),
+                                tone: "success",
+                              });
+                            },
+                            onError: (err) =>
+                              toast({
+                                title: t("common.errorTitle"),
+                                description: resolveErrorMessage(err, t),
+                                tone: "destructive",
+                              }),
+                          },
+                        );
+                      }}
+                    >
+                      {activeItem.status === "active"
+                        ? t("workspaces.suspend")
+                        : t("workspaces.activate")}
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    disabled={
+                      switchMut.isPending || activeWorkspaceId === activeItem.id
+                    }
+                    variant={
+                      activeWorkspaceId === activeItem.id
+                        ? "secondary"
+                        : "primary"
+                    }
+                    onClick={() => {
+                      switchMut.mutate(activeItem.id, {
+                        onSuccess: (freshMe) => {
+                          setClientWorkspaceId(freshMe.activeWorkspace.id);
+                          toast({
+                            title: t("workspaces.switchSuccess", {
+                              name: activeItem.name,
+                            }),
+                            description: `${activeItem.name} (${activeItem.region})`,
+                            tone: "success",
+                          });
+                        },
+                        onError: (err) =>
+                          toast({
+                            title: t("common.errorTitle"),
+                            description: resolveErrorMessage(err, t),
+                            tone: "destructive",
+                          }),
+                      });
+                    }}
+                  >
+                    {activeWorkspaceId === activeItem.id
+                      ? t("workspaces.activeBadge")
+                      : t("workspaces.setActive")}
+                  </Button>
+                </div>
               </div>
               <InspectorSection title="Metadata">
                 <PropertyList
@@ -266,11 +328,17 @@ export function WorkspacesPage() {
                     label: t("workspaces.setActive"),
                     icon: <CircleCheck className="h-3.5 w-3.5" />,
                     onSelect: () => {
-                      setActiveWorkspaceId(ws.id);
-                      toast({
-                        title: "Active workspace updated",
-                        description: `${ws.name} (${ws.region})`,
-                        tone: "success",
+                      switchMut.mutate(ws.id, {
+                        onSuccess: (freshMe) => {
+                          setClientWorkspaceId(freshMe.activeWorkspace.id);
+                          toast({
+                            title: t("workspaces.switchSuccess", {
+                              name: ws.name,
+                            }),
+                            description: `${ws.name} (${ws.region})`,
+                            tone: "success",
+                          });
+                        },
                       });
                     },
                   },

@@ -56,14 +56,14 @@ export function MultiSelect({
             className,
           )}
         >
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1 overflow-hidden">
             {selectedOptions.length === 0 ? (
               <span className="px-0.5 text-text-muted">{placeholder}</span>
             ) : (
               <>
                 {selectedOptions.slice(0, maxVisible).map((opt) => (
-                  <Badge key={opt.value} tone="accent">
-                    <span>{opt.label}</span>
+                  <Badge key={opt.value} tone="accent" className="max-w-full">
+                    <span className="truncate">{opt.label}</span>
                   </Badge>
                 ))}
                 {selectedOptions.length > maxVisible ? (

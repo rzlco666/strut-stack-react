@@ -20,14 +20,14 @@ export function DataShowcase() {
     <div className="space-y-4">
       <MetricStrip
         items={[
-          { label: "Components", value: "42", detail: "100% Base UI + OKLCH" },
+          { label: "Components", value: "50+", detail: "100% Base UI + OKLCH" },
           { label: "Native controls", value: "0", detail: "Custom styled" },
           { label: "Contrast", value: "AAA", detail: "Obsidian & Porcelain" },
           { label: "Focus clip", value: "0", detail: "Padded scroll areas" },
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-3">
         <KpiCard
           title="Revenue"
           value="$228,441"
@@ -49,7 +49,7 @@ export function DataShowcase() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
         <Card className="p-4">
           <p className="mb-2 text-meta font-medium text-text-muted">
             CapsuleBarChart
@@ -97,7 +97,7 @@ export function DataShowcase() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
         <div className="space-y-4">
           <AlertBanner
             tone="info"

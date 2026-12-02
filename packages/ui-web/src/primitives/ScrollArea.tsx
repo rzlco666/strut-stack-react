@@ -7,6 +7,7 @@ export interface ScrollAreaProps {
   className?: string;
   viewportClassName?: string;
   orientation?: "vertical" | "horizontal" | "both";
+  edgeBlur?: boolean;
 }
 
 export function ScrollArea({
@@ -14,6 +15,7 @@ export function ScrollArea({
   className,
   viewportClassName,
   orientation = "vertical",
+  edgeBlur = false,
 }: ScrollAreaProps) {
   return (
     <BaseScrollArea.Root className={cn("relative overflow-hidden", className)}>
@@ -25,6 +27,7 @@ export function ScrollArea({
             : orientation === "both"
               ? "overflow-auto"
               : "overflow-y-auto overflow-x-hidden",
+          edgeBlur && orientation === "vertical" && "strut-scroll-mask",
           viewportClassName,
         )}
       >

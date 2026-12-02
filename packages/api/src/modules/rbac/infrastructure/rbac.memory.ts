@@ -1,76 +1,104 @@
 import {
   type CreateRoleInput,
-  err,
   ok,
+  type RoleDto,
   type UpdateRoleInput,
 } from "@strut/core";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { RbacRepository } from "../domain/rbac.port";
 
+function toDto(r: MemoryStore["roles"][number]): RoleDto {
+  return {
+    id: r.id,
+    slug: r.slug,
+    name: r.name,
+    description: r.description,
+    isSystem: r.isSystem,
+    permissions: [...r.permissions],
+  };
+}
+
 export class MemoryRbacRepository implements RbacRepository {
   constructor(private readonly store: MemoryStore) {}
 
-  async list() {
+  async list(workspaceId: string) {
     return ok({
-      roles: this.store.roles.map((r) => ({
-        ...r,
-        permissions: [...r.permissions],
-      })),
-      permissions: [...this.store.permissions],
+      roles: this.store.roles
+        .filter((r) => r.workspaceId === workspaceId)
+        .map(toDto),
+      permissions: this.store.permissions.map((p) => ({ ...p })),
     });
   }
 
-  async findRole(id: string) {
-    const r = this.store.roles.find((x) => x.id === id);
-    return ok(r ? { ...r, permissions: [...r.permissions] } : null);
+  async findRole(workspaceId: string, id: string) {
+    const r = this.store.roles.find(
+      (x) => x.workspaceId === workspaceId && x.id === id,
+    );
+    return ok(r ? toDto(r) : null);
   }
 
-  async getUserEffectiveRoleIds(userId: string) {
-    const direct = this.store.userRoles.get(userId) ?? new Set<string>();
-    const groupRoles = this.store.groups
-      .filter((g) => g.memberIds.includes(userId))
+  async getUserEffectiveRoleIds(workspaceId: string, userId: string) {
+    const direct =
+      this.store.userRoles.get(`${workspaceId}:${userId}`) ?? new Set<string>();
+    const viaGroups = this.store.groups
+      .filter(
+        (g) => g.workspaceId === workspaceId && g.memberIds.includes(userId),
+      )
       .flatMap((g) => g.roleIds);
-    return ok(Array.from(new Set([...direct, ...groupRoles])));
+    return ok(Array.from(new Set([...direct, ...viaGroups])));
   }
 
-  async createRole(input: CreateRoleInput) {
-    if (this.store.roles.some((r) => r.slug === input.slug)) {
-      return err({
-        type: "UNIQUE_VIOLATION",
-        message: "Role slug already exists",
-      } as const);
-    }
-    const role = {
+  async createRole(workspaceId: string, input: CreateRoleInput) {
+    const r = {
       id: `role_${crypto.randomUUID().slice(0, 8)}`,
+      workspaceId,
       slug: input.slug,
       name: input.name,
       description: input.description ?? null,
       isSystem: false,
-      permissions: Array.from(new Set(input.permissions)),
+      permissions: [...input.permissions],
     };
-    this.store.roles.push(role);
-    return ok(role);
+    this.store.roles.push(r);
+    return ok(toDto(r));
   }
 
-  async updateRole(id: string, input: UpdateRoleInput) {
-    const r = this.store.roles.find((x) => x.id === id);
+  async updateRole(workspaceId: string, id: string, input: UpdateRoleInput) {
+    const r = this.store.roles.find(
+      (x) => x.workspaceId === workspaceId && x.id === id,
+    );
     if (!r) return ok(null);
-    if (input.name) r.name = input.name;
-    if (input.description !== undefined)
-      r.description = input.description ?? null;
-    return ok({ ...r, permissions: [...r.permissions] });
+    if (input.name !== undefined) r.name = input.name;
+    if (input.description !== undefined) r.description = input.description;
+    return ok(toDto(r));
   }
 
-  async updateRolePermissions(id: string, permissions: string[]) {
-    const r = this.store.roles.find((x) => x.id === id);
+  async updateRolePermissions(
+    workspaceId: string,
+    id: string,
+    perms: string[],
+  ) {
+    const r = this.store.roles.find(
+      (x) => x.workspaceId === workspaceId && x.id === id,
+    );
     if (!r) return ok(null);
-    r.permissions = Array.from(new Set(permissions));
-    return ok({ ...r, permissions: [...r.permissions] });
+    r.permissions = Array.from(new Set(perms));
+    return ok(toDto(r));
   }
 
-  async deleteRole(id: string) {
-    const before = this.store.roles.length;
-    this.store.roles = this.store.roles.filter((r) => r.id !== id);
-    return ok(this.store.roles.length < before);
+  async deleteRole(workspaceId: string, id: string) {
+    const idx = this.store.roles.findIndex(
+      (x) => x.workspaceId === workspaceId && x.id === id,
+    );
+    if (idx === -1) return ok(false);
+    this.store.roles.splice(idx, 1);
+    for (const [k, set] of this.store.userRoles) {
+      if (k.startsWith(`${workspaceId}:`)) set.delete(id);
+    }
+    for (const g of this.store.groups) {
+      if (g.workspaceId === workspaceId) {
+        g.roleIds = g.roleIds.filter((rid) => rid !== id);
+      }
+    }
+    return ok(true);
   }
 }

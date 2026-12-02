@@ -30,6 +30,67 @@ export const WebhookDeliverySchema = z.object({
   createdAt: z.string(),
 });
 
+export function isPublicIp(rawIp: string): boolean {
+  const bare = rawIp.trim().replace(/^\[|\]$/g, "");
+  if (!bare || bare.includes("%")) return false;
+
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(bare);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    const c = Number(v4[3]);
+    const d = Number(v4[4]);
+    if (a > 255 || b > 255 || c > 255 || d > 255) return false;
+    if (
+      a === 0 ||
+      a === 10 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 0 && c === 0) ||
+      (a === 192 && b === 0 && c === 2) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      (a === 198 && b === 51 && c === 100) ||
+      (a === 203 && b === 0 && c === 113) ||
+      a >= 224
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  if (!bare.includes(":")) return false;
+  const lower = bare.toLowerCase();
+  if (
+    lower === "::" ||
+    lower === "::1" ||
+    lower.includes("::ffff:") ||
+    lower.startsWith("0:0:0:0:0:ffff:") ||
+    lower.startsWith("0000:0000:0000:0000:0000:ffff:") ||
+    lower.startsWith("64:ff9b:") ||
+    lower.startsWith("fc") ||
+    lower.startsWith("fd") ||
+    lower.startsWith("fe8") ||
+    lower.startsWith("fe9") ||
+    lower.startsWith("fea") ||
+    lower.startsWith("feb") ||
+    lower.startsWith("ff") ||
+    lower.startsWith("100::") ||
+    lower.startsWith("0100::") ||
+    lower.startsWith("2001:db8:") ||
+    lower.startsWith("2001:0db8:")
+  ) {
+    return false;
+  }
+  const normalized = lower.replace(/:/g, "");
+  if (/^0+$/.test(normalized) || /^0+1$/.test(normalized)) {
+    return false;
+  }
+  return true;
+}
+
 export function isSafeWebhookUrl(raw: string): boolean {
   let parsed: URL;
   try {
@@ -38,42 +99,21 @@ export function isSafeWebhookUrl(raw: string): boolean {
     return false;
   }
   if (parsed.protocol !== "https:") return false;
-  const host = parsed.hostname.toLowerCase();
+  if (parsed.username !== "" || parsed.password !== "") return false;
+
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
   if (
+    !host ||
     host === "localhost" ||
-    host === "0.0.0.0" ||
-    host === "::1" ||
-    host === "[::1]" ||
+    host.endsWith(".localhost") ||
     host.endsWith(".local") ||
-    host.endsWith(".internal")
+    host.endsWith(".internal") ||
+    host.endsWith(".home.arpa")
   ) {
     return false;
   }
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (v4) {
-    const a = Number(v4[1]);
-    const b = Number(v4[2]);
-    if (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 169 && b === 254) ||
-      (a === 192 && b === 168) ||
-      (a === 172 && b >= 16 && b <= 31)
-    ) {
-      return false;
-    }
-  }
-  const bare = host.replace(/^\[|\]$/g, "");
-  if (
-    bare.startsWith("fc") ||
-    bare.startsWith("fd") ||
-    bare.startsWith("fe8") ||
-    bare.startsWith("fe9") ||
-    bare.startsWith("fea") ||
-    bare.startsWith("feb")
-  ) {
-    return false;
+  if (host.startsWith("[") || host.includes(":") || /^[\d.]+$/.test(host)) {
+    return isPublicIp(host);
   }
   return true;
 }
@@ -90,9 +130,13 @@ export const CreateWebhookSchema = z.object({
   description: z.string().trim().max(240).optional(),
 });
 
-export const UpdateWebhookSchema = CreateWebhookSchema.partial().extend({
-  status: WebhookStatusSchema.optional(),
-});
+export const UpdateWebhookSchema = CreateWebhookSchema.omit({
+  workspaceId: true,
+})
+  .partial()
+  .extend({
+    status: WebhookStatusSchema.optional(),
+  });
 
 export type WebhookEndpointItem = z.infer<typeof WebhookEndpointSchema>;
 export type WebhookDeliveryItem = z.infer<typeof WebhookDeliverySchema>;

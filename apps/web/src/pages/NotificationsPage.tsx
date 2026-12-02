@@ -1,5 +1,5 @@
 import { Bell, Check } from "@gravity-ui/icons";
-import type { TranslationKey } from "@strut/core";
+import { isTranslationKey } from "@strut/core";
 import {
   Badge,
   Button,
@@ -45,7 +45,9 @@ export function NotificationsPage() {
   const items = all.filter((n) => {
     if (filter === "unread" && n.readAt) return false;
     if (!search.trim()) return true;
-    const title = t(n.titleKey as TranslationKey, n.bodyParams ?? undefined);
+    const title = isTranslationKey(n.titleKey)
+      ? t(n.titleKey, n.bodyParams ?? undefined)
+      : n.titleKey;
     return title.toLowerCase().includes(search.toLowerCase());
   });
 
@@ -123,10 +125,9 @@ export function NotificationsPage() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium text-text-primary">
-                        {t(
-                          n.titleKey as TranslationKey,
-                          n.bodyParams ?? undefined,
-                        )}
+                        {isTranslationKey(n.titleKey)
+                          ? t(n.titleKey, n.bodyParams ?? undefined)
+                          : n.titleKey}
                       </span>
                       {!n.readAt ? (
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />

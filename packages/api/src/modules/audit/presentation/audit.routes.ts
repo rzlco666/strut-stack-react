@@ -10,6 +10,13 @@ export function createAuditRoutes(service: AuditService) {
     "/",
     requirePermission("audit:read"),
     validate("query", AuditQuerySchema),
-    async (c) => respondResult(c, await service.list(c.req.valid("query"))),
+    async (c) =>
+      respondResult(
+        c,
+        await service.list(
+          c.get("authUser").activeWorkspaceId,
+          c.req.valid("query"),
+        ),
+      ),
   );
 }

@@ -50,8 +50,8 @@ export function renderApiMemoryRepo(spec: CrudSpec): string {
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { ${pascal}Repository } from "../domain/${s}.port";
 
-const storeMap = new WeakMap<MemoryStore, ${pascal}[]>();
-function getList(store: MemoryStore): ${pascal}[] {
+const storeMap = new WeakMap<MemoryStore, (${pascal} & { workspaceId: string })[]>();
+function getList(store: MemoryStore): (${pascal} & { workspaceId: string })[] {
   let list = storeMap.get(store);
   if (!list) { list = []; storeMap.set(store, list); }
   return list;
@@ -67,10 +67,10 @@ ${sortCases}
 export class Memory${pascal}Repository implements ${pascal}Repository {
   constructor(private readonly store: MemoryStore) {}
 
-  async list(query: ${pascal}Query): Promise<${pascal}ListResponse> {
+  async list(workspaceId: string, query: ${pascal}Query): Promise<${pascal}ListResponse> {
     const q = query.search?.toLowerCase();
     const base = getList(this.store).filter((r) =>
-      !q || (${searchExpr}).toLowerCase().includes(q),
+      r.workspaceId === workspaceId && (!q || (${searchExpr}).toLowerCase().includes(q)),
     );
     const filtered = base.filter((r) => {
 ${facetChecks}
@@ -98,36 +98,36 @@ ${facetCounts}
     };
   }
 
-  async create(input: Create${pascal}Input): Promise<${pascal}> {
+  async create(workspaceId: string, input: Create${pascal}Input): Promise<${pascal}> {
     const now = new Date().toISOString();
-    const item: ${pascal} = { id: \`${s.slice(0, 3)}_\${crypto.randomUUID().slice(0, 8)}\`, ...input, createdAt: now, updatedAt: now };
+    const item = { id: \`${s.slice(0, 3)}_\${crypto.randomUUID().slice(0, 8)}\`, workspaceId, ...input, createdAt: now, updatedAt: now };
     getList(this.store).unshift(item);
     return item;
   }
 
-  async update(id: string, input: Update${pascal}Input): Promise<${pascal} | null> {
+  async update(workspaceId: string, id: string, input: Update${pascal}Input): Promise<${pascal} | null> {
     const list = getList(this.store);
-    const idx = list.findIndex((r) => r.id === id);
+    const idx = list.findIndex((r) => r.workspaceId === workspaceId && r.id === id);
     if (idx === -1) return null;
     const cur = list[idx];
     if (!cur) return null;
-    const next: ${pascal} = { ...cur, ...input, updatedAt: new Date().toISOString() };
+    const next = { ...cur, ...input, updatedAt: new Date().toISOString() };
     list[idx] = next;
     return next;
   }
 
-  async remove(id: string): Promise<boolean> {
+  async remove(workspaceId: string, id: string): Promise<boolean> {
     const list = getList(this.store);
-    const idx = list.findIndex((r) => r.id === id);
+    const idx = list.findIndex((r) => r.workspaceId === workspaceId && r.id === id);
     if (idx === -1) return false;
     list.splice(idx, 1);
     return true;
   }
 
-  async bulk(input: Bulk${pascal}ActionInput): Promise<number> {
+  async bulk(workspaceId: string, input: Bulk${pascal}ActionInput): Promise<number> {
     const ids = new Set(input.ids);
     const list = getList(this.store);
-    const kept = list.filter((r) => !ids.has(r.id));
+    const kept = list.filter((r) => !(r.workspaceId === workspaceId && ids.has(r.id)));
     const removed = list.length - kept.length;
     storeMap.set(this.store, kept);
     return removed;

@@ -2,6 +2,7 @@ import {
   Card,
   CardContent,
   Checkbox,
+  ColorPicker,
   Combobox,
   DatePicker,
   DateRangePicker,
@@ -11,12 +12,17 @@ import {
   MultiSelect,
   NumberInput,
   OtpInput,
+  PasswordInput,
   RadioGroup,
   SearchInput,
   Select,
   Slider,
   Switch,
+  TagInput,
   Textarea,
+  TimePicker,
+  Toggle,
+  ToggleGroup,
 } from "@strut/ui-web";
 import { useState } from "react";
 
@@ -45,11 +51,17 @@ export function FormsShowcase() {
   const [files, setFiles] = useState<File[]>([]);
   const [checked, setChecked] = useState(true);
   const [enabled, setEnabled] = useState(true);
+  const [pw, setPw] = useState("Strut@2026");
+  const [time, setTime] = useState<string | undefined>("09:30");
+  const [color, setColor] = useState("oklch(0.51 0.22 268)");
+  const [tags, setTags] = useState<string[]>(["oklch", "base-ui", "rbac"]);
+  const [align, setAlign] = useState<string | string[]>("center");
+  const [pinned, setPinned] = useState(true);
 
   return (
     <Card>
       <CardContent className="space-y-5 p-5">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
           <FormField label="Workspace name" htmlFor="ds-input" required>
             <Input id="ds-input" placeholder="Strut Core HQ" />
           </FormField>
@@ -68,7 +80,7 @@ export function FormsShowcase() {
           </FormField>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
           <FormField label="Status (Select)">
             <Select
               value={status}
@@ -97,7 +109,7 @@ export function FormsShowcase() {
           </FormField>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
           <FormField label="Effective date (DatePicker)">
             <DatePicker value={date} onChange={setDate} />
           </FormField>
@@ -129,7 +141,7 @@ export function FormsShowcase() {
           />
         </FormField>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
           <Slider
             label="Rate limit threshold"
             value={limit}
@@ -148,6 +160,48 @@ export function FormsShowcase() {
         <FormField label="Attachments (FileDropzone)">
           <FileDropzone files={files} onFilesChange={setFiles} />
         </FormField>
+
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
+          <FormField label="Password (PasswordInput)">
+            <PasswordInput
+              value={pw}
+              onChange={(e) => setPw(e.target.value)}
+              showStrength
+            />
+          </FormField>
+          <FormField label="Schedule time (replaces &lt;input type=time&gt;)">
+            <TimePicker value={time} onChange={setTime} />
+          </FormField>
+          <FormField label="Token color (replaces &lt;input type=color&gt;)">
+            <ColorPicker value={color} onChange={setColor} />
+          </FormField>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
+          <FormField label="Tags (TagInput)">
+            <TagInput values={tags} onValuesChange={setTags} />
+          </FormField>
+          <FormField label="Toggle &amp; ToggleGroup">
+            <div className="flex flex-wrap items-center gap-2">
+              <Toggle
+                pressed={pinned}
+                onPressedChange={setPinned}
+                variant="outline"
+              >
+                Pinned
+              </Toggle>
+              <ToggleGroup
+                value={align}
+                onValueChange={setAlign}
+                options={[
+                  { value: "left", label: "Left" },
+                  { value: "center", label: "Center" },
+                  { value: "right", label: "Right" },
+                ]}
+              />
+            </div>
+          </FormField>
+        </div>
 
         <div className="flex flex-wrap items-center gap-6 pt-1">
           <Checkbox

@@ -13,7 +13,7 @@ async function signInAdmin(app: ReturnType<typeof createApp>) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      email: "admin@strut.dev",
+      email: "platform.admin@strut.dev",
       password: "Admin123!",
     }),
   });
@@ -51,7 +51,7 @@ describe("@strut/api enterprise modules", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: "member@strut.dev",
+        email: "dimas.hartono@acme.local",
         password: "Member123!",
       }),
     });
@@ -105,7 +105,7 @@ describe("@strut/api enterprise modules", () => {
     const app = makeTestApp();
     const cookie = await signInAdmin(app);
 
-    const testRes = await app.request("/api/webhooks/wh_01/test", {
+    const testRes = await app.request("/api/webhooks/wh_acme_01/test", {
       method: "POST",
       headers: { cookie },
     });
@@ -144,7 +144,7 @@ describe("@strut/api enterprise modules", () => {
       method: "POST",
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({
-        userId: "usr_admin",
+        userId: "usr_platform_admin",
         permission: "approvals:decide",
       }),
     });
@@ -156,7 +156,7 @@ describe("@strut/api enterprise modules", () => {
       method: "POST",
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({
-        userId: "usr_member",
+        userId: "usr_acme_ops",
         permission: "rbac:manage",
       }),
     });
@@ -171,17 +171,22 @@ describe("@strut/api enterprise modules", () => {
     });
     expect(badSim.status).toBe(400);
 
-    const wsRecs = await app.request(
-      "/api/records?workspaceId=ws_apac&pageSize=10",
-      {
-        headers: { cookie },
-      },
-    );
+    const swNova = await app.request("/api/workspaces/switch", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ workspaceId: "ws_nova" }),
+    });
+    expect(swNova.status).toBe(200);
+
+    const wsRecs = await app.request("/api/records?pageSize=10", {
+      headers: { cookie },
+    });
     expect(wsRecs.status).toBe(200);
     const wsBody = (await wsRecs.json()) as {
       items: { workspaceId: string }[];
     };
-    expect(wsBody.items.every((r) => r.workspaceId === "ws_apac")).toBe(true);
+    expect(wsBody.items.length).toBeGreaterThan(0);
+    expect(wsBody.items.every((r) => r.workspaceId === "ws_nova")).toBe(true);
 
     const meRes = await app.request("/api/me", { headers: { cookie } });
     expect(meRes.headers.get("cache-control")).toBe("no-store");

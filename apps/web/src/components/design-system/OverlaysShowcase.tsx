@@ -1,4 +1,4 @@
-import { FileText, Gear, TrashBin } from "@gravity-ui/icons";
+import { FileText, Gear, Layers, TrashBin } from "@gravity-ui/icons";
 import {
   AlertDialog,
   Badge,
@@ -8,13 +8,18 @@ import {
   CommandPalette,
   ContextMenu,
   Dialog,
+  Drawer,
+  type DrawerSide,
   DropdownMenu,
   FormField,
   HoverCard,
   Input,
+  Modal,
   Popover,
   ScrollArea,
+  SegmentedControl,
   Sheet,
+  SquircleIcon,
   Tooltip,
   useToast,
 } from "@strut/ui-web";
@@ -26,11 +31,20 @@ export function OverlaysShowcase() {
   const [alertOpen, setAlertOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerSide, setDrawerSide] = useState<DrawerSide>("bottom");
 
   return (
     <Card>
       <CardContent className="space-y-5 p-5">
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" onClick={() => setModalOpen(true)}>
+            Modal
+          </Button>
+          <Button variant="accent" onClick={() => setDrawerOpen(true)}>
+            Drawer ({drawerSide})
+          </Button>
           <Button variant="secondary" onClick={() => setDialogOpen(true)}>
             Dialog
           </Button>
@@ -92,6 +106,16 @@ export function OverlaysShowcase() {
           <Tooltip content="Precision tooltip">
             <Button variant="ghost">Tooltip</Button>
           </Tooltip>
+          <SegmentedControl
+            value={drawerSide}
+            onChange={setDrawerSide}
+            options={[
+              { value: "bottom", label: "Bottom" },
+              { value: "left", label: "Left" },
+              { value: "right", label: "Right" },
+              { value: "top", label: "Top" },
+            ]}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -136,7 +160,7 @@ export function OverlaysShowcase() {
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
           <ContextMenu
             items={[
               {
@@ -219,6 +243,47 @@ export function OverlaysShowcase() {
           <Input id="ds-sheet-input" placeholder="Focus me to verify 0 clip" />
         </FormField>
       </Sheet>
+
+      <Modal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        title="Liquid Glass Modal"
+        description="Centered modal with icon badge and glass surface."
+        glass
+        icon={
+          <SquircleIcon tone="indigo" size="sm">
+            <Layers className="h-3.5 w-3.5" />
+          </SquircleIcon>
+        }
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              Close
+            </Button>
+            <Button onClick={() => setModalOpen(false)}>Confirm</Button>
+          </>
+        }
+      >
+        <p className="text-body text-text-secondary">
+          Supports sm, md, lg, xl, and fullscreen sizes with LazyMotion spring
+          entrance.
+        </p>
+      </Modal>
+
+      <Drawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        side={drawerSide}
+        glass
+        title={`Drawer (${drawerSide})`}
+        description="Multi-directional slide drawer with tactile drag handle."
+        footer={<Button onClick={() => setDrawerOpen(false)}>Done</Button>}
+      >
+        <p className="text-body text-text-secondary">
+          Switch between Bottom, Left, Right, and Top sides from the segmented
+          control.
+        </p>
+      </Drawer>
 
       <CommandPalette
         open={paletteOpen}

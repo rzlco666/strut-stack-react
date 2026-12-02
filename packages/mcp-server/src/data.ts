@@ -1,6 +1,41 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+function stripControlChars(input: string): string {
+  let out = "";
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    if (code === 27 && input[i + 1] === "[") {
+      i += 2;
+      while (i < input.length) {
+        const c = input.charCodeAt(i);
+        if (c >= 64 && c <= 126) break;
+        i++;
+      }
+      continue;
+    }
+    if (
+      code === 9 ||
+      code === 10 ||
+      code === 13 ||
+      (code >= 32 && code !== 127 && (code < 128 || code > 159))
+    ) {
+      out += input[i] ?? "";
+    }
+  }
+  return out;
+}
+
+export function sanitizeToolText(text: string, maxBytes = 65_536): string {
+  const clean = stripControlChars(text);
+  const totalBytes = Buffer.byteLength(clean, "utf8");
+  if (totalBytes <= maxBytes) return clean;
+  const sliced = Buffer.from(clean, "utf8")
+    .subarray(0, maxBytes)
+    .toString("utf8");
+  return `${sliced}\n[truncated: original ${totalBytes} bytes]`;
+}
+
 const RESERVED_SLUGS = [
   "records",
   "users",
@@ -18,11 +53,33 @@ const RESERVED_SLUGS = [
 export function readDesignGuidelines(root: string) {
   const agentsPath = path.join(root, "AGENTS.md");
   const agentsMd = existsSync(agentsPath)
-    ? readFileSync(agentsPath, "utf8")
+    ? sanitizeToolText(readFileSync(agentsPath, "utf8"))
     : null;
   return {
     design:
-      "Apple Glass craft, semantic CSS tokens only (0 hardcoded hex), concentric outer/padding/inner radii",
+      "Hybrid Solid Tactile content + opt-in Liquid Glass Optics on floating chrome only; semantic --strut-* OKLCH tokens only (0 hardcoded hex), concentric outer/padding/inner radii",
+    layersArchitecture: [
+      "Layer 1: Foundations (OKLCH ramps, concentric radii, springs)",
+      "Layer 2: Theme Presets (strut, flexoki, stone, pastel, monochrome)",
+      "Layer 3: Semantic Tokens (--strut-surface, --strut-accent, --strut-text-*)",
+      "Layer 4: Surface & Optics Layers (tactile-card vs glass-sidebar / LiquidGlass)",
+    ],
+    antiSlopRules: [
+      "Never use raw #FFFFFF, #000000, or uncalibrated AI purple-blue gradients",
+      "Max 2 font families per view; Sentence case on all UI copy",
+      "Solid Tactile surfaces for data tables/forms; Liquid Glass strictly on floating chrome",
+    ],
+    nativeReplacementPolicy: {
+      "<select>": "Select or Combobox",
+      "<input type='time'>": "TimePicker",
+      "<input type='color'>": "ColorPicker (OKLCH, zero hex)",
+      "<input type='password'>": "PasswordInput",
+      "<details> / <summary>": "Collapsible",
+      "<meter>": "Meter",
+      "<progress>": "ProgressBar",
+      "<dialog>": "Modal, Dialog, or Drawer",
+      "native spinner": "Spinner or DotMatrixLoader",
+    },
     motion:
       "80% CSS transitions / 20% LazyMotion strict (m.* only, never full motion.*), reducedMotion=user",
     architecture:
@@ -41,30 +98,62 @@ export function readTokens(root: string, includeValues: boolean) {
   const semanticVars = Array.from(
     new Set(Array.from(css.matchAll(/--strut-[a-z0-9-]+/g)).map((m) => m[0])),
   );
-  const accents = ["blue", "graphite", "indigo", "emerald", "orange"];
+  const themePresets = ["strut", "flexoki", "stone", "pastel", "monochrome"];
+  const accents = [
+    "indigo",
+    "blue",
+    "emerald",
+    "orange",
+    "graphite",
+    "coral",
+    "sage",
+    "amber",
+    "lavender",
+    "sky",
+    "rose",
+  ];
+  const glassModes = ["solid", "subtle", "liquid", "spatial"];
+  const radiusScales = ["sharp", "crisp", "rounded", "pill"];
+  const densityScales = ["compact", "comfortable", "spacious"];
+  const fontPairings = ["geist", "editorial", "geometric", "technical"];
   const radiusVars = ["--radius-outer", "--radius-padding", "--radius-inner"];
   const springPresets = ["snappy", "fluid", "gentle"];
 
   if (!includeValues) {
-    return { semanticVars, accents, radiusVars, springPresets };
+    return {
+      semanticVars,
+      themePresets,
+      accents,
+      glassModes,
+      radiusScales,
+      densityScales,
+      fontPairings,
+      radiusVars,
+      springPresets,
+    };
   }
   return {
     semanticVars,
+    themePresets,
     accents,
+    glassModes,
+    radiusScales,
+    densityScales,
+    fontPairings,
     radiusVars,
     springPresets,
-    tokensCss: css,
-    colorsTs: readFileSync(
-      path.join(root, "packages/tokens/src/colors.ts"),
-      "utf8",
+    tokensCss: sanitizeToolText(css),
+    colorsTs: sanitizeToolText(
+      readFileSync(path.join(root, "packages/tokens/src/colors.ts"), "utf8"),
     ),
-    radiiTs: readFileSync(
-      path.join(root, "packages/tokens/src/radii.ts"),
-      "utf8",
+    presetsTs: sanitizeToolText(
+      readFileSync(path.join(root, "packages/tokens/src/presets.ts"), "utf8"),
     ),
-    springsTs: readFileSync(
-      path.join(root, "packages/tokens/src/springs.ts"),
-      "utf8",
+    radiiTs: sanitizeToolText(
+      readFileSync(path.join(root, "packages/tokens/src/radii.ts"), "utf8"),
+    ),
+    springsTs: sanitizeToolText(
+      readFileSync(path.join(root, "packages/tokens/src/springs.ts"), "utf8"),
     ),
   };
 }

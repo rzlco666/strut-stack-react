@@ -49,6 +49,7 @@ import type {
   WebhookDeliveryItem,
   WebhookEndpointItem,
   WorkspaceItem,
+  WorkspaceMembershipSummary,
 } from "../schemas";
 
 export interface StrutMeResponse {
@@ -57,9 +58,12 @@ export interface StrutMeResponse {
     name: string;
     email: string;
     status: UserStatus;
+    isPlatformAdmin: boolean;
     department?: string | null;
     jobTitle?: string | null;
   };
+  activeWorkspace: WorkspaceMembershipSummary;
+  workspaces: WorkspaceMembershipSummary[];
   roles: { id: string; slug: string; name: string }[];
   groups: { id: string; name: string }[];
   permissions: string[];
@@ -88,6 +92,7 @@ export interface StrutApiClient {
   assignUserRoles(id: string, roleIds: string[]): Promise<UserSummary>;
   assignUserGroups(id: string, groupIds: string[]): Promise<UserSummary>;
   resetUserPassword(id: string, newPassword: string): Promise<void>;
+  removeUserMembership(id: string): Promise<void>;
   listGroups(opts?: RequestOpts): Promise<GroupDto[]>;
   createGroup(input: CreateGroupInput): Promise<GroupDto>;
   updateGroup(id: string, input: UpdateGroupInput): Promise<GroupDto>;
@@ -141,6 +146,7 @@ export interface StrutApiClient {
     input: UpdateNotificationPrefsInput,
   ): Promise<NotificationPrefs>;
   listWorkspaces(opts?: RequestOpts): Promise<WorkspaceItem[]>;
+  switchWorkspace(workspaceId: string): Promise<StrutMeResponse>;
   createWorkspace(input: CreateWorkspaceInput): Promise<WorkspaceItem>;
   updateWorkspace(
     id: string,

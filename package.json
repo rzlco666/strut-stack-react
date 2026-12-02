@@ -14,6 +14,8 @@
     "format": "biome check --write .",
     "test": "bun test",
     "check:hex": "bun run scripts/check-hex.ts",
+    "check:security": "bun run scripts/check-security.ts",
+    "check:all": "bun run lint && bun run typecheck && bun run check:hex && bun run check:security && bun test && bun run mcp:test && bun run build",
     "gen:crud": "bun run scripts/gen-crud.ts",
     "mcp:test": "bun run --filter @strut/mcp-server test",
     "db:push": "bun --filter @strut/db db:push",

@@ -20,7 +20,7 @@ export function createTranslator(locale: Locale) {
     key: TranslationKey,
     params?: Record<string, string | number>,
   ): string {
-    let text = dict[key] ?? en[key];
+    let text = dict[key] ?? en[key] ?? key;
     if (!params) return text;
     for (const [k, v] of Object.entries(params)) {
       text = text.replaceAll(`{${k}}`, String(v));

@@ -1,24 +1,25 @@
-import { type NotificationItem, ok, type Result } from "@strut/core";
-import type { DbError } from "../../../lib/domain-error";
+import { type NotificationItem, ok } from "@strut/core";
 import type { MemoryStore } from "../../../shared/memory-store";
 import type { NotificationsRepository } from "../domain/notifications.port";
 
 export class MemoryNotificationsRepository implements NotificationsRepository {
   constructor(private readonly store: MemoryStore) {}
 
-  async listByUser(
-    userId: string,
-  ): Promise<Result<NotificationItem[], DbError>> {
-    return ok(
-      this.store.notifications.filter((n) => n.userId === userId).slice(0, 50),
-    );
+  async listByUser(workspaceId: string, userId: string) {
+    const items = this.store.notifications
+      .filter((n) => n.workspaceId === workspaceId && n.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 50);
+    return ok(items);
   }
 
   async create(
+    workspaceId: string,
     input: Omit<NotificationItem, "id" | "readAt" | "createdAt">,
-  ): Promise<Result<void, DbError>> {
-    this.store.notifications.unshift({
+  ) {
+    this.store.notifications.push({
       id: `ntf_${crypto.randomUUID().slice(0, 8)}`,
+      workspaceId,
       ...input,
       readAt: null,
       createdAt: new Date().toISOString(),
@@ -26,25 +27,29 @@ export class MemoryNotificationsRepository implements NotificationsRepository {
     return ok(undefined);
   }
 
-  async markRead(userId: string, id: string): Promise<Result<void, DbError>> {
-    const n = this.store.notifications.find(
-      (x) => x.id === id && x.userId === userId,
+  async markRead(workspaceId: string, userId: string, id: string) {
+    const item = this.store.notifications.find(
+      (n) =>
+        n.workspaceId === workspaceId && n.id === id && n.userId === userId,
     );
-    if (n) n.readAt = new Date().toISOString();
+    if (item && !item.readAt) item.readAt = new Date().toISOString();
     return ok(undefined);
   }
 
-  async markAllRead(userId: string): Promise<Result<void, DbError>> {
+  async markAllRead(workspaceId: string, userId: string) {
     const now = new Date().toISOString();
     for (const n of this.store.notifications) {
-      if (n.userId === userId && !n.readAt) n.readAt = now;
+      if (n.workspaceId === workspaceId && n.userId === userId && !n.readAt) {
+        n.readAt = now;
+      }
     }
     return ok(undefined);
   }
 
-  async clearRead(userId: string): Promise<Result<void, DbError>> {
+  async clearRead(workspaceId: string, userId: string) {
     this.store.notifications = this.store.notifications.filter(
-      (n) => n.userId !== userId || !n.readAt,
+      (n) =>
+        !(n.workspaceId === workspaceId && n.userId === userId && n.readAt),
     );
     return ok(undefined);
   }

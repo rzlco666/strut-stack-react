@@ -9,11 +9,16 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { tenantRlsPolicy } from "./rls";
+import { workspaces } from "./workspaces";
 
 export const auditLogs = pgTable(
   "audit_logs",
   {
     id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     actorId: text("actor_id"),
     actorEmail: text("actor_email"),
     action: text("action").notNull(),
@@ -30,36 +35,46 @@ export const auditLogs = pgTable(
       .defaultNow(),
   },
   (t) => [
-    index("audit_created_idx").on(t.createdAt),
-    index("audit_resource_idx").on(t.resource),
-    index("audit_actor_idx").on(t.actorId),
-    index("audit_severity_idx").on(t.severity),
+    index("audit_ws_created_idx").on(t.workspaceId, t.createdAt),
+    index("audit_ws_resource_idx").on(t.workspaceId, t.resource),
+    index("audit_ws_actor_idx").on(t.workspaceId, t.actorId),
+    index("audit_ws_severity_idx").on(t.workspaceId, t.severity),
+    tenantRlsPolicy("audit_logs", t.workspaceId),
   ],
-);
+).enableRLS();
 
-export const appSettings = pgTable("app_settings", {
-  id: text("id").primaryKey(),
-  appName: text("app_name").notNull(),
-  tagline: text("tagline").notNull(),
-  supportEmail: text("support_email").notNull().default("ops@strut.dev"),
-  glassIntensity: text("glass_intensity")
-    .$type<AppSettings["glassIntensity"]>()
-    .notNull()
-    .default("liquid"),
-  allowPublicSignUp: boolean("allow_public_sign_up").notNull().default(true),
-  defaultSignupRoleId: text("default_signup_role_id").notNull(),
-  minPasswordLength: integer("min_password_length").notNull().default(8),
-  sessionTtlHours: integer("session_ttl_hours").notNull().default(168),
-  maintenanceMode: boolean("maintenance_mode").notNull().default(false),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const appSettings = pgTable(
+  "app_settings",
+  {
+    id: text("id")
+      .primaryKey()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    appName: text("app_name").notNull(),
+    tagline: text("tagline").notNull(),
+    supportEmail: text("support_email").notNull().default("ops@strut.dev"),
+    glassIntensity: text("glass_intensity")
+      .$type<AppSettings["glassIntensity"]>()
+      .notNull()
+      .default("liquid"),
+    allowPublicSignUp: boolean("allow_public_sign_up").notNull().default(true),
+    defaultSignupRoleId: text("default_signup_role_id").notNull(),
+    minPasswordLength: integer("min_password_length").notNull().default(8),
+    sessionTtlHours: integer("session_ttl_hours").notNull().default(168),
+    maintenanceMode: boolean("maintenance_mode").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [tenantRlsPolicy("app_settings", t.id)],
+).enableRLS();
 
 export const apiKeys = pgTable(
   "api_keys",
   {
     id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     prefix: text("prefix").notNull(),
     keyHash: text("key_hash").notNull(),
@@ -71,8 +86,11 @@ export const apiKeys = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("api_keys_created_idx").on(t.createdAt)],
-);
+  (t) => [
+    index("api_keys_ws_created_idx").on(t.workspaceId, t.createdAt),
+    tenantRlsPolicy("api_keys", t.workspaceId),
+  ],
+).enableRLS();
 
 export const notificationPrefs = pgTable("notification_prefs", {
   userId: text("user_id")
@@ -91,6 +109,9 @@ export const notifications = pgTable(
   "notifications",
   {
     id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -105,5 +126,12 @@ export const notifications = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("notifications_user_created_idx").on(t.userId, t.createdAt)],
-);
+  (t) => [
+    index("notifications_ws_user_created_idx").on(
+      t.workspaceId,
+      t.userId,
+      t.createdAt,
+    ),
+    tenantRlsPolicy("notifications", t.workspaceId),
+  ],
+).enableRLS();

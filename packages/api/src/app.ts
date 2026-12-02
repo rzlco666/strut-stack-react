@@ -13,6 +13,8 @@ import {
 import { type ApiEnv, parseEnv } from "./lib/env";
 import { handleApiError } from "./lib/errors";
 import { createCorsMiddleware, createCsrfOriginGuard } from "./lib/middleware";
+import { respondError } from "./lib/respond";
+import { tenantContextMiddleware } from "./lib/tenant-context";
 import { AnalyticsService } from "./modules/analytics/application/analytics.service";
 import { DrizzleAnalyticsRepository } from "./modules/analytics/infrastructure/analytics.drizzle";
 import { MemoryAnalyticsRepository } from "./modules/analytics/infrastructure/analytics.memory";
@@ -73,7 +75,15 @@ export interface AppDeps {
 function meResponse(c: Context<AuthEnv>) {
   const u = c.get("authUser");
   return c.json({
-    user: { id: u.id, name: u.name, email: u.email, status: u.status },
+    user: {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      status: u.status,
+      isPlatformAdmin: u.isPlatformAdmin,
+    },
+    activeWorkspace: u.activeWorkspace,
+    workspaces: u.workspaces,
     roles: u.roles,
     groups: u.groups,
     permissions: u.permissions,
@@ -100,10 +110,8 @@ function resolveEnv(deps: AppDeps): ApiEnv {
 
 export function createApp(deps: AppDeps = {}) {
   const env = resolveEnv(deps);
-  const db =
-    env.USE_MEMORY_REPO || !env.DATABASE_URL
-      ? null
-      : createDb(env.DATABASE_URL);
+  const dbUrl = env.DATABASE_APP_URL ?? env.DATABASE_URL;
+  const db = env.USE_MEMORY_REPO || !dbUrl ? null : createDb(dbUrl);
   let memCache = deps.store ?? null;
   const getMem = () => {
     memCache ??= new MemoryStore();
@@ -192,14 +200,22 @@ export function createApp(deps: AppDeps = {}) {
       : new MemoryAnalyticsRepository(getMem()),
   );
 
-  const requireAuth = createRequireAuth(
+  const authResolver =
     betterAuth && db
-      ? (c) => resolveDbUser(db, betterAuth, c)
-      : createMemoryAuthResolver(getMem()),
-  );
+      ? (c: Context) => resolveDbUser(db, betterAuth, c)
+      : createMemoryAuthResolver(getMem());
+  const requireAuth = createRequireAuth(authResolver);
+
+  const resolveMeAfterSwitch = async (c: Context<AuthEnv>) => {
+    const res = await authResolver(c);
+    if (!res.ok) return respondError(c, res.error);
+    c.set("authUser", res.data);
+    return meResponse(c);
+  };
 
   const api = new Hono<AuthEnv>()
     .use("*", requireAuth)
+    .use("*", tenantContextMiddleware())
     .use("*", async (c, next) => {
       await next();
       c.header("Cache-Control", "no-store");
@@ -212,7 +228,10 @@ export function createApp(deps: AppDeps = {}) {
     .route("/audit", createAuditRoutes(auditService))
     .route("/settings", createSettingsRoutes(settingsService))
     .route("/notifications", createNotificationsRoutes(notifService))
-    .route("/workspaces", createWorkspacesRoutes(workspacesService))
+    .route(
+      "/workspaces",
+      createWorkspacesRoutes(workspacesService, resolveMeAfterSwitch),
+    )
     .route("/approvals", createApprovalsRoutes(approvalsService))
     .route("/webhooks", createWebhooksRoutes(webhooksService))
     .route("/analytics", createAnalyticsRoutes(analyticsService));
@@ -246,16 +265,13 @@ export function createApp(deps: AppDeps = {}) {
       c.json({ status: "ok", timestamp: new Date().toISOString() }),
     )
     .get("/api/settings/public", async (c) => {
-      const res = await settingsService.get();
-      if (!res.ok) return c.json({ error: res.error }, 503);
-      const s = res.data;
       c.header("Cache-Control", "public, max-age=30");
       return c.json({
-        appName: s.appName,
-        tagline: s.tagline,
-        allowPublicSignUp: s.allowPublicSignUp,
-        glassIntensity: s.glassIntensity,
-        maintenanceMode: s.maintenanceMode,
+        appName: "Strut Stack",
+        tagline: "Multi-tenant enterprise admin stack",
+        allowPublicSignUp: true,
+        glassIntensity: "liquid",
+        maintenanceMode: false,
       });
     })
     .get("/api/auth/me", requireAuth, (c) => {

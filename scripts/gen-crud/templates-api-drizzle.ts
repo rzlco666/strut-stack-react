@@ -26,7 +26,7 @@ export function renderApiDrizzleRepo(spec: CrudSpec): string {
 
   const baseCond =
     textFields.length > 0
-      ? `const baseConds = [];\n    if (query.search) {\n      const pat = \`%\${query.search}%\`;\n      baseConds.push(or(${textFields.map((f) => `ilike(${camel}.${f.name}, pat)`).join(", ")}));\n    }\n    const baseWhere = baseConds.length > 0 ? and(...baseConds) : undefined;`
+      ? `const baseConds = [];\n    if (query.search) {\n      const pat = \`%\${escapeLike(query.search)}%\`;\n      baseConds.push(or(${textFields.map((f) => `ilike(${camel}.${f.name}, pat)`).join(", ")}));\n    }\n    const baseWhere = baseConds.length > 0 ? and(...baseConds) : undefined;`
       : "const baseWhere = undefined;";
 
   const enumConds = enumFields
@@ -36,11 +36,10 @@ export function renderApiDrizzleRepo(spec: CrudSpec): string {
     )
     .join("\n");
 
-  const facetVars = enumFields.map((f) => `${f.name}Rows`).join(", ");
   const facetQueries = enumFields
     .map(
       (f) =>
-        `      this.db.select({ key: ${camel}.${f.name}, count: sql<number>\`count(*)::int\` }).from(${camel}).where(baseWhere).groupBy(${camel}.${f.name}),`,
+        `    const ${f.name}Rows = await tx.select({ key: ${camel}.${f.name}, count: sql<number>\`count(*)::int\` }).from(${camel}).where(facetWhere).groupBy(${camel}.${f.name});`,
     )
     .join("\n");
   const facetMap =
@@ -72,10 +71,10 @@ export function renderApiDrizzleRepo(spec: CrudSpec): string {
   ${pascal}Query,
   Update${pascal}Input,
 } from "@strut/core";
-import type { StrutDb } from "@strut/db";
+import { type StrutDb, withTenantDb } from "@strut/db";
 import { ${camel} } from "@strut/db/schema";
 import { ${Array.from(drizzleImports).sort().join(", ")} } from "drizzle-orm";
-import type { ${pascal}Repository } from "../domain/${s}.port";
+${textFields.length > 0 ? 'import { escapeLike } from "../../../lib/sql-helpers";\n' : ""}import type { ${pascal}Repository } from "../domain/${s}.port";
 
 function toDto(r: typeof ${camel}.$inferSelect): ${pascal} {
   return {
@@ -89,11 +88,12 @@ ${dtoFields}
 export class Drizzle${pascal}Repository implements ${pascal}Repository {
   constructor(private readonly db: StrutDb) {}
 
-  async list(query: ${pascal}Query): Promise<${pascal}ListResponse> {
+  async list(workspaceId: string, query: ${pascal}Query): Promise<${pascal}ListResponse> {
+    return withTenantDb(this.db, workspaceId, async (tx) => {
     ${baseCond}
-    const conds = baseWhere ? [baseWhere] : [];
+    const conds = [eq(${camel}.workspaceId, workspaceId), ...(baseWhere ? [baseWhere] : [])];
 ${enumConds}
-    const where = conds.length > 0 ? ${drizzleImports.has("and") ? "and(...conds)" : "conds[0]"} : undefined;
+    const where = and(...conds);
     const orderBy = query.sort.map((spec) => {
       const [f = "createdAt", dir = "desc"] = spec.split(".");
       switch (f) {
@@ -101,11 +101,10 @@ ${sortCases}
         default: return dir === "asc" ? asc(${camel}.createdAt) : desc(${camel}.createdAt);
       }
     });
-    const [rows, countRows${facetVars ? `, ${facetVars}` : ""}] = await Promise.all([
-      this.db.select().from(${camel}).where(where).orderBy(...orderBy).limit(query.pageSize).offset((query.page - 1) * query.pageSize),
-      this.db.select({ total: sql<number>\`count(*)::int\` }).from(${camel}).where(where),
+    const facetWhere = baseWhere ? and(eq(${camel}.workspaceId, workspaceId), baseWhere) : eq(${camel}.workspaceId, workspaceId);
+    const rows = await tx.select().from(${camel}).where(where).orderBy(...orderBy).limit(query.pageSize).offset((query.page - 1) * query.pageSize);
+    const countRows = await tx.select({ total: sql<number>\`count(*)::int\` }).from(${camel}).where(where);
 ${facetQueries}
-    ]);
     const total = countRows[0]?.total ?? 0;
     return {
       items: rows.map(toDto),
@@ -115,27 +114,39 @@ ${facetQueries}
       pageCount: Math.max(1, Math.ceil(total / query.pageSize)),
       facets: ${facetMap},
     };
+    });
   }
 
-  async create(input: Create${pascal}Input): Promise<${pascal}> {
-    const [row] = await this.db.insert(${camel}).values({ id: \`${s.slice(0, 3)}_\${crypto.randomUUID().slice(0, 8)}\`, ...input }).returning();
-    if (!row) throw new Error("Insert failed");
-    return toDto(row);
+  async create(workspaceId: string, input: Create${pascal}Input): Promise<${pascal}> {
+    return withTenantDb(this.db, workspaceId, async (tx) => {
+      const [row] = await tx.insert(${camel}).values({ id: \`${s.slice(0, 3)}_\${crypto.randomUUID().slice(0, 8)}\`, workspaceId, ...input }).returning();
+      if (!row) throw new Error("Insert failed");
+      return toDto(row);
+    });
   }
 
-  async update(id: string, input: Update${pascal}Input): Promise<${pascal} | null> {
-    const [row] = await this.db.update(${camel}).set({ ...input, updatedAt: new Date() }).where(eq(${camel}.id, id)).returning();
-    return row ? toDto(row) : null;
+  async update(workspaceId: string, id: string, input: Update${pascal}Input): Promise<${pascal} | null> {
+    return withTenantDb(this.db, workspaceId, async (tx) => {
+      const [row] = await tx.update(${camel}).set({
+${spec.fields.map((f) => `        ...(input.${f.name} !== undefined ? { ${f.name}: input.${f.name} } : {}),`).join("\n")}
+        updatedAt: new Date(),
+      }).where(and(eq(${camel}.workspaceId, workspaceId), eq(${camel}.id, id))).returning();
+      return row ? toDto(row) : null;
+    });
   }
 
-  async remove(id: string): Promise<boolean> {
-    const del = await this.db.delete(${camel}).where(eq(${camel}.id, id)).returning({ id: ${camel}.id });
-    return del.length > 0;
+  async remove(workspaceId: string, id: string): Promise<boolean> {
+    return withTenantDb(this.db, workspaceId, async (tx) => {
+      const del = await tx.delete(${camel}).where(and(eq(${camel}.workspaceId, workspaceId), eq(${camel}.id, id))).returning({ id: ${camel}.id });
+      return del.length > 0;
+    });
   }
 
-  async bulk(input: Bulk${pascal}ActionInput): Promise<number> {
-    const del = await this.db.delete(${camel}).where(inArray(${camel}.id, input.ids)).returning({ id: ${camel}.id });
-    return del.length;
+  async bulk(workspaceId: string, input: Bulk${pascal}ActionInput): Promise<number> {
+    return withTenantDb(this.db, workspaceId, async (tx) => {
+      const del = await tx.delete(${camel}).where(and(eq(${camel}.workspaceId, workspaceId), inArray(${camel}.id, input.ids))).returning({ id: ${camel}.id });
+      return del.length;
+    });
   }
 }
 `;

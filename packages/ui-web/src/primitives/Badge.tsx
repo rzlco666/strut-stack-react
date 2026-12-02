@@ -39,14 +39,16 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center gap-1.5 rounded-full border px-2.5 text-meta font-medium",
+        "inline-flex min-h-5 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-meta font-medium leading-none",
         toneStyles[tone],
         className,
       )}
       {...props}
     >
       {dot ? (
-        <span className={cn("h-1.5 w-1.5 rounded-full", dotStyles[tone])} />
+        <span
+          className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dotStyles[tone])}
+        />
       ) : null}
       {children}
     </span>

@@ -6,6 +6,7 @@ import {
   formatCurrencyUSD,
   hasPermission,
   id,
+  isTranslationKey,
   PREFERENCE_KEYS,
   RecordsQuerySchema,
   resolveEffectivePermissions,
@@ -69,7 +70,36 @@ describe("@strut/core", () => {
     expect(store.getState().theme).toBe("dark");
     store.getState().setTheme("dark");
     store.getState().setLocale("id");
+    store.getState().setPreset("flexoki");
+    store.getState().setSidebarVariant("inset");
     expect(mem.get(PREFERENCE_KEYS.theme)).toBe("dark");
     expect(mem.get(PREFERENCE_KEYS.locale)).toBe("id");
+    expect(store.getState().preset).toBe("flexoki");
+    expect(store.getState().sidebarVariant).toBe("inset");
+    store.getState().applyPreferencesSnapshot({
+      preset: "stone",
+      radius: "invalid-value",
+      refraction: false,
+    });
+    expect(store.getState().preset).toBe("stone");
+    expect(store.getState().radius).toBe("crisp");
+    expect(store.getState().refraction).toBe(false);
+    store.getState().resetPreferences();
+    expect(store.getState().preset).toBe("strut");
+  });
+
+  test("translator handles bulkComplete and unknown keys safely", () => {
+    const tEn = createTranslator("en");
+    const tId = createTranslator("id");
+    expect(
+      tEn("notifications.bulkComplete", { action: "delete", count: 1 }),
+    ).toBe("Bulk delete completed (1 records)");
+    expect(
+      tId("notifications.bulkComplete", { action: "delete", count: 1 }),
+    ).toBe("Aksi massal delete selesai (1 rekaman)");
+    expect(isTranslationKey("notifications.unknown")).toBe(false);
+    expect(
+      Reflect.apply(tEn, undefined, ["notifications.unknown", { count: 1 }]),
+    ).toBe("notifications.unknown");
   });
 });

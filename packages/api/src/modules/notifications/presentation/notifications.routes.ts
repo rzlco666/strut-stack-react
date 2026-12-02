@@ -6,11 +6,17 @@ import type { NotificationsService } from "../application/notifications.service"
 export function createNotificationsRoutes(service: NotificationsService) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("notifications:read"), async (c) => {
-      return respondResult(c, await service.listByUser(c.get("authUser").id));
+      const u = c.get("authUser");
+      return respondResult(
+        c,
+        await service.listByUser(u.activeWorkspaceId, u.id),
+      );
     })
     .post("/:id/read", requirePermission("notifications:manage"), async (c) => {
+      const u = c.get("authUser");
       const res = await service.markRead(
-        c.get("authUser").id,
+        u.activeWorkspaceId,
+        u.id,
         c.req.param("id"),
       );
       return respondResult(
@@ -19,14 +25,16 @@ export function createNotificationsRoutes(service: NotificationsService) {
       );
     })
     .post("/read-all", requirePermission("notifications:manage"), async (c) => {
-      const res = await service.markAllRead(c.get("authUser").id);
+      const u = c.get("authUser");
+      const res = await service.markAllRead(u.activeWorkspaceId, u.id);
       return respondResult(
         c,
         res.ok ? { ok: true, data: { success: true } } : res,
       );
     })
     .delete("/read", requirePermission("notifications:manage"), async (c) => {
-      const res = await service.clearRead(c.get("authUser").id);
+      const u = c.get("authUser");
+      const res = await service.clearRead(u.activeWorkspaceId, u.id);
       return respondResult(
         c,
         res.ok ? { ok: true, data: { success: true } } : res,

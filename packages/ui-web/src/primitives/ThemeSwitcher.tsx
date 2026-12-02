@@ -10,7 +10,7 @@ import { cn } from "../foundation/cn";
 
 export interface ThemeSwitcherProps {
   value: ThemeMode;
-  onChange: (theme: ThemeMode) => void;
+  onChange: (theme: ThemeMode, origin?: { x: number; y: number }) => void;
   className?: string;
 }
 
@@ -40,7 +40,7 @@ export function ThemeSwitcher({
             key={m.value}
             type="button"
             aria-label={m.label}
-            onClick={() => onChange(m.value)}
+            onClick={(e) => onChange(m.value, { x: e.clientX, y: e.clientY })}
             className={cn(
               "rounded-control p-1.5 transition-colors",
               active
@@ -68,7 +68,12 @@ export function AccentPicker({
   className,
 }: AccentPickerProps) {
   return (
-    <div className={cn("inline-flex items-center gap-2.5", className)}>
+    <div
+      className={cn(
+        "inline-flex flex-wrap items-center gap-2 p-0.5",
+        className,
+      )}
+    >
       {ACCENTS.map((acc) => {
         const active = value === acc;
         return (

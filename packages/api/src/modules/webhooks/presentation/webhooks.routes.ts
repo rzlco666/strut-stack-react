@@ -8,7 +8,7 @@ import type { WebhooksService } from "../application/webhooks.service";
 export function createWebhooksRoutes(service: WebhooksService) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("webhooks:read"), async (c) =>
-      respondResult(c, await service.list(c.req.query("workspaceId"))),
+      respondResult(c, await service.list(c.get("authUser").activeWorkspaceId)),
     )
     .post(
       "/",
@@ -28,26 +28,51 @@ export function createWebhooksRoutes(service: WebhooksService) {
       async (c) =>
         respondResult(
           c,
-          await service.update(c.req.param("id"), c.req.valid("json")),
+          await service.update(
+            c.get("authUser").activeWorkspaceId,
+            c.req.param("id"),
+            c.req.valid("json"),
+          ),
         ),
     )
-    .delete("/:id", requirePermission("webhooks:manage"), async (c) => {
-      const res = await service.remove(c.req.param("id"));
-      return respondResult(c, res.ok ? { ok: true, data: { ok: true } } : res);
-    })
+    .delete("/:id", requirePermission("webhooks:manage"), async (c) =>
+      respondResult(
+        c,
+        await service.remove(
+          c.get("authUser").activeWorkspaceId,
+          c.req.param("id"),
+        ),
+      ),
+    )
     .post(
       "/:id/rotate-secret",
       requirePermission("webhooks:manage"),
       async (c) =>
-        respondResult(c, await service.rotateSecret(c.req.param("id"))),
+        respondResult(
+          c,
+          await service.rotateSecret(
+            c.get("authUser").activeWorkspaceId,
+            c.req.param("id"),
+          ),
+        ),
     )
     .get("/:id/deliveries", requirePermission("webhooks:read"), async (c) =>
-      respondResult(c, await service.listDeliveries(c.req.param("id"))),
+      respondResult(
+        c,
+        await service.listDeliveries(
+          c.get("authUser").activeWorkspaceId,
+          c.req.param("id"),
+        ),
+      ),
     )
     .post("/:id/test", requirePermission("webhooks:manage"), async (c) =>
       respondResult(
         c,
-        await service.sendTest(c.req.param("id"), c.req.raw.signal),
+        await service.sendTest(
+          c.get("authUser").activeWorkspaceId,
+          c.req.param("id"),
+          c.req.raw.signal,
+        ),
         201,
       ),
     )
@@ -57,7 +82,11 @@ export function createWebhooksRoutes(service: WebhooksService) {
       async (c) =>
         respondResult(
           c,
-          await service.replay(c.req.param("deliveryId"), c.req.raw.signal),
+          await service.replay(
+            c.get("authUser").activeWorkspaceId,
+            c.req.param("deliveryId"),
+            c.req.raw.signal,
+          ),
           201,
         ),
     );

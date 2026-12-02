@@ -17,7 +17,7 @@
     "zod": "^4.6.0"
   },
   "scripts": {
-    "dev": "bun --env-file=../../.env --watch src/server.ts",
+    "dev": "cd ../.. && bun --env-file=.env --watch packages/api/src/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   }

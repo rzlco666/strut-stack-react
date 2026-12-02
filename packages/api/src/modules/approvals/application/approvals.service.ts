@@ -23,20 +23,22 @@ export class ApprovalsService {
     private readonly notifications: NotificationDispatcher,
   ) {}
 
-  list(filters: { status?: string; workspaceId?: string }) {
-    return this.repo.list(filters);
+  list(workspaceId: string, filters: { status?: string }) {
+    return this.repo.list(workspaceId, filters);
   }
 
   async create(
     actor: AuthContextUser,
     input: CreateApprovalInput,
   ): Promise<Result<ApprovalItem, DomainError>> {
-    const res = await this.repo.create(input, {
+    const wsId = actor.activeWorkspaceId;
+    const res = await this.repo.create(wsId, input, {
       id: actor.id,
       name: actor.name,
     });
     if (!res.ok) return res;
     await this.audit.log({
+      workspaceId: wsId,
       actorId: actor.id,
       actorEmail: actor.email,
       action: "approvals.create",
@@ -53,7 +55,8 @@ export class ApprovalsService {
     id: string,
     input: DecideApprovalInput,
   ): Promise<Result<ApprovalItem, DomainError>> {
-    const foundRes = await this.repo.findById(id);
+    const wsId = actor.activeWorkspaceId;
+    const foundRes = await this.repo.findById(wsId, id);
     if (!foundRes.ok) return foundRes;
     const existing = foundRes.data;
     if (!existing) {
@@ -81,7 +84,7 @@ export class ApprovalsService {
         message: "Approval request has already been decided",
       });
     }
-    const decideRes = await this.repo.decide(id, input, actor.email);
+    const decideRes = await this.repo.decide(wsId, id, input, actor.email);
     if (!decideRes.ok) return decideRes;
     if (!decideRes.data) {
       return err({
@@ -91,6 +94,7 @@ export class ApprovalsService {
     }
     await Promise.all([
       this.audit.log({
+        workspaceId: wsId,
         actorId: actor.id,
         actorEmail: actor.email,
         action: `approvals.${input.decision}`,
@@ -106,6 +110,7 @@ export class ApprovalsService {
         },
       }),
       this.notifications.dispatch({
+        workspaceId: wsId,
         userId: existing.requesterId,
         titleKey: "approvals.title",
         bodyParams: { code: existing.code, decision: input.decision },

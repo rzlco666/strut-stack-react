@@ -5,18 +5,28 @@ import type {
   UserSummary,
   UsersQuery,
 } from "@strut/core";
-import type { StrutDb } from "@strut/db";
+import { type StrutDb, withSystemDb, withTenantDb } from "@strut/db";
 import {
   account,
-  groupRoles,
   groups,
   roles,
   session,
   userGroups,
   userRoles,
   user as userTable,
+  workspaceMembers,
+  workspaces,
 } from "@strut/db/schema";
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import { dbTry } from "../../../lib/domain-error";
 import { escapeLike } from "../../../lib/sql-helpers";
 import type { UsersRepository } from "../domain/users.port";
@@ -24,212 +34,551 @@ import type { UsersRepository } from "../domain/users.port";
 export class DrizzleUsersRepository implements UsersRepository {
   constructor(private readonly db: StrutDb) {}
 
-  private async hydrate(
-    rows: (typeof userTable.$inferSelect)[],
+  private async hydrateUsers(
+    dbOrTx: Parameters<Parameters<typeof withTenantDb>[2]>[0],
+    workspaceId: string,
+    rows: {
+      id: string;
+      name: string;
+      email: string;
+      status: UserStatus;
+      isPlatformAdmin: boolean;
+      department: string | null;
+      jobTitle: string | null;
+      createdAt: Date;
+    }[],
   ): Promise<UserSummary[]> {
     if (rows.length === 0) return [];
-    const ids = rows.map((r) => r.id);
-    const [uRoles, uGroups] = await Promise.all([
-      this.db
-        .select({
-          userId: userRoles.userId,
-          id: roles.id,
-          slug: roles.slug,
-          name: roles.name,
-        })
-        .from(userRoles)
-        .innerJoin(roles, eq(userRoles.roleId, roles.id))
-        .where(inArray(userRoles.userId, ids)),
-      this.db
-        .select({ userId: userGroups.userId, id: groups.id, name: groups.name })
-        .from(userGroups)
-        .innerJoin(groups, eq(userGroups.groupId, groups.id))
-        .where(inArray(userGroups.userId, ids)),
-    ]);
+    const ids = rows.map((u) => u.id);
+    const urRows = await dbOrTx
+      .select({
+        userId: userRoles.userId,
+        id: roles.id,
+        slug: roles.slug,
+        name: roles.name,
+      })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(
+        and(
+          eq(userRoles.workspaceId, workspaceId),
+          inArray(userRoles.userId, ids),
+        ),
+      );
+    const ugRows = await dbOrTx
+      .select({
+        userId: userGroups.userId,
+        id: groups.id,
+        name: groups.name,
+      })
+      .from(userGroups)
+      .innerJoin(groups, eq(userGroups.groupId, groups.id))
+      .where(
+        and(
+          eq(userGroups.workspaceId, workspaceId),
+          inArray(userGroups.userId, ids),
+        ),
+      );
     return rows.map((u) => ({
       id: u.id,
       name: u.name,
       email: u.email,
       status: u.status,
-      roles: uRoles
+      isPlatformAdmin: u.isPlatformAdmin,
+      department: u.department,
+      jobTitle: u.jobTitle,
+      roles: urRows
         .filter((r) => r.userId === u.id)
         .map(({ id, slug, name }) => ({ id, slug, name })),
-      groups: uGroups
+      groups: ugRows
         .filter((g) => g.userId === u.id)
         .map(({ id, name }) => ({ id, name })),
       createdAt: u.createdAt.toISOString(),
     }));
   }
 
-  private async loadById(id: string): Promise<UserSummary | null> {
-    const rows = await this.db
-      .select()
-      .from(userTable)
-      .where(eq(userTable.id, id));
-    return (await this.hydrate(rows))[0] ?? null;
-  }
-
-  list(query: UsersQuery) {
-    return dbTry(async () => {
-      const conds = [];
-      if (query.status) conds.push(eq(userTable.status, query.status));
-      if (query.search) {
-        const p = `%${escapeLike(query.search)}%`;
-        const s = or(ilike(userTable.name, p), ilike(userTable.email, p));
-        if (s) conds.push(s);
-      }
-      const where = conds.length > 0 ? and(...conds) : undefined;
-      const [rows, [cnt]] = await Promise.all([
-        this.db
-          .select()
-          .from(userTable)
+  async list(workspaceId: string, query: UsersQuery) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const conds: SQL[] = [eq(workspaceMembers.workspaceId, workspaceId)];
+        if (query.status) conds.push(eq(workspaceMembers.status, query.status));
+        if (query.search) {
+          const pat = `%${escapeLike(query.search)}%`;
+          const sCond = or(
+            ilike(userTable.name, pat),
+            ilike(userTable.email, pat),
+          );
+          if (sCond) conds.push(sCond);
+        }
+        const where = and(...conds);
+        const offset = (query.page - 1) * query.pageSize;
+        const rows = await tx
+          .select({
+            id: userTable.id,
+            name: userTable.name,
+            email: userTable.email,
+            status: workspaceMembers.status,
+            isPlatformAdmin: userTable.isPlatformAdmin,
+            department: userTable.department,
+            jobTitle: userTable.jobTitle,
+            createdAt: userTable.createdAt,
+          })
+          .from(workspaceMembers)
+          .innerJoin(userTable, eq(workspaceMembers.userId, userTable.id))
           .where(where)
-          .orderBy(desc(userTable.createdAt), asc(userTable.id))
+          .orderBy(desc(userTable.createdAt))
           .limit(query.pageSize)
-          .offset((query.page - 1) * query.pageSize),
-        this.db
-          .select({ count: sql<number>`count(*)::int` })
-          .from(userTable)
-          .where(where),
-      ]);
-      return { items: await this.hydrate(rows), total: cnt?.count ?? 0 };
-    });
+          .offset(offset);
+        const totalRows = await tx
+          .select({ value: count() })
+          .from(workspaceMembers)
+          .innerJoin(userTable, eq(workspaceMembers.userId, userTable.id))
+          .where(where);
+        return {
+          items: await this.hydrateUsers(tx, workspaceId, rows),
+          total: totalRows[0]?.value ?? 0,
+        };
+      }),
+    );
   }
 
-  findById(id: string) {
-    return dbTry(() => this.loadById(id));
+  async findById(workspaceId: string, id: string) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const [u] = await tx
+          .select({
+            id: userTable.id,
+            name: userTable.name,
+            email: userTable.email,
+            status: workspaceMembers.status,
+            isPlatformAdmin: userTable.isPlatformAdmin,
+            department: userTable.department,
+            jobTitle: userTable.jobTitle,
+            createdAt: userTable.createdAt,
+          })
+          .from(workspaceMembers)
+          .innerJoin(userTable, eq(workspaceMembers.userId, userTable.id))
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.userId, id),
+            ),
+          );
+        if (!u) return null;
+        return (await this.hydrateUsers(tx, workspaceId, [u]))[0] ?? null;
+      }),
+    );
   }
 
-  countActiveSuperAdmins() {
-    return dbTry(async () => {
-      const [directRows, groupRows] = await Promise.all([
-        this.db
+  async findByEmailGlobal(email: string) {
+    return dbTry(() =>
+      withSystemDb(this.db, async (tx) => {
+        const [u] = await tx
           .select({ id: userTable.id })
           .from(userTable)
-          .innerJoin(userRoles, eq(userTable.id, userRoles.userId))
+          .where(eq(userTable.email, email.trim().toLowerCase()));
+        return u ?? null;
+      }),
+    );
+  }
+
+  async countActiveSeats(workspaceId: string) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const [row] = await tx
+          .select({ c: count() })
+          .from(workspaceMembers)
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.status, "active"),
+            ),
+          );
+        return row?.c ?? 0;
+      }),
+    );
+  }
+
+  async getSeatLimit(workspaceId: string) {
+    return dbTry(() =>
+      withSystemDb(this.db, async (tx) => {
+        const [row] = await tx
+          .select({ seatLimit: workspaces.seatLimit })
+          .from(workspaces)
+          .where(eq(workspaces.id, workspaceId));
+        return row?.seatLimit ?? 50;
+      }),
+    );
+  }
+
+  async countActiveTenantAdmins(workspaceId: string) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const rows = await tx
+          .select({ userId: workspaceMembers.userId })
+          .from(workspaceMembers)
+          .innerJoin(
+            userRoles,
+            and(
+              eq(userRoles.workspaceId, workspaceMembers.workspaceId),
+              eq(userRoles.userId, workspaceMembers.userId),
+            ),
+          )
           .innerJoin(roles, eq(userRoles.roleId, roles.id))
           .where(
-            and(eq(userTable.status, "active"), eq(roles.slug, "super_admin")),
-          ),
-        this.db
-          .select({ id: userTable.id })
-          .from(userTable)
-          .innerJoin(userGroups, eq(userTable.id, userGroups.userId))
-          .innerJoin(groupRoles, eq(userGroups.groupId, groupRoles.groupId))
-          .innerJoin(roles, eq(groupRoles.roleId, roles.id))
-          .where(
-            and(eq(userTable.status, "active"), eq(roles.slug, "super_admin")),
-          ),
-      ]);
-      return new Set([
-        ...directRows.map((r) => r.id),
-        ...groupRows.map((r) => r.id),
-      ]).size;
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.status, "active"),
+              or(eq(roles.slug, "tenant_admin"), eq(roles.slug, "super_admin")),
+            ),
+          );
+        return new Set(rows.map((r) => r.userId)).size;
+      }),
+    );
+  }
+
+  async create(workspaceId: string, input: CreateUserInput) {
+    const id = `usr_${crypto.randomUUID().slice(0, 8)}`;
+    const passwordHash = await Bun.password.hash(input.password, {
+      algorithm: "bcrypt",
+      cost: 10,
     });
+    const uniqueRoleIds = Array.from(new Set(input.roleIds));
+    const uniqueGroupIds = Array.from(new Set(input.groupIds));
+    return dbTry(
+      () =>
+        withTenantDb(this.db, workspaceId, async (tx) => {
+          await tx.insert(userTable).values({
+            id,
+            name: input.name,
+            email: input.email.toLowerCase(),
+            emailVerified: true,
+            status: "active",
+            isPlatformAdmin: false,
+            department: input.department ?? null,
+            jobTitle: input.jobTitle ?? null,
+          });
+          await tx.insert(account).values({
+            id: `acc_${id}`,
+            accountId: id,
+            providerId: "credential",
+            userId: id,
+            password: passwordHash,
+          });
+          await tx.insert(workspaceMembers).values({
+            workspaceId,
+            userId: id,
+            status: "active",
+          });
+          if (uniqueRoleIds.length > 0) {
+            await tx.insert(userRoles).values(
+              uniqueRoleIds.map((roleId) => ({
+                workspaceId,
+                userId: id,
+                roleId,
+              })),
+            );
+          }
+          if (uniqueGroupIds.length > 0) {
+            await tx.insert(userGroups).values(
+              uniqueGroupIds.map((groupId) => ({
+                workspaceId,
+                userId: id,
+                groupId,
+              })),
+            );
+          }
+          const [u] = await tx
+            .select({
+              id: userTable.id,
+              name: userTable.name,
+              email: userTable.email,
+              status: workspaceMembers.status,
+              isPlatformAdmin: userTable.isPlatformAdmin,
+              department: userTable.department,
+              jobTitle: userTable.jobTitle,
+              createdAt: userTable.createdAt,
+            })
+            .from(workspaceMembers)
+            .innerJoin(userTable, eq(workspaceMembers.userId, userTable.id))
+            .where(
+              and(
+                eq(workspaceMembers.workspaceId, workspaceId),
+                eq(workspaceMembers.userId, id),
+              ),
+            );
+          if (!u) throw new Error("Failed to create user");
+          const hydrated = (await this.hydrateUsers(tx, workspaceId, [u]))[0];
+          if (!hydrated) throw new Error("Failed to hydrate user");
+          return hydrated;
+        }),
+      "Email already exists",
+    );
   }
 
-  create(input: CreateUserInput) {
-    return dbTry(async () => {
-      const id = `usr_${crypto.randomUUID().slice(0, 8)}`;
-      const hash = await Bun.password.hash(input.password, {
-        algorithm: "bcrypt",
-        cost: 10,
-      });
-      const uniqueRoles = Array.from(new Set(input.roleIds));
-      const uniqueGroups = Array.from(new Set(input.groupIds));
-      await this.db.transaction(async (tx) => {
-        await tx.insert(userTable).values({
-          id,
-          name: input.name,
-          email: input.email.toLowerCase(),
-          emailVerified: true,
-          status: "active",
-        });
-        await tx.insert(account).values({
-          id: `acc_${crypto.randomUUID().slice(0, 8)}`,
-          accountId: id,
-          providerId: "credential",
-          userId: id,
-          password: hash,
-        });
-        if (uniqueRoles.length > 0) {
-          await tx
-            .insert(userRoles)
-            .values(uniqueRoles.map((roleId) => ({ userId: id, roleId })));
-        }
-        if (uniqueGroups.length > 0) {
-          await tx
-            .insert(userGroups)
-            .values(uniqueGroups.map((groupId) => ({ userId: id, groupId })));
-        }
-      });
-      const created = await this.loadById(id);
-      if (!created) throw new Error("Failed to load created user");
-      return created;
-    }, "Email already exists");
-  }
-
-  update(id: string, input: UpdateUserInput) {
-    return dbTry(async () => {
-      await this.db
-        .update(userTable)
-        .set({
-          ...input,
-          ...(input.email ? { email: input.email.toLowerCase() } : {}),
-          updatedAt: new Date(),
-        })
-        .where(eq(userTable.id, id));
-      return this.loadById(id);
-    }, "Email already exists");
-  }
-
-  setStatus(id: string, status: UserStatus) {
-    return dbTry(async () => {
-      await this.db
-        .update(userTable)
-        .set({ status, updatedAt: new Date() })
-        .where(eq(userTable.id, id));
-      return this.loadById(id);
-    });
-  }
-
-  assignRoles(id: string, roleIds: string[]) {
-    return dbTry(async () => {
-      const uniqueRoleIds = Array.from(new Set(roleIds));
-      await this.db.transaction(async (tx) => {
-        await tx.delete(userRoles).where(eq(userRoles.userId, id));
+  async addExistingMember(
+    workspaceId: string,
+    userId: string,
+    roleIds: string[],
+    groupIds: string[],
+  ) {
+    const uniqueRoleIds = Array.from(new Set(roleIds));
+    const uniqueGroupIds = Array.from(new Set(groupIds));
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        await tx
+          .insert(workspaceMembers)
+          .values({ workspaceId, userId, status: "active" })
+          .onConflictDoNothing();
         if (uniqueRoleIds.length > 0) {
           await tx
             .insert(userRoles)
-            .values(uniqueRoleIds.map((roleId) => ({ userId: id, roleId })));
+            .values(
+              uniqueRoleIds.map((roleId) => ({
+                workspaceId,
+                userId,
+                roleId,
+              })),
+            )
+            .onConflictDoNothing();
         }
-      });
-      return this.loadById(id);
-    });
-  }
-
-  assignGroups(id: string, groupIds: string[]) {
-    return dbTry(async () => {
-      const uniqueGroupIds = Array.from(new Set(groupIds));
-      await this.db.transaction(async (tx) => {
-        await tx.delete(userGroups).where(eq(userGroups.userId, id));
         if (uniqueGroupIds.length > 0) {
           await tx
             .insert(userGroups)
-            .values(uniqueGroupIds.map((groupId) => ({ userId: id, groupId })));
+            .values(
+              uniqueGroupIds.map((groupId) => ({
+                workspaceId,
+                userId,
+                groupId,
+              })),
+            )
+            .onConflictDoNothing();
         }
-      });
-      return this.loadById(id);
-    });
+        const [u] = await tx
+          .select({
+            id: userTable.id,
+            name: userTable.name,
+            email: userTable.email,
+            status: workspaceMembers.status,
+            isPlatformAdmin: userTable.isPlatformAdmin,
+            department: userTable.department,
+            jobTitle: userTable.jobTitle,
+            createdAt: userTable.createdAt,
+          })
+          .from(workspaceMembers)
+          .innerJoin(userTable, eq(workspaceMembers.userId, userTable.id))
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.userId, userId),
+            ),
+          );
+        if (!u) return null;
+        return (await this.hydrateUsers(tx, workspaceId, [u]))[0] ?? null;
+      }),
+    );
   }
 
-  resetPassword(id: string, newPassword: string) {
-    return dbTry(async () => {
-      const hash = await Bun.password.hash(newPassword, {
-        algorithm: "bcrypt",
-        cost: 10,
-      });
-      return this.db.transaction(async (tx) => {
+  async update(workspaceId: string, id: string, input: UpdateUserInput) {
+    return dbTry(
+      () =>
+        withTenantDb(this.db, workspaceId, async (tx) => {
+          const [mem] = await tx
+            .select()
+            .from(workspaceMembers)
+            .where(
+              and(
+                eq(workspaceMembers.workspaceId, workspaceId),
+                eq(workspaceMembers.userId, id),
+              ),
+            );
+          if (!mem) return null;
+          await tx
+            .update(userTable)
+            .set({
+              ...(input.name !== undefined ? { name: input.name } : {}),
+              ...(input.email !== undefined
+                ? { email: input.email.toLowerCase() }
+                : {}),
+              ...(input.department !== undefined
+                ? { department: input.department }
+                : {}),
+              ...(input.jobTitle !== undefined
+                ? { jobTitle: input.jobTitle }
+                : {}),
+              updatedAt: new Date(),
+            })
+            .where(eq(userTable.id, id));
+          const [u] = await tx
+            .select({
+              id: userTable.id,
+              name: userTable.name,
+              email: userTable.email,
+              status: workspaceMembers.status,
+              isPlatformAdmin: userTable.isPlatformAdmin,
+              department: userTable.department,
+              jobTitle: userTable.jobTitle,
+              createdAt: userTable.createdAt,
+            })
+            .from(workspaceMembers)
+            .innerJoin(userTable, eq(workspaceMembers.userId, userTable.id))
+            .where(
+              and(
+                eq(workspaceMembers.workspaceId, workspaceId),
+                eq(workspaceMembers.userId, id),
+              ),
+            );
+          if (!u) return null;
+          return (await this.hydrateUsers(tx, workspaceId, [u]))[0] ?? null;
+        }),
+      "Email already exists",
+    );
+  }
+
+  async setStatus(workspaceId: string, id: string, status: UserStatus) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const [updated] = await tx
+          .update(workspaceMembers)
+          .set({ status })
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.userId, id),
+            ),
+          )
+          .returning();
+        if (!updated) return null;
+        const [u] = await tx
+          .select({
+            id: userTable.id,
+            name: userTable.name,
+            email: userTable.email,
+            status: workspaceMembers.status,
+            isPlatformAdmin: userTable.isPlatformAdmin,
+            department: userTable.department,
+            jobTitle: userTable.jobTitle,
+            createdAt: userTable.createdAt,
+          })
+          .from(workspaceMembers)
+          .innerJoin(userTable, eq(workspaceMembers.userId, userTable.id))
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.userId, id),
+            ),
+          );
+        if (!u) return null;
+        return (await this.hydrateUsers(tx, workspaceId, [u]))[0] ?? null;
+      }),
+    );
+  }
+
+  async assignRoles(workspaceId: string, id: string, roleIds: string[]) {
+    const unique = Array.from(new Set(roleIds));
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        await tx
+          .delete(userRoles)
+          .where(
+            and(
+              eq(userRoles.workspaceId, workspaceId),
+              eq(userRoles.userId, id),
+            ),
+          );
+        if (unique.length > 0) {
+          await tx
+            .insert(userRoles)
+            .values(
+              unique.map((roleId) => ({ workspaceId, userId: id, roleId })),
+            );
+        }
+        const [u] = await tx
+          .select({
+            id: userTable.id,
+            name: userTable.name,
+            email: userTable.email,
+            status: workspaceMembers.status,
+            isPlatformAdmin: userTable.isPlatformAdmin,
+            department: userTable.department,
+            jobTitle: userTable.jobTitle,
+            createdAt: userTable.createdAt,
+          })
+          .from(workspaceMembers)
+          .innerJoin(userTable, eq(workspaceMembers.userId, userTable.id))
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.userId, id),
+            ),
+          );
+        if (!u) return null;
+        return (await this.hydrateUsers(tx, workspaceId, [u]))[0] ?? null;
+      }),
+    );
+  }
+
+  async assignGroups(workspaceId: string, id: string, groupIds: string[]) {
+    const unique = Array.from(new Set(groupIds));
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        await tx
+          .delete(userGroups)
+          .where(
+            and(
+              eq(userGroups.workspaceId, workspaceId),
+              eq(userGroups.userId, id),
+            ),
+          );
+        if (unique.length > 0) {
+          await tx
+            .insert(userGroups)
+            .values(
+              unique.map((groupId) => ({ workspaceId, userId: id, groupId })),
+            );
+        }
+        const [u] = await tx
+          .select({
+            id: userTable.id,
+            name: userTable.name,
+            email: userTable.email,
+            status: workspaceMembers.status,
+            isPlatformAdmin: userTable.isPlatformAdmin,
+            department: userTable.department,
+            jobTitle: userTable.jobTitle,
+            createdAt: userTable.createdAt,
+          })
+          .from(workspaceMembers)
+          .innerJoin(userTable, eq(workspaceMembers.userId, userTable.id))
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.userId, id),
+            ),
+          );
+        if (!u) return null;
+        return (await this.hydrateUsers(tx, workspaceId, [u]))[0] ?? null;
+      }),
+    );
+  }
+
+  async resetPassword(workspaceId: string, id: string, newPassword: string) {
+    const hash = await Bun.password.hash(newPassword, {
+      algorithm: "bcrypt",
+      cost: 10,
+    });
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const [mem] = await tx
+          .select()
+          .from(workspaceMembers)
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.userId, id),
+            ),
+          );
+        if (!mem) return false;
         const res = await tx
           .update(account)
           .set({ password: hash, updatedAt: new Date() })
@@ -241,7 +590,40 @@ export class DrizzleUsersRepository implements UsersRepository {
           await tx.delete(session).where(eq(session.userId, id));
         }
         return res.length > 0;
-      });
-    });
+      }),
+    );
+  }
+
+  async removeMembership(workspaceId: string, id: string) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        await tx
+          .delete(userRoles)
+          .where(
+            and(
+              eq(userRoles.workspaceId, workspaceId),
+              eq(userRoles.userId, id),
+            ),
+          );
+        await tx
+          .delete(userGroups)
+          .where(
+            and(
+              eq(userGroups.workspaceId, workspaceId),
+              eq(userGroups.userId, id),
+            ),
+          );
+        const res = await tx
+          .delete(workspaceMembers)
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, workspaceId),
+              eq(workspaceMembers.userId, id),
+            ),
+          )
+          .returning({ userId: workspaceMembers.userId });
+        return res.length > 0;
+      }),
+    );
   }
 }

@@ -4,6 +4,7 @@ import {
   type AppSettings,
   type AuditQuery,
   err,
+  isTranslationKey,
   ok,
   type RecordsQuery,
   type Result,
@@ -34,6 +35,21 @@ export class StrutApiError extends Error {
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
+let activeWorkspaceHeaderId: string | null = null;
+export function setClientWorkspaceId(id: string | null) {
+  activeWorkspaceHeaderId = id;
+}
+
+function shouldAttachWorkspaceHeader(path: string): boolean {
+  return (
+    !path.startsWith("/api/auth/") &&
+    path !== "/api/me" &&
+    path !== "/api/settings/public" &&
+    path !== "/api/workspaces/switch" &&
+    !path.startsWith("/api/profile")
+  );
+}
+
 export function toQueryString(params: Record<string, unknown>): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -58,6 +74,9 @@ export async function apiResult<T>(
     credentials: "include",
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(activeWorkspaceHeaderId && shouldAttachWorkspaceHeader(path)
+        ? { "X-Workspace-Id": activeWorkspaceHeaderId }
+        : {}),
       ...init?.headers,
     },
   });
@@ -68,6 +87,10 @@ export async function apiResult<T>(
       payload = json?.error;
     } catch {
       // non-JSON error body
+    }
+    if (res.status === 409 && payload?.code === "TENANT_MISMATCH") {
+      setClientWorkspaceId(null);
+      void queryClient.invalidateQueries({ queryKey: ["strut", "me"] });
     }
     return err(
       new StrutApiError(
@@ -99,7 +122,14 @@ const signalInit = (opts?: RequestOpts): RequestInit | undefined =>
   opts?.signal ? { signal: opts.signal } : undefined;
 
 export const strutApiClient: StrutApiClient = {
-  getMe: (opts) => apiRequest("/api/auth/me", signalInit(opts)),
+  getMe: async (opts) => {
+    const me = await apiRequest<Awaited<ReturnType<StrutApiClient["getMe"]>>>(
+      "/api/auth/me",
+      signalInit(opts),
+    );
+    setClientWorkspaceId(me.activeWorkspace.id);
+    return me;
+  },
   listRecords: (q: Partial<RecordsQuery>, opts) =>
     apiRequest(`/api/records${toQueryString(q)}`, signalInit(opts)),
   createRecord: (input) => apiRequest("/api/records", jsonInit("POST", input)),
@@ -123,6 +153,8 @@ export const strutApiClient: StrutApiClient = {
       `/api/users/${id}/reset-password`,
       jsonInit("POST", { newPassword }),
     ),
+  removeUserMembership: (id) =>
+    apiRequest(`/api/users/${id}`, { method: "DELETE" }),
   listGroups: (opts) => apiRequest("/api/groups", signalInit(opts)),
   createGroup: (input) => apiRequest("/api/groups", jsonInit("POST", input)),
   updateGroup: (id, input) =>
@@ -192,6 +224,14 @@ export const strutApiClient: StrutApiClient = {
   updateNotificationPrefs: (input) =>
     apiRequest("/api/profile/notification-prefs", jsonInit("PATCH", input)),
   listWorkspaces: (opts) => apiRequest("/api/workspaces", signalInit(opts)),
+  switchWorkspace: async (workspaceId) => {
+    await queryClient.cancelQueries();
+    const me = await apiRequest<
+      Awaited<ReturnType<StrutApiClient["switchWorkspace"]>>
+    >("/api/workspaces/switch", jsonInit("POST", { workspaceId }));
+    setClientWorkspaceId(me.activeWorkspace.id);
+    return me;
+  },
   createWorkspace: (input) =>
     apiRequest("/api/workspaces", jsonInit("POST", input)),
   updateWorkspace: (id, input) =>
@@ -248,9 +288,8 @@ export function resolveErrorMessage(
   t: (key: TranslationKey) => string,
 ): string {
   if (err instanceof StrutApiError) {
-    const key = `error.${err.code}` as TranslationKey;
-    const translated = t(key);
-    return translated !== key ? translated : err.message;
+    const key = `error.${err.code}`;
+    return isTranslationKey(key) ? t(key) : err.message;
   }
   return err instanceof Error ? err.message : t("error.INTERNAL_ERROR");
 }

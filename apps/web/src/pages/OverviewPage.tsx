@@ -25,11 +25,10 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { strutHooks } from "../lib/api-client";
 import { useHasPermission } from "../lib/permissions";
-import { usePreferences, useT } from "../lib/preferences";
+import { useT } from "../lib/preferences";
 
 export function OverviewPage() {
   const { t, formatCurrencyUSD, formatDate } = useT();
-  const { activeWorkspaceId } = usePreferences();
   const canReadRecords = useHasPermission("records:read");
 
   const [range, setRange] = useState<AnalyticsRange>("30d");
@@ -37,11 +36,11 @@ export function OverviewPage() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
 
   const analyticsQuery = strutHooks.useOverviewAnalytics(
-    { range, workspaceId: activeWorkspaceId },
+    { range },
     { enabled: canReadRecords },
   );
   const recordsQuery = strutHooks.useRecords(
-    { page: 1, pageSize: 10, workspaceId: activeWorkspaceId },
+    { page: 1, pageSize: 10 },
     { enabled: canReadRecords },
   );
 

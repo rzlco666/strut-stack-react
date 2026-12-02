@@ -29,7 +29,7 @@ export function OtpInput({
   };
 
   return (
-    <div className={cn("inline-flex items-center gap-2", className)}>
+    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
       {chars.map(({ slot, char: ch }, idx) => (
         <input
           key={slot}

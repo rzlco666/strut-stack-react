@@ -2,7 +2,13 @@ import { Button, StrutLogo } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../lib/preferences";
 
-export function LandingFooter({ appName }: { appName: string }) {
+export function LandingFooter({
+  appName,
+  isAuthenticated = false,
+}: {
+  appName: string;
+  isAuthenticated?: boolean;
+}) {
   const { t } = useT();
   return (
     <footer className="border-t border-border-hairline bg-surface">
@@ -17,11 +23,13 @@ export function LandingFooter({ appName }: { appName: string }) {
             </p>
           </div>
           <div className="flex items-center gap-2.5">
-            <Link to="/login">
-              <Button variant="secondary" size="md">
-                {t("nav.signIn")}
-              </Button>
-            </Link>
+            {!isAuthenticated ? (
+              <Link to="/login">
+                <Button variant="secondary" size="md">
+                  {t("nav.signIn")}
+                </Button>
+              </Link>
+            ) : null}
             <Link to="/dashboard">
               <Button variant="primary" size="md">
                 {t("landing.openDashboard")}
@@ -54,12 +62,14 @@ export function LandingFooter({ appName }: { appName: string }) {
             >
               {t("landing.designSystem")}
             </Link>
-            <Link
-              to="/login"
-              className="transition-colors hover:text-text-primary"
-            >
-              {t("nav.signIn")}
-            </Link>
+            {!isAuthenticated ? (
+              <Link
+                to="/login"
+                className="transition-colors hover:text-text-primary"
+              >
+                {t("nav.signIn")}
+              </Link>
+            ) : null}
           </div>
         </div>
       </div>

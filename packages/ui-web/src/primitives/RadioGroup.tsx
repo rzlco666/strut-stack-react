@@ -40,8 +40,8 @@ export function RadioGroup<T extends string>({
       className={cn(
         variant === "cards"
           ? cn(
-              "grid gap-2.5",
-              columns === 2 ? "grid-cols-1 sm:grid-cols-2" : "sm:grid-cols-3",
+              "@container grid grid-cols-1 gap-2.5",
+              columns === 2 ? "@md:grid-cols-2" : "@lg:grid-cols-3",
             )
           : "space-y-2",
         className,
@@ -61,7 +61,7 @@ export function RadioGroup<T extends string>({
                   : "border-border-hairline bg-field hover:border-border-strong",
               )}
             >
-              <div className="flex w-full items-center justify-between gap-2">
+              <div className="flex w-full flex-wrap items-center justify-between gap-2">
                 <span className="text-body font-medium text-text-primary">
                   {opt.label}
                 </span>

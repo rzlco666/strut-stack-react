@@ -16,6 +16,7 @@ const EnvSchema = z.object({
     .refine((u) => !u.includes("*"), "WEB_ORIGIN cannot be wildcard")
     .default("http://localhost:5173"),
   DATABASE_URL: z.string().optional(),
+  DATABASE_APP_URL: z.string().optional(),
   BETTER_AUTH_SECRET: z.string().optional(),
   BETTER_AUTH_URL: z.string().optional(),
 });

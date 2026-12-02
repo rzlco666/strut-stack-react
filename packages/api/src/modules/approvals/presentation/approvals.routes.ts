@@ -9,12 +9,10 @@ export function createApprovalsRoutes(service: ApprovalsService) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("approvals:read"), async (c) => {
       const status = c.req.query("status");
-      const workspaceId = c.req.query("workspaceId");
       return respondResult(
         c,
-        await service.list({
+        await service.list(c.get("authUser").activeWorkspaceId, {
           ...(status ? { status } : {}),
-          ...(workspaceId ? { workspaceId } : {}),
         }),
       );
     })

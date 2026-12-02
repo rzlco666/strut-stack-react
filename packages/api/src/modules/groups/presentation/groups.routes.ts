@@ -14,7 +14,10 @@ import type { GroupsService } from "../application/groups.service";
 export function createGroupsRoutes(service: GroupsService) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("groups:read"), async (c) => {
-      return respondResult(c, await service.list());
+      return respondResult(
+        c,
+        await service.list(c.get("authUser").activeWorkspaceId),
+      );
     })
     .post(
       "/",
@@ -35,12 +38,16 @@ export function createGroupsRoutes(service: GroupsService) {
       async (c) => {
         return respondResult(
           c,
-          await service.update(c.req.param("id"), c.req.valid("json")),
+          await service.update(
+            c.get("authUser").activeWorkspaceId,
+            c.req.param("id"),
+            c.req.valid("json"),
+          ),
         );
       },
     )
     .delete("/:id", requirePermission("groups:manage"), async (c) => {
-      const res = await service.remove(c.req.param("id"));
+      const res = await service.remove(c.get("authUser"), c.req.param("id"));
       if (!res.ok) return respondResult(c, res);
       return respondResult(c, ok({ success: true }));
     })
