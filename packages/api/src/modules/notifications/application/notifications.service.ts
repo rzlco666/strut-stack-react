@@ -1,27 +1,106 @@
-import type { NotificationItem } from "@strut/core";
+import {
+  type NotificationListQuery,
+  type NotificationPrefs,
+  type NotificationSnoozeInput,
+  ok,
+  type Result,
+} from "@strut/core";
+import type { DbError } from "../../../lib/domain-error";
 import { getTenantContext } from "../../../lib/tenant-context";
-import type { NotificationDispatcher } from "../../../shared/ports";
+import type {
+  NotificationDispatcher,
+  NotificationDispatchInput,
+} from "../../../shared/ports";
 import type { NotificationsRepository } from "../domain/notifications.port";
 
-export class NotificationsService implements NotificationDispatcher {
-  constructor(private readonly repo: NotificationsRepository) {}
+export interface NotificationPrefsReader {
+  getNotificationPrefs(
+    userId: string,
+  ): Promise<Result<NotificationPrefs, DbError>>;
+}
 
-  listByUser(workspaceId: string, userId: string) {
-    return this.repo.listByUser(workspaceId, userId);
+function resolvePrefKey(
+  input: NotificationDispatchInput,
+): keyof NotificationPrefs | null {
+  if (input.prefKey) return input.prefKey;
+  if (input.type === "security" || input.category === "security") {
+    return "securityAlerts";
+  }
+  if (input.category === "records") return "recordUpdates";
+  if (input.category === "approvals") return "roleChanges";
+  return null;
+}
+
+export class NotificationsService implements NotificationDispatcher {
+  constructor(
+    private readonly repo: NotificationsRepository,
+    private readonly prefsReader?: NotificationPrefsReader,
+  ) {}
+
+  listByUser(
+    workspaceId: string,
+    userId: string,
+    query: NotificationListQuery,
+    allowedWorkspaceIds: string[],
+  ) {
+    return this.repo.listByUser(
+      workspaceId,
+      userId,
+      query,
+      allowedWorkspaceIds,
+    );
   }
 
-  dispatch(
-    input: Omit<NotificationItem, "id" | "readAt" | "createdAt"> & {
-      workspaceId?: string;
-    },
-  ) {
+  async dispatch(input: NotificationDispatchInput) {
     const workspaceId =
       input.workspaceId ?? getTenantContext()?.workspaceId ?? "ws_acme";
+
+    if (this.prefsReader) {
+      const prefKey = resolvePrefKey(input);
+      if (prefKey) {
+        const prefsRes = await this.prefsReader.getNotificationPrefs(
+          input.userId,
+        );
+        if (prefsRes.ok && prefsRes.data[prefKey] === false) {
+          return ok(undefined);
+        }
+      }
+    }
+
     return this.repo.create(workspaceId, input);
   }
 
   markRead(workspaceId: string, userId: string, id: string) {
     return this.repo.markRead(workspaceId, userId, id);
+  }
+
+  markUnread(workspaceId: string, userId: string, id: string) {
+    return this.repo.markUnread(workspaceId, userId, id);
+  }
+
+  archive(workspaceId: string, userId: string, id: string) {
+    return this.repo.archive(workspaceId, userId, id);
+  }
+
+  snooze(
+    workspaceId: string,
+    userId: string,
+    id: string,
+    preset: NotificationSnoozeInput["preset"],
+  ) {
+    const now = Date.now();
+    const ms =
+      preset === "1h"
+        ? 3600_000
+        : preset === "tomorrow"
+          ? 24 * 3600_000
+          : 7 * 24 * 3600_000;
+    return this.repo.snooze(
+      workspaceId,
+      userId,
+      id,
+      new Date(now + ms).toISOString(),
+    );
   }
 
   markAllRead(workspaceId: string, userId: string) {
@@ -30,5 +109,9 @@ export class NotificationsService implements NotificationDispatcher {
 
   clearRead(workspaceId: string, userId: string) {
     return this.repo.clearRead(workspaceId, userId);
+  }
+
+  remove(workspaceId: string, userId: string, id: string) {
+    return this.repo.remove(workspaceId, userId, id);
   }
 }

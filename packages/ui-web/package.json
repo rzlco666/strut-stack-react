@@ -1,13 +1,32 @@
 {
   "name": "@strut/ui-web",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "type": "module",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
   "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "catalog.json",
+    "README.md"
+  ],
   "exports": {
-    ".": "./src/index.ts",
-    "./command-palette": "./src/primitives/CommandPalette.tsx",
-    "./data-table": "./src/data-table/DataTable.tsx",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./command-palette": {
+      "types": "./dist/primitives/CommandPalette.d.ts",
+      "import": "./dist/primitives/CommandPalette.js"
+    },
+    "./data-table": {
+      "types": "./dist/data-table/DataTable.d.ts",
+      "import": "./dist/data-table/DataTable.js"
+    },
     "./catalog.json": "./catalog.json"
   },
   "dependencies": {
@@ -16,20 +35,22 @@
     "@strut/tokens": "workspace:*",
     "@tanstack/react-table": "^8.21.0",
     "clsx": "^2.1.0",
-    "motion": "^14.14.0",
     "tailwind-merge": "^3.7.0"
   },
   "peerDependencies": {
+    "motion": "^14.14.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "motion": "^14.14.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "scripts": {
+    "build": "bun build ./src/index.ts ./src/primitives/CommandPalette.tsx ./src/data-table/DataTable.tsx --outdir ./dist --root ./src --target=browser --format=esm --packages=external --splitting && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   }

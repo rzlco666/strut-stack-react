@@ -1,5 +1,9 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
+import {
+  MemoryRateLimitStore,
+  type RateLimitStore,
+} from "../batteries/cache-ratelimit";
 import { respondError } from "./respond";
 
 export function createCorsMiddleware(webOrigin: string) {
@@ -48,28 +52,20 @@ export function createSimpleRateLimit(opts: {
   windowMs: number;
   max: number;
   keyFn: (c: Context) => string;
+  store?: RateLimitStore;
 }): MiddlewareHandler {
-  const hits = new Map<string, { count: number; resetAt: number }>();
+  const store = opts.store ?? new MemoryRateLimitStore();
   return async (c, next) => {
-    const now = Date.now();
-    if (hits.size > 1000) {
-      for (const [k, v] of hits) {
-        if (v.resetAt <= now) hits.delete(k);
-      }
-    }
     const key = opts.keyFn(c);
-    const cur = hits.get(key);
-    if (!cur || cur.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + opts.windowMs });
-      return next();
-    }
-    if (cur.count >= opts.max) {
+    const res = await store.consume(key, opts.max, opts.windowMs);
+    c.header("X-RateLimit-Remaining", String(res.remaining));
+    c.header("X-RateLimit-Reset", String(Math.ceil(res.resetAt / 1000)));
+    if (!res.allowed) {
       return respondError(c, {
         type: "RATE_LIMITED",
         message: "Too many requests, please try again later",
       });
     }
-    cur.count += 1;
     return next();
   };
 }

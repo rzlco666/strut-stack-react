@@ -1,11 +1,13 @@
 import {
   type ApprovalItem,
+  buildEntityLink,
   type CreateApprovalInput,
   type DecideApprovalInput,
   err,
   hasPermission,
   ok,
   type Result,
+  UpdateRecordInputSchema,
   WILDCARD_PERMISSION,
 } from "@strut/core";
 import type { DomainError } from "../../../lib/domain-error";
@@ -13,7 +15,10 @@ import type {
   AuditLogger,
   AuthContextUser,
   NotificationDispatcher,
+  WebhookEmitter,
 } from "../../../shared/ports";
+import type { RecordsRepository } from "../../records/domain/records.port";
+import type { UsersRepository } from "../../users/domain/users.port";
 import type { ApprovalsRepository } from "../domain/approvals.port";
 
 export class ApprovalsService {
@@ -21,10 +26,22 @@ export class ApprovalsService {
     private readonly repo: ApprovalsRepository,
     private readonly audit: AuditLogger,
     private readonly notifications: NotificationDispatcher,
+    private readonly usersRepo?: UsersRepository,
+    private readonly recordsRepo?: RecordsRepository,
+    private readonly webhooks?: WebhookEmitter,
   ) {}
 
   list(workspaceId: string, filters: { status?: string }) {
     return this.repo.list(workspaceId, filters);
+  }
+
+  async findById(workspaceId: string, id: string) {
+    const res = await this.repo.findById(workspaceId, id);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "Approval not found" } as const);
+    }
+    return ok(res.data);
   }
 
   async create(
@@ -47,6 +64,58 @@ export class ApprovalsService {
       severity: "info",
       metadata: { after: { code: res.data.code, title: input.title } },
     });
+    if (this.usersRepo) {
+      const usersRes = await this.usersRepo.list(wsId, {
+        page: 1,
+        pageSize: 50,
+        status: "active",
+      });
+      if (usersRes.ok) {
+        const approvers = usersRes.data.items.filter(
+          (u) =>
+            u.id !== actor.id &&
+            u.roles.some((r) => r.id === input.assigneeRoleId),
+        );
+        const actionUrl = buildEntityLink({
+          entityType: "approval",
+          entityId: res.data.id,
+        });
+        await Promise.all(
+          approvers.map((u) =>
+            this.notifications.dispatch({
+              workspaceId: wsId,
+              userId: u.id,
+              titleKey: "notifications.approvalRequested",
+              bodyParams: { code: res.data.code, title: res.data.title },
+              type: "info",
+              category: "approvals",
+              actorId: actor.id,
+              actorName: actor.name,
+              entityType: "approval",
+              entityId: res.data.id,
+              actionUrl,
+              actionMeta: {
+                approvalId: res.data.id,
+                quickActions: ["approve", "reject"],
+              },
+            }),
+          ),
+        );
+      }
+    }
+    if (this.webhooks) {
+      try {
+        await this.webhooks.emitEvent(wsId, "approvals.created", {
+          approvalId: res.data.id,
+          code: res.data.code,
+          title: res.data.title,
+          targetResource: res.data.targetResource,
+          targetId: res.data.targetId,
+        });
+      } catch {
+        // ignore webhook failures
+      }
+    }
     return res;
   }
 
@@ -112,11 +181,60 @@ export class ApprovalsService {
       this.notifications.dispatch({
         workspaceId: wsId,
         userId: existing.requesterId,
-        titleKey: "approvals.title",
+        titleKey: "notifications.approvalDecided",
         bodyParams: { code: existing.code, decision: input.decision },
         type: input.decision === "approved" ? "success" : "warning",
+        category: "approvals",
+        actorId: actor.id,
+        actorName: actor.name,
+        entityType: "approval",
+        entityId: id,
+        actionUrl: buildEntityLink({
+          entityType: "approval",
+          entityId: id,
+        }),
       }),
     ]);
+    if (
+      input.decision === "approved" &&
+      existing.targetResource === "records" &&
+      existing.payloadAfter &&
+      this.recordsRepo
+    ) {
+      const parsed = UpdateRecordInputSchema.safeParse(existing.payloadAfter);
+      if (parsed.success) {
+        const updRes = await this.recordsRepo.update(
+          wsId,
+          existing.targetId,
+          parsed.data,
+        );
+        if (updRes.ok && updRes.data) {
+          await this.audit.log({
+            workspaceId: wsId,
+            actorId: actor.id,
+            actorEmail: actor.email,
+            action: "records.update_via_approval",
+            resource: "records",
+            targetId: existing.targetId,
+            severity: "info",
+            metadata: { approvalId: id, after: parsed.data },
+          });
+        }
+      }
+    }
+    if (this.webhooks) {
+      try {
+        await this.webhooks.emitEvent(wsId, "approvals.decided", {
+          approvalId: id,
+          code: existing.code,
+          decision: input.decision,
+          targetResource: existing.targetResource,
+          targetId: existing.targetId,
+        });
+      } catch {
+        // ignore webhook failures
+      }
+    }
     return ok(decideRes.data);
   }
 }

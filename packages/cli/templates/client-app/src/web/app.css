@@ -1,0 +1,4 @@
+@import "@strut/tokens/tokens.css";
+@import "tailwindcss";
+@source "../node_modules/@strut/ui-web/dist";
+@source "../node_modules/@strut/admin-ui/dist";

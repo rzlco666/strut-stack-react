@@ -3,9 +3,15 @@ import { cn } from "./cn";
 
 export interface StrutLogoProps extends SVGProps<SVGSVGElement> {
   size?: number;
+  brandName?: string;
 }
 
-export function StrutLogo({ size = 24, className, ...props }: StrutLogoProps) {
+export function StrutLogo({
+  size = 24,
+  brandName = "Strut Stack",
+  className,
+  ...props
+}: StrutLogoProps) {
   return (
     <svg
       width={size}
@@ -13,7 +19,7 @@ export function StrutLogo({ size = 24, className, ...props }: StrutLogoProps) {
       viewBox="0 0 256 256"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      aria-label="Strut Stack"
+      aria-label={brandName}
       className={cn("text-current", className)}
       {...props}
     >

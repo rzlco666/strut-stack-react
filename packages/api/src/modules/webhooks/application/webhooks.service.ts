@@ -7,10 +7,13 @@ import {
   type WebhookDeliveryItem,
   type WebhookEndpointItem,
 } from "@strut/core";
+import type { JobRecord, QueuePort } from "../../../batteries/queue";
 import type { DomainError } from "../../../lib/domain-error";
 import { postSafeWebhook } from "../../../lib/safe-https";
 import type { AuditLogger, AuthContextUser } from "../../../shared/ports";
 import type { WebhooksRepository } from "../domain/webhooks.port";
+
+export const WEBHOOK_DELIVERY_JOB_NAME = "webhooks.deliver";
 
 function maskSecret(secret: string): string {
   return secret.length <= 15 ? "whsec_••••" : `${secret.slice(0, 15)}••••`;
@@ -39,7 +42,14 @@ export class WebhooksService {
     private readonly repo: WebhooksRepository,
     private readonly audit: AuditLogger,
     private readonly simulateOnly: boolean,
-  ) {}
+    private readonly queue?: QueuePort,
+  ) {
+    if (this.queue) {
+      this.queue.registerWorker(WEBHOOK_DELIVERY_JOB_NAME, (job) =>
+        this.processDeliveryJob(job),
+      );
+    }
+  }
 
   async list(
     workspaceId: string,
@@ -177,7 +187,7 @@ export class WebhooksService {
     const sig = await signHmacSha256(ep.secret, `${ts}.${rawBody}`);
     const headers = {
       "content-type": "application/json",
-      "x-strut-signature": `t=${ts},v1=${sig.slice(0, 24)}…`,
+      "x-strut-signature": `t=${ts},v1=${sig}`,
     };
     const delivRes = await this.deliver(ep.url, headers, rawBody, signal);
     if (!delivRes.ok) return delivRes;
@@ -210,22 +220,17 @@ export class WebhooksService {
     const epRes = await this.repo.findById(workspaceId, orig.endpointId);
     if (!epRes.ok) return epRes;
     const ep = epRes.data;
-    const headers = orig.requestHeaders ?? {
+    if (!ep) {
+      return err({ type: "NOT_FOUND", message: "Webhook endpoint not found" });
+    }
+    const rawBody = JSON.stringify(orig.payload);
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = await signHmacSha256(ep.secret, `${ts}.${rawBody}`);
+    const headers = {
       "content-type": "application/json",
+      "x-strut-signature": `t=${ts},v1=${sig}`,
     };
-    const delivRes = ep
-      ? await this.deliver(
-          ep.url,
-          headers,
-          JSON.stringify(orig.payload),
-          signal,
-        )
-      : ok({
-          statusCode: 200,
-          latencyMs: 76,
-          success: true,
-          responseBody: '{"ok":true,"replayed":true}',
-        });
+    const delivRes = await this.deliver(ep.url, headers, rawBody, signal);
     if (!delivRes.ok) return delivRes;
     const replayed: WebhookDeliveryItem = {
       id: `whd_${crypto.randomUUID().slice(0, 8)}`,
@@ -233,12 +238,154 @@ export class WebhooksService {
       eventType: orig.eventType,
       ...delivRes.data,
       attemptCount: orig.attemptCount + 1,
-      requestHeaders: orig.requestHeaders,
+      requestHeaders: headers,
       payload: orig.payload,
       createdAt: new Date().toISOString(),
     };
     const recRes = await this.repo.recordDelivery(workspaceId, replayed, false);
     if (!recRes.ok) return recRes;
     return ok(replayed);
+  }
+
+  async findById(workspaceId: string, id: string) {
+    const res = await this.repo.findById(workspaceId, id);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "Webhook not found" } as const);
+    }
+    const { secret: _secret, ...safe } = res.data;
+    return ok(safe);
+  }
+
+  private async deliverToEndpoint(
+    workspaceId: string,
+    endpointId: string,
+    eventType: string,
+    fullPayload: Record<string, unknown>,
+    attemptCount: number,
+  ): Promise<{ ok: boolean; errorMessage?: string }> {
+    const fullEp = await this.repo.findById(workspaceId, endpointId);
+    if (!fullEp.ok || !fullEp.data) {
+      return { ok: false, errorMessage: "Webhook endpoint not found" };
+    }
+    const rawBody = JSON.stringify(fullPayload);
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = await signHmacSha256(fullEp.data.secret, `${ts}.${rawBody}`);
+    const headers = {
+      "content-type": "application/json",
+      "x-strut-signature": `t=${ts},v1=${sig}`,
+    };
+    const delivRes = await this.deliver(fullEp.data.url, headers, rawBody);
+    if (!delivRes.ok) {
+      return { ok: false, errorMessage: delivRes.error.message };
+    }
+    await this.repo.recordDelivery(
+      workspaceId,
+      {
+        id: `whd_${crypto.randomUUID().slice(0, 8)}`,
+        endpointId,
+        eventType,
+        ...delivRes.data,
+        attemptCount,
+        requestHeaders: headers,
+        payload: fullPayload,
+        createdAt: new Date().toISOString(),
+      },
+      attemptCount === 1,
+    );
+    if (!delivRes.data.success) {
+      return {
+        ok: false,
+        errorMessage: `Webhook endpoint responded with status ${delivRes.data.statusCode}`,
+      };
+    }
+    return { ok: true };
+  }
+
+  private async processDeliveryJob(job: JobRecord): Promise<void> {
+    const workspaceId =
+      typeof job.payload.workspaceId === "string"
+        ? job.payload.workspaceId
+        : null;
+    const endpointId =
+      typeof job.payload.endpointId === "string"
+        ? job.payload.endpointId
+        : null;
+    const eventType =
+      typeof job.payload.eventType === "string" ? job.payload.eventType : null;
+    const eventPayload =
+      typeof job.payload.eventPayload === "object" &&
+      job.payload.eventPayload !== null &&
+      !Array.isArray(job.payload.eventPayload)
+        ? Object.fromEntries(Object.entries(job.payload.eventPayload))
+        : null;
+
+    if (!workspaceId || !endpointId || !eventType || !eventPayload) {
+      throw new Error("Invalid webhook delivery job payload");
+    }
+
+    const res = await this.deliverToEndpoint(
+      workspaceId,
+      endpointId,
+      eventType,
+      eventPayload,
+      Math.max(1, job.attempts),
+    );
+    if (!res.ok) {
+      throw new Error(res.errorMessage ?? "Webhook delivery failed");
+    }
+  }
+
+  async emitEvent(
+    workspaceId: string,
+    eventType: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
+    const listRes = await this.repo.list(workspaceId);
+    if (!listRes.ok) return;
+    const [prefix] = eventType.split(".");
+    const matching = listRes.data.filter(
+      (ep) =>
+        ep.status === "active" &&
+        (ep.events.includes("*") ||
+          ep.events.includes(eventType) ||
+          (prefix ? ep.events.includes(`${prefix}.*`) : false)),
+    );
+    if (matching.length === 0) return;
+
+    const fullPayload = {
+      id:
+        typeof payload.eventId === "string"
+          ? payload.eventId
+          : `evt_${crypto.randomUUID().slice(0, 8)}`,
+      type: eventType,
+      workspaceId,
+      data: payload,
+    };
+
+    const queue = this.queue;
+    if (queue) {
+      await Promise.all(
+        matching.map((ep) =>
+          queue.enqueue(
+            WEBHOOK_DELIVERY_JOB_NAME,
+            {
+              workspaceId,
+              endpointId: ep.id,
+              eventType,
+              eventPayload: fullPayload,
+            },
+            { queue: "webhooks", workspaceId, maxAttempts: 3 },
+          ),
+        ),
+      );
+      return;
+    }
+
+    await Promise.all(
+      matching.map((ep) =>
+        this.deliverToEndpoint(workspaceId, ep.id, eventType, fullPayload, 1),
+      ),
+    );
   }
 }

@@ -10,6 +10,15 @@ export function createWebhooksRoutes(service: WebhooksService) {
     .get("/", requirePermission("webhooks:read"), async (c) =>
       respondResult(c, await service.list(c.get("authUser").activeWorkspaceId)),
     )
+    .get("/:id", requirePermission("webhooks:read"), async (c) =>
+      respondResult(
+        c,
+        await service.findById(
+          c.get("authUser").activeWorkspaceId,
+          c.req.param("id"),
+        ),
+      ),
+    )
     .post(
       "/",
       requirePermission("webhooks:manage"),

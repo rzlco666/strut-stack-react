@@ -449,6 +449,16 @@ export class DrizzleUsersRepository implements UsersRepository {
           )
           .returning();
         if (!updated) return null;
+        if (status === "suspended") {
+          await tx
+            .delete(session)
+            .where(
+              and(
+                eq(session.userId, id),
+                eq(session.activeWorkspaceId, workspaceId),
+              ),
+            );
+        }
         const [u] = await tx
           .select({
             id: userTable.id,
@@ -622,6 +632,16 @@ export class DrizzleUsersRepository implements UsersRepository {
             ),
           )
           .returning({ userId: workspaceMembers.userId });
+        if (res.length > 0) {
+          await tx
+            .delete(session)
+            .where(
+              and(
+                eq(session.userId, id),
+                eq(session.activeWorkspaceId, workspaceId),
+              ),
+            );
+        }
         return res.length > 0;
       }),
     );

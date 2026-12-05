@@ -139,16 +139,29 @@ export function OverviewPage() {
           <KpiCard
             icon={<CircleCheck className="h-4 w-4" />}
             title={t("nav.approvals")}
-            value={String(kpis?.pendingApprovals ?? 0)}
+            value={
+              kpis?.pendingApprovals === null ||
+              kpis?.pendingApprovals === undefined
+                ? "—"
+                : String(kpis.pendingApprovals)
+            }
             detail={t("overview.awaitingReview")}
             tone={(kpis?.pendingApprovals ?? 0) > 0 ? "warning" : "success"}
           />
           <KpiCard
             icon={<PlugConnection className="h-4 w-4" />}
             title={t("nav.webhooks")}
-            value={`${kpis?.webhookSuccessRate ?? 100}%`}
+            value={
+              kpis?.webhookSuccessRate === null ||
+              kpis?.webhookSuccessRate === undefined
+                ? "—"
+                : `${kpis.webhookSuccessRate}%`
+            }
             detail={t("overview.webhookDelivery")}
-            progress={{ value: kpis?.webhookSuccessRate ?? 100, max: 100 }}
+            {...(kpis?.webhookSuccessRate !== null &&
+            kpis?.webhookSuccessRate !== undefined
+              ? { progress: { value: kpis.webhookSuccessRate, max: 100 } }
+              : {})}
             tone={
               (kpis?.webhookSuccessRate ?? 100) >= 90 ? "success" : "warning"
             }

@@ -258,6 +258,12 @@ export class UsersService {
         titleKey: "notifications.rolesUpdated",
         bodyParams: { count: roleIds.length },
         type: "security",
+        category: "security",
+        actorId: actor.id,
+        actorName: actor.name,
+        entityType: "user",
+        entityId: id,
+        actionUrl: `/dashboard/users?focus=${id}`,
       }),
     ]);
     return ok(updatedRes.data);

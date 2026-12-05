@@ -95,6 +95,7 @@
   --strut-accent-hover: oklch(0.46 0.22 268);
   --strut-accent-soft: oklch(0.51 0.22 268 / 0.11);
   --strut-accent-foreground: oklch(0.99 0 0);
+  --strut-focus-ring: color-mix(in srgb, var(--strut-accent) 45%, transparent);
   --strut-destructive: oklch(0.58 0.22 25);
   --strut-destructive-soft: oklch(0.58 0.22 25 / 0.1);
   --strut-success: oklch(0.56 0.17 150);
@@ -142,6 +143,7 @@
   --strut-accent-hover: oklch(0.69 0.195 268);
   --strut-accent-soft: oklch(0.64 0.21 268 / 0.18);
   --strut-accent-foreground: oklch(0.99 0 0);
+  --strut-focus-ring: color-mix(in srgb, var(--strut-accent) 50%, transparent);
   --strut-destructive: oklch(0.66 0.2 25);
   --strut-destructive-soft: oklch(0.66 0.2 25 / 0.16);
   --strut-success: oklch(0.73 0.18 150);
@@ -876,4 +878,24 @@ button,
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+@layer base {
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus:not(
+    :focus-visible
+  ) {
+    outline: none;
+  }
+  :where(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+    outline: 2px solid var(--strut-focus-ring);
+    outline-offset: 2px;
+  }
 }

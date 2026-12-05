@@ -23,10 +23,12 @@ import type {
   DecideApprovalInput,
   GroupDto,
   ImportRecordsInput,
+  NavigationBundle,
   NotificationItem,
   NotificationPrefs,
   OverviewAnalytics,
   PermissionDto,
+  PersonalNavOverride,
   PublicAppSettings,
   RecordComment,
   RecordsListResponse,
@@ -50,6 +52,7 @@ import type {
   WebhookEndpointItem,
   WorkspaceItem,
   WorkspaceMembershipSummary,
+  WorkspaceNavConfig,
 } from "../schemas";
 
 export interface StrutMeResponse {
@@ -119,10 +122,31 @@ export interface StrutApiClient {
   getPublicSettings(opts?: RequestOpts): Promise<PublicAppSettings>;
   getSettings(opts?: RequestOpts): Promise<AppSettings>;
   updateSettings(input: UpdateAppSettingsInput): Promise<AppSettings>;
-  listNotifications(opts?: RequestOpts): Promise<NotificationItem[]>;
+  listNotifications(
+    query?: Partial<import("../schemas/notifications").NotificationListQuery>,
+    opts?: RequestOpts,
+  ): Promise<{
+    items: NotificationItem[];
+    total: number;
+    unreadCount: number;
+  }>;
   markNotificationRead(id: string): Promise<void>;
+  markNotificationUnread(id: string): Promise<void>;
+  archiveNotification(id: string): Promise<void>;
+  snoozeNotification(
+    id: string,
+    preset: "1h" | "tomorrow" | "next_week",
+  ): Promise<void>;
+  deleteNotification(id: string): Promise<void>;
   markAllNotificationsRead(): Promise<void>;
   clearReadNotifications(): Promise<void>;
+  getRecord(
+    id: string,
+    opts?: RequestOpts,
+  ): Promise<RecordsListResponse["items"][number]>;
+  getApproval(id: string, opts?: RequestOpts): Promise<ApprovalItem>;
+  getAuditEntry(id: string, opts?: RequestOpts): Promise<AuditLogEntry>;
+  getWebhook(id: string, opts?: RequestOpts): Promise<WebhookEndpointItem>;
   listRecordComments(
     recordId: string,
     opts?: RequestOpts,
@@ -192,4 +216,13 @@ export interface StrutApiClient {
     matchedVia: string[];
     isWildcard: boolean;
   }>;
+  getNavigation(opts?: RequestOpts): Promise<NavigationBundle>;
+  saveWorkspaceNavigation(
+    input: WorkspaceNavConfig,
+  ): Promise<WorkspaceNavConfig>;
+  resetWorkspaceNavigation(): Promise<WorkspaceNavConfig>;
+  savePersonalNavigation(
+    input: PersonalNavOverride,
+  ): Promise<PersonalNavOverride>;
+  resetPersonalNavigation(): Promise<{ reset: true }>;
 }

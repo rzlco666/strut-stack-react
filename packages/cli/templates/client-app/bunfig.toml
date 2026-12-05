@@ -1,0 +1,8 @@
+[test]
+root = "./src"
+
+# Scoped registry for @strut packages hosted on GitHub Packages.
+# Local dev: export NPM_TOKEN=<github-pat-with-read:packages>
+# GitHub Actions CI: expose secrets.GITHUB_TOKEN as NPM_TOKEN
+[install.scopes]
+"@strut" = { url = "https://npm.pkg.github.com", token = "$NPM_TOKEN" }

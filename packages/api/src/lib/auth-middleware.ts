@@ -33,6 +33,7 @@ import { respondError } from "./respond";
 export type AuthEnv = {
   Variables: {
     authUser: AuthContextUser;
+    requestId?: string;
   };
 };
 

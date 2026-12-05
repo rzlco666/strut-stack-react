@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import catalog from "../../catalog.json";
 import { sanitizeCsvCell } from "../data-table/csv";
+import { StrutLogo } from "../foundation/StrutLogo";
 
 describe("@strut/ui-web catalog & csv", () => {
   test("every filePath in catalog.json exists", () => {
@@ -146,5 +147,12 @@ describe("@strut/ui-web catalog & csv", () => {
     expect(sanitizeCsvCell("-2")).toBe('"\'-2"');
     expect(sanitizeCsvCell("@SUM(A1)")).toBe('"\'@SUM(A1)"');
     expect(sanitizeCsvCell("normal")).toBe('"normal"');
+  });
+
+  test("StrutLogo defaults aria-label to Strut Stack and accepts brandName", () => {
+    const defaultEl = StrutLogo({});
+    expect(defaultEl.props["aria-label"]).toBe("Strut Stack");
+    const customEl = StrutLogo({ brandName: "Acme Corp" });
+    expect(customEl.props["aria-label"]).toBe("Acme Corp");
   });
 });

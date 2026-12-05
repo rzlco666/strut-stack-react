@@ -1,33 +1,38 @@
 import {
   ArrowRightFromSquare,
   Check,
+  ChevronDown,
+  ChevronRight,
   ChevronsExpandVertical,
   Gear,
   House,
   Layers,
-  Magnifier,
   Palette,
   Person,
 } from "@gravity-ui/icons";
-import type { TranslationKey } from "@strut/core";
+import type { ResolvedNavigation, ResolvedNavLeaf } from "@strut/core";
 import type {
   SidebarCollapsible,
   SidebarSide,
   SidebarVariant,
   SidebarWidth,
 } from "@strut/tokens";
-import { cn, DropdownMenu, Kbd, StrutLogo, Tooltip } from "@strut/ui-web";
+import { cn, DropdownMenu, StrutLogo } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useT } from "../../lib/preferences";
-import type { NavSection } from "./nav-config";
+import { NavIcon } from "./nav-icons";
+import { SidebarEditBar } from "./SidebarEditBar";
+import { isNavLeafActive, SidebarNavItem } from "./SidebarNavItem";
 
 export interface SidebarNavProps {
-  sections: NavSection[];
+  resolved: ResolvedNavigation;
   pathname: string;
   collapsed: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onOpenPalette: () => void;
+  onOpenStudio: () => void;
   variant: SidebarVariant;
   side: SidebarSide;
   collapsible: SidebarCollapsible;
@@ -42,6 +47,12 @@ export interface SidebarNavProps {
   onSignOut: () => void;
   totalRecords?: number | undefined;
   unreadCount: number;
+  onTogglePin: (id: string) => void;
+  onToggleHide: (id: string) => void;
+  onToggleCollapseSection: (sectionId: string) => void;
+  onToggleCollapseFolder: (folderId: string) => void;
+  onReorderItemsInSection: (sectionId: string, itemIds: string[]) => void;
+  onReorderPinned: (pinnedIds: string[]) => void;
 }
 
 const WIDTH_CLASS: Record<SidebarWidth, string> = {
@@ -50,38 +61,57 @@ const WIDTH_CLASS: Record<SidebarWidth, string> = {
   wide: "w-64 lg:w-[280px]",
 };
 
-export function SidebarNav({
-  sections,
-  pathname,
-  collapsed,
-  mobileOpen,
-  onCloseMobile,
-  onOpenPalette,
-  variant,
-  side,
-  collapsible,
-  width,
-  activeWorkspaceId,
-  activeWorkspaceName,
-  workspaces,
-  onSwitchWorkspace,
-  userName,
-  userInitial,
-  onNavigate,
-  onSignOut,
-  totalRecords,
-  unreadCount,
-}: SidebarNavProps) {
-  const { t } = useT();
-  const isRight = side === "right";
-  const isOffcanvas = collapsible === "offcanvas";
+function moveId(ids: string[], from: number, to: number): string[] {
+  if (to < 0 || to >= ids.length || from === to) return ids;
+  const next = [...ids];
+  const [item] = next.splice(from, 1);
+  if (item !== undefined) next.splice(to, 0, item);
+  return next;
+}
 
+export function SidebarNav(props: SidebarNavProps) {
+  const {
+    resolved,
+    pathname,
+    collapsed,
+    mobileOpen,
+    onCloseMobile,
+    onOpenPalette,
+    onOpenStudio,
+    variant,
+    side,
+    collapsible,
+    width,
+    activeWorkspaceId,
+    activeWorkspaceName,
+    workspaces,
+    onSwitchWorkspace,
+    userName,
+    userInitial,
+    onNavigate,
+    onSignOut,
+    totalRecords,
+    unreadCount,
+    onTogglePin,
+    onToggleHide,
+    onToggleCollapseSection,
+    onToggleCollapseFolder,
+    onReorderItemsInSection,
+    onReorderPinned,
+  } = props;
+  const { t } = useT();
+  const [editMode, setEditMode] = useState(false);
+  const [dragState, setDragState] = useState<{
+    scope: string;
+    index: number;
+  } | null>(null);
+
+  const isRight = side === "right";
   const desktopWidthClass = collapsed
-    ? isOffcanvas
+    ? collapsible === "offcanvas"
       ? "w-64 lg:w-0 lg:overflow-hidden lg:border-0 lg:p-0 lg:m-0"
       : "w-64 lg:w-16"
     : WIDTH_CLASS[width];
-
   const variantClass =
     variant === "floating"
       ? cn(
@@ -94,6 +124,16 @@ export function SidebarNav({
             "glass-sidebar lg:sticky lg:top-0 lg:h-screen lg:rounded-none",
             isRight ? "lg:border-l" : "lg:border-r",
           );
+
+  const pinnedSet = new Set(resolved.pinned.map((p) => p.id));
+  const itemCount = (leaf: ResolvedNavLeaf) =>
+    leaf.kind !== "external" && leaf.to === "/dashboard/data" && totalRecords
+      ? totalRecords
+      : leaf.kind !== "external" &&
+          leaf.to === "/dashboard/notifications" &&
+          unreadCount > 0
+        ? unreadCount
+        : undefined;
 
   return (
     <aside
@@ -166,86 +206,167 @@ export function SidebarNav({
           ]}
         />
         {!collapsed ? (
-          <button
-            type="button"
-            onClick={onOpenPalette}
-            className="mt-2 flex h-9 w-full items-center justify-between rounded-control bg-field px-2.5 text-body text-text-muted transition-colors duration-150 ease-out-strong hover:bg-surface-secondary hover:text-text-primary"
-          >
-            <span className="flex items-center gap-2">
-              <Magnifier className="h-3.5 w-3.5" />
-              <span>{t("common.search")}</span>
-            </span>
-            <Kbd>
-              {typeof navigator !== "undefined" &&
-              /Mac|iPhone|iPad/i.test(navigator.platform)
-                ? "⌘K"
-                : "Ctrl K"}
-            </Kbd>
-          </button>
+          <SidebarEditBar
+            editMode={editMode}
+            onToggleEditMode={() => setEditMode((v) => !v)}
+            onOpenStudio={onOpenStudio}
+            onOpenPalette={onOpenPalette}
+            collapsed={collapsed}
+          />
         ) : null}
       </div>
 
-      <nav className="flex-1 space-y-6 overflow-y-auto px-2.5 py-1">
-        {sections.map((sec) => (
-          <div key={sec.titleKey} className="space-y-0.5">
-            {!collapsed ? (
-              <p className="px-2.5 pb-1.5 text-meta font-medium text-text-muted">
-                {t(sec.titleKey as TranslationKey)}
-              </p>
-            ) : null}
-            {sec.items.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.to === "/dashboard"
-                  ? pathname === "/dashboard" || pathname === "/dashboard/"
-                  : pathname.startsWith(item.to);
-              const count =
-                item.to === "/dashboard/data" && totalRecords
-                  ? totalRecords
-                  : item.to === "/dashboard/notifications" && unreadCount > 0
-                    ? unreadCount
-                    : undefined;
-              const linkEl = (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={onCloseMobile}
-                  className={cn(
-                    "flex h-9 items-center justify-between rounded-control px-2.5 text-body font-medium transition-[background-color,color,box-shadow] duration-150 ease-out-strong",
-                    collapsed && "justify-center px-0",
-                    active
-                      ? "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)]"
-                      : "text-text-muted hover:bg-surface-elevated/70 hover:text-text-primary",
-                  )}
-                >
-                  <span className="flex items-center gap-2.5 overflow-hidden">
-                    <Icon
-                      className={cn(
-                        "h-4 w-4 shrink-0",
-                        active && "text-accent",
-                      )}
-                    />
-                    {!collapsed ? (
-                      <span className="truncate">{t(item.labelKey)}</span>
-                    ) : null}
-                  </span>
-                  {!collapsed && count !== undefined ? (
-                    <span className="text-meta tabular-nums text-text-muted">
-                      {count}
-                    </span>
-                  ) : null}
-                </Link>
-              );
-              return collapsed ? (
-                <Tooltip key={item.to} content={t(item.labelKey)}>
-                  {linkEl}
-                </Tooltip>
-              ) : (
-                linkEl
+      <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-1">
+        {!collapsed && resolved.pinned.length > 0 ? (
+          <div className="space-y-0.5">
+            <p className="px-2.5 pb-1 text-meta font-medium text-text-muted">
+              {t("navCustom.pinned")}
+            </p>
+            {resolved.pinned.map((item, idx) => {
+              const ids = resolved.pinned.map((p) => p.id);
+              return (
+                <SidebarNavItem
+                  key={`pin-${item.id}`}
+                  item={item}
+                  pathname={pathname}
+                  collapsed={collapsed}
+                  editMode={editMode}
+                  isPinned
+                  count={itemCount(item)}
+                  canMoveUp={idx > 0}
+                  canMoveDown={idx < ids.length - 1}
+                  onCloseMobile={onCloseMobile}
+                  onTogglePin={onTogglePin}
+                  onToggleHide={onToggleHide}
+                  onOpenStudio={onOpenStudio}
+                  onMove={(dir) => onReorderPinned(moveId(ids, idx, idx + dir))}
+                  onDragStart={() =>
+                    setDragState({ scope: "pinned", index: idx })
+                  }
+                  onDropOn={() => {
+                    if (dragState?.scope === "pinned") {
+                      onReorderPinned(moveId(ids, dragState.index, idx));
+                    }
+                    setDragState(null);
+                  }}
+                />
               );
             })}
           </div>
-        ))}
+        ) : null}
+
+        {resolved.sections.map((sec) => {
+          const itemIds = sec.items.map((n) => n.id);
+          return (
+            <div key={sec.id} className="space-y-0.5">
+              {!collapsed ? (
+                <button
+                  type="button"
+                  onClick={() => onToggleCollapseSection(sec.id)}
+                  className="flex w-full items-center justify-between px-2.5 pb-1 text-meta font-medium text-text-muted hover:text-text-primary"
+                >
+                  <span>{sec.label}</span>
+                  {sec.collapsed ? (
+                    <ChevronRight className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
+              ) : null}
+              {!sec.collapsed || collapsed
+                ? sec.items.map((node, idx) => {
+                    if (node.kind === "folder") {
+                      const hasActiveChild = node.children.some((c) =>
+                        isNavLeafActive(c, pathname),
+                      );
+                      return (
+                        <div key={node.id} className="space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => onToggleCollapseFolder(node.id)}
+                            className="flex h-9 w-full items-center justify-between rounded-control px-2.5 text-body font-medium text-text-muted transition-colors hover:bg-surface-elevated/70 hover:text-text-primary"
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <NavIcon name={node.icon} />
+                              {!collapsed ? (
+                                <span className="truncate">{node.label}</span>
+                              ) : null}
+                            </span>
+                            {!collapsed ? (
+                              <span className="flex items-center gap-1.5">
+                                {node.collapsed && hasActiveChild ? (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                                ) : null}
+                                {node.collapsed ? (
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                )}
+                              </span>
+                            ) : null}
+                          </button>
+                          {!node.collapsed && !collapsed ? (
+                            <div className="space-y-0.5 pl-4">
+                              {node.children.map((child) => (
+                                <SidebarNavItem
+                                  key={child.id}
+                                  item={child}
+                                  pathname={pathname}
+                                  collapsed={collapsed}
+                                  editMode={editMode}
+                                  isPinned={pinnedSet.has(child.id)}
+                                  count={itemCount(child)}
+                                  onCloseMobile={onCloseMobile}
+                                  onTogglePin={onTogglePin}
+                                  onToggleHide={onToggleHide}
+                                  onOpenStudio={onOpenStudio}
+                                />
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    }
+                    return (
+                      <SidebarNavItem
+                        key={node.id}
+                        item={node}
+                        pathname={pathname}
+                        collapsed={collapsed}
+                        editMode={editMode}
+                        isPinned={pinnedSet.has(node.id)}
+                        count={itemCount(node)}
+                        canMoveUp={idx > 0}
+                        canMoveDown={idx < itemIds.length - 1}
+                        onCloseMobile={onCloseMobile}
+                        onTogglePin={onTogglePin}
+                        onToggleHide={onToggleHide}
+                        onOpenStudio={onOpenStudio}
+                        onMove={(dir) =>
+                          onReorderItemsInSection(
+                            sec.id,
+                            moveId(itemIds, idx, idx + dir),
+                          )
+                        }
+                        onDragStart={() =>
+                          setDragState({ scope: sec.id, index: idx })
+                        }
+                        onDropOn={() => {
+                          if (dragState?.scope === sec.id) {
+                            onReorderItemsInSection(
+                              sec.id,
+                              moveId(itemIds, dragState.index, idx),
+                            );
+                          }
+                          setDragState(null);
+                        }}
+                      />
+                    );
+                  })
+                : null}
+            </div>
+          );
+        })}
       </nav>
 
       <div className="flex items-center justify-between gap-2 border-t border-border-hairline/60 p-2.5">

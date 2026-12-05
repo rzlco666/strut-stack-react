@@ -231,6 +231,10 @@ async function main() {
           titleKey: "notifications.welcome",
           bodyParams: { appName: "Acme Logistics" },
           type: "info",
+          category: "system",
+          entityType: "workspace",
+          entityId: "ws_acme",
+          actionUrl: "/dashboard/workspaces?focus=ws_acme",
         },
         {
           id: "ntf_seed_nova",
@@ -239,6 +243,10 @@ async function main() {
           titleKey: "notifications.welcome",
           bodyParams: { appName: "Nova Fintech" },
           type: "info",
+          category: "system",
+          entityType: "workspace",
+          entityId: "ws_nova",
+          actionUrl: "/dashboard/workspaces?focus=ws_nova",
         },
       ])
       .onConflictDoNothing();

@@ -2,6 +2,8 @@ export * from "./analytics";
 export * from "./approvals";
 export * from "./audit";
 export * from "./groups";
+export * from "./navigation";
+export * from "./navigation-resolver";
 export * from "./notifications";
 export * from "./profile";
 export * from "./rbac";

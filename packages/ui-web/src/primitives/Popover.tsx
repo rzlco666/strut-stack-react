@@ -30,7 +30,7 @@ export function Popover({
         />
       )}
       <BasePopover.Portal>
-        <BasePopover.Positioner align={align} sideOffset={6} className="z-50">
+        <BasePopover.Positioner align={align} sideOffset={6} className="z-[80]">
           <BasePopover.Popup
             className={cn(
               "strut-overlay rounded-card p-3 text-text-primary",

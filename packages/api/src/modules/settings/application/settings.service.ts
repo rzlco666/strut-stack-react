@@ -6,7 +6,10 @@ import {
   type UpdateAppSettingsInput,
 } from "@strut/core";
 import type { DomainError } from "../../../lib/domain-error";
-import { actorHoldsAllPermissions } from "../../../lib/privilege-guard";
+import {
+  actorHoldsAllPermissions,
+  checkCanGrantPermissions,
+} from "../../../lib/privilege-guard";
 import type { AuditLogger, AuthContextUser } from "../../../shared/ports";
 import type { RbacRepository } from "../../rbac/domain/rbac.port";
 import type { SettingsRepository } from "../domain/settings.port";
@@ -71,6 +74,10 @@ export class SettingsService {
 
   async createApiKey(actor: AuthContextUser, input: CreateApiKeyInput) {
     const wsId = actor.activeWorkspaceId;
+    if (input.scopes.length > 0) {
+      const permCheck = checkCanGrantPermissions(actor, input.scopes);
+      if (!permCheck.ok) return permCheck;
+    }
     const res = await this.repo.createApiKey(wsId, input, actor.email);
     if (!res.ok) return res;
     await this.audit.log({

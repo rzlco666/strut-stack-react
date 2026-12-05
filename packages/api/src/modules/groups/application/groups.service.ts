@@ -85,6 +85,15 @@ export class GroupsService {
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "Group not found" } as const);
     }
+    await this.audit.log({
+      workspaceId: actor.activeWorkspaceId,
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: "groups.remove",
+      resource: "groups",
+      targetId: id,
+      metadata: { name: ceiling.data.group.name },
+    });
     return ok(undefined);
   }
 
@@ -138,6 +147,12 @@ export class GroupsService {
           titleKey: "notifications.groupRolesUpdated",
           bodyParams: { groupName: updated.name },
           type: "security",
+          category: "security",
+          actorId: actor.id,
+          actorName: actor.name,
+          entityType: "group",
+          entityId: updated.id,
+          actionUrl: `/dashboard/groups?focus=${updated.id}`,
         }),
       ),
     ]);

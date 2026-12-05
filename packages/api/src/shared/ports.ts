@@ -34,13 +34,30 @@ export interface AuditLogger {
   ): Promise<Result<void, DbError>>;
 }
 
+export interface NotificationDispatchInput {
+  workspaceId?: string;
+  userId: string;
+  titleKey: string;
+  bodyParams: Record<string, string | number> | null;
+  type: NotificationItem["type"];
+  category?: NotificationItem["category"];
+  actorId?: string | null;
+  actorName?: string | null;
+  entityType?: NotificationItem["entityType"];
+  entityId?: string | null;
+  actionUrl?: string | null;
+  actionMeta?: NotificationItem["actionMeta"];
+  prefKey?: "securityAlerts" | "recordUpdates" | "roleChanges" | "systemDigest";
+}
+
 export interface NotificationDispatcher {
-  dispatch(
-    input: Omit<
-      NotificationItem,
-      "id" | "readAt" | "createdAt" | "workspaceId"
-    > & {
-      workspaceId?: string;
-    },
-  ): Promise<Result<void, DbError>>;
+  dispatch(input: NotificationDispatchInput): Promise<Result<void, DbError>>;
+}
+
+export interface WebhookEmitter {
+  emitEvent(
+    workspaceId: string,
+    eventType: string,
+    payload: Record<string, unknown>,
+  ): Promise<void>;
 }

@@ -1,8 +1,24 @@
 import type { ErrorCode, Result } from "@strut/core";
-import type { Context } from "hono";
+import type { Context, TypedResponse } from "hono";
+import type { JSONParsed } from "hono/utils/types";
 import type { DomainError } from "./domain-error";
 
-type ErrorStatusCode = 400 | 401 | 403 | 404 | 409 | 429 | 503;
+export type ErrorStatusCode = 400 | 401 | 403 | 404 | 409 | 429 | 503;
+
+export interface ApiErrorBody {
+  error: {
+    code: ErrorCode;
+    message: string;
+    fieldErrors?: Record<string, string[]>;
+  };
+}
+
+export type ErrorResponse = Response &
+  TypedResponse<ApiErrorBody, ErrorStatusCode, "json">;
+
+export type ResultResponse<T> =
+  | (Response & TypedResponse<JSONParsed<T>, 200 | 201, "json">)
+  | ErrorResponse;
 
 const ERROR_MAP: Record<
   DomainError["type"],
@@ -33,7 +49,7 @@ const ERROR_MAP: Record<
   DB_UNAVAILABLE: { status: 503, code: "INTERNAL_ERROR" },
 };
 
-export function respondError(c: Context, error: DomainError) {
+export function respondError(c: Context, error: DomainError): ErrorResponse {
   const mapped = ERROR_MAP[error.type];
   return c.json(
     {
@@ -53,6 +69,6 @@ export function respondResult<T>(
   c: Context,
   res: Result<T, DomainError>,
   status: 200 | 201 = 200,
-) {
+): ResultResponse<T> {
   return res.ok ? c.json(res.data, status) : respondError(c, res.error);
 }

@@ -1,25 +1,67 @@
 {
   "name": "@strut/db",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "type": "module",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "files": [
+    "dist",
+    "drizzle",
+    "README.md"
+  ],
   "exports": {
-    ".": "./src/index.ts",
-    "./schema": "./src/schema/index.ts",
-    "./seed-data": "./src/seed-data.ts",
-    "./seed-enterprise": "./src/seed-enterprise.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./schema": {
+      "types": "./dist/schema/index.d.ts",
+      "import": "./dist/schema/index.js",
+      "default": "./dist/schema/index.js"
+    },
+    "./rls": {
+      "types": "./dist/rls.d.ts",
+      "import": "./dist/rls.js",
+      "default": "./dist/rls.js"
+    },
+    "./migrate": {
+      "types": "./dist/migrate.d.ts",
+      "import": "./dist/migrate.js",
+      "default": "./dist/migrate.js"
+    },
+    "./seed-data": {
+      "types": "./dist/seed-data.d.ts",
+      "import": "./dist/seed-data.js",
+      "default": "./dist/seed-data.js"
+    },
+    "./seed-enterprise": {
+      "types": "./dist/seed-enterprise.d.ts",
+      "import": "./dist/seed-enterprise.js",
+      "default": "./dist/seed-enterprise.js"
+    }
   },
   "dependencies": {
-    "@strut/core": "workspace:*",
+    "@strut/core": "workspace:*"
+  },
+  "peerDependencies": {
     "drizzle-orm": "^0.45.0",
     "pg": "^8.16.0"
   },
   "devDependencies": {
     "@types/pg": "^8.16.0",
-    "drizzle-kit": "^0.31.0"
+    "drizzle-kit": "^0.31.0",
+    "drizzle-orm": "^0.45.0",
+    "pg": "^8.16.0"
   },
   "scripts": {
+    "build": "bun build src/index.ts src/schema/index.ts src/rls.ts src/migrate.ts src/seed-data.ts src/seed-enterprise.ts --outdir dist --root src --target=bun --packages=external --splitting && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun run src/migrate.ts",
     "db:push": "bun --env-file=../../.env run drizzle-kit push",
     "db:rls": "bun --env-file=../../.env run src/apply-rls.ts",
     "db:seed": "bun --env-file=../../.env run src/seed.ts"

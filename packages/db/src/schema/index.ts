@@ -1,4 +1,5 @@
 export * from "./auth";
+export * from "./batteries";
 export * from "./enterprise";
 export * from "./platform";
 export * from "./rbac";

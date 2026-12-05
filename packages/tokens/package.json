@@ -1,16 +1,30 @@
 {
   "name": "@strut/tokens",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "type": "module",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
   "sideEffects": [
     "*.css"
   ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src/tokens.css",
+    "README.md"
+  ],
   "exports": {
-    ".": "./src/index.ts",
-    "./tokens.css": "./src/tokens.css"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./tokens.css": "./dist/tokens.css"
   },
   "scripts": {
+    "build": "bun build ./src/index.ts --outdir ./dist --target=browser --format=esm --packages=external && tsc -p tsconfig.build.json --emitDeclarationOnly && bun -e \"import { copyFileSync } from 'node:fs'; copyFileSync('src/tokens.css', 'dist/tokens.css')\"",
     "typecheck": "tsc --noEmit"
   }
 }

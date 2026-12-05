@@ -1,10 +1,20 @@
-import type { AppSettings, AuditLogEntry } from "@strut/core";
+import type {
+  AppSettings,
+  AuditLogEntry,
+  DeeplinkEntityType,
+  NotificationActionMeta,
+  NotificationCategory,
+  NotificationItem,
+  PersonalNavOverride,
+  WorkspaceNavConfig,
+} from "@strut/core";
 import {
   boolean,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
@@ -120,8 +130,23 @@ export const notifications = pgTable(
       string,
       string | number
     > | null>(),
-    type: text("type").notNull().default("info"),
+    type: text("type")
+      .$type<NotificationItem["type"]>()
+      .notNull()
+      .default("info"),
+    category: text("category")
+      .$type<NotificationCategory>()
+      .notNull()
+      .default("system"),
+    actorId: text("actor_id"),
+    actorName: text("actor_name"),
+    entityType: text("entity_type").$type<DeeplinkEntityType>(),
+    entityId: text("entity_id"),
+    actionUrl: text("action_url"),
+    actionMeta: jsonb("action_meta").$type<NotificationActionMeta | null>(),
     readAt: timestamp("read_at", { withTimezone: true }),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -132,6 +157,42 @@ export const notifications = pgTable(
       t.userId,
       t.createdAt,
     ),
+    index("notifications_user_unread_idx").on(t.userId, t.readAt, t.createdAt),
     tenantRlsPolicy("notifications", t.workspaceId),
+  ],
+).enableRLS();
+
+export const workspaceNavigation = pgTable(
+  "workspace_navigation",
+  {
+    workspaceId: text("workspace_id")
+      .primaryKey()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    config: jsonb("config").$type<WorkspaceNavConfig>().notNull(),
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [tenantRlsPolicy("workspace_navigation", t.workspaceId)],
+).enableRLS();
+
+export const userNavigationPrefs = pgTable(
+  "user_navigation_prefs",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    override: jsonb("override").$type<PersonalNavOverride>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.userId] }),
+    tenantRlsPolicy("user_navigation_prefs", t.workspaceId),
   ],
 ).enableRLS();

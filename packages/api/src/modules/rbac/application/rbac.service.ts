@@ -48,14 +48,17 @@ export class RbacService {
       return err({ type: "NOT_FOUND", message: "Role not found" } as const);
     }
     const source = sourceRes.data;
+    const clonedPerms = source.permissions.includes(WILDCARD_PERMISSION)
+      ? []
+      : source.permissions;
+    const permCheck = checkCanGrantPermissions(actor, clonedPerms);
+    if (!permCheck.ok) return permCheck;
     const suffix = crypto.randomUUID().slice(0, 4);
     const createdRes = await this.repo.createRole(wsId, {
       slug: `${source.slug}_copy_${suffix}`,
       name: `${source.name} (Copy)`,
       description: source.description ?? undefined,
-      permissions: source.permissions.includes(WILDCARD_PERMISSION)
-        ? []
-        : source.permissions,
+      permissions: clonedPerms,
     });
     if (!createdRes.ok) return createdRes;
     await this.audit.log({
@@ -87,6 +90,25 @@ export class RbacService {
     if (!updatedRes.data) {
       return err({ type: "NOT_FOUND", message: "Role not found" } as const);
     }
+    await this.audit.log({
+      workspaceId: wsId,
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: "rbac.role.update",
+      resource: "rbac",
+      targetId: id,
+      metadata: {
+        name: updatedRes.data.name,
+        before: {
+          name: existingRes.data.name,
+          description: existingRes.data.description,
+        },
+        after: {
+          name: updatedRes.data.name,
+          description: updatedRes.data.description,
+        },
+      },
+    });
     return ok(updatedRes.data);
   }
 
@@ -173,10 +195,18 @@ export class RbacService {
     const effectiveRoles = listRes.data.roles.filter((r) => roleSet.has(r.id));
     const matchedVia: string[] = [];
     let isWildcard = false;
+    const [reqRes] = input.permission.split(":");
+    const resourceWildcard = reqRes ? `${reqRes}:*` : "";
     for (const role of effectiveRoles) {
       if (role.permissions.includes(WILDCARD_PERMISSION)) {
         isWildcard = true;
         matchedVia.push(`${role.name} (*:*)`);
+      } else if (
+        resourceWildcard &&
+        role.permissions.includes(resourceWildcard)
+      ) {
+        isWildcard = true;
+        matchedVia.push(`${role.name} (${resourceWildcard})`);
       } else if (role.permissions.includes(input.permission)) {
         matchedVia.push(role.name);
       }

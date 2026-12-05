@@ -1,7 +1,14 @@
 import { createDb } from "@strut/db";
+import { sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
+import {
+  createHealthHandler,
+  type HealthProbe,
+  requestIdMiddleware,
+} from "./batteries/observability";
+import type { StrutPorts } from "./kernel/module";
 import { createBetterAuth } from "./lib/auth-better";
 import { createMemoryAuthRoutes } from "./lib/auth-memory";
 import {
@@ -31,6 +38,10 @@ import { GroupsService } from "./modules/groups/application/groups.service";
 import { DrizzleGroupsRepository } from "./modules/groups/infrastructure/groups.drizzle";
 import { MemoryGroupsRepository } from "./modules/groups/infrastructure/groups.memory";
 import { createGroupsRoutes } from "./modules/groups/presentation/groups.routes";
+import { NavigationService } from "./modules/navigation/application/navigation.service";
+import { DrizzleNavigationRepository } from "./modules/navigation/infrastructure/navigation.drizzle";
+import { MemoryNavigationRepository } from "./modules/navigation/infrastructure/navigation.memory";
+import { createNavigationRoutes } from "./modules/navigation/presentation/navigation.routes";
 import { NotificationsService } from "./modules/notifications/application/notifications.service";
 import { DrizzleNotificationsRepository } from "./modules/notifications/infrastructure/notifications.drizzle";
 import { MemoryNotificationsRepository } from "./modules/notifications/infrastructure/notifications.memory";
@@ -70,6 +81,9 @@ import { MemoryStore } from "./shared/memory-store";
 export interface AppDeps {
   env?: ApiEnv;
   store?: MemoryStore;
+  ports?: Partial<StrutPorts>;
+  publicBrandName?: string;
+  healthProbe?: HealthProbe;
 }
 
 function meResponse(c: Context<AuthEnv>) {
@@ -130,17 +144,31 @@ export function createApp(deps: AppDeps = {}) {
   const auditService = new AuditService(
     db ? new DrizzleAuditRepository(db) : new MemoryAuditRepository(getMem()),
   );
+  const profileRepo = db
+    ? new DrizzleProfileRepository(db)
+    : new MemoryProfileRepository(getMem());
   const notifService = new NotificationsService(
     db
       ? new DrizzleNotificationsRepository(db)
       : new MemoryNotificationsRepository(getMem()),
+    profileRepo,
   );
-  const recordsService = new RecordsService(
+  const webhooksService = new WebhooksService(
     db
-      ? new DrizzleRecordsRepository(db)
-      : new MemoryRecordsRepository(getMem()),
+      ? new DrizzleWebhooksRepository(db)
+      : new MemoryWebhooksRepository(getMem()),
+    auditService,
+    env.USE_MEMORY_REPO || env.NODE_ENV === "test",
+    deps.ports?.queue,
+  );
+  const recordsRepo = db
+    ? new DrizzleRecordsRepository(db)
+    : new MemoryRecordsRepository(getMem());
+  const recordsService = new RecordsService(
+    recordsRepo,
     auditService,
     notifService,
+    webhooksService,
   );
   const groupsRepo = db
     ? new DrizzleGroupsRepository(db)
@@ -148,8 +176,11 @@ export function createApp(deps: AppDeps = {}) {
   const rbacRepo = db
     ? new DrizzleRbacRepository(db)
     : new MemoryRbacRepository(getMem());
+  const usersRepo = db
+    ? new DrizzleUsersRepository(db)
+    : new MemoryUsersRepository(getMem());
   const usersService = new UsersService(
-    db ? new DrizzleUsersRepository(db) : new MemoryUsersRepository(getMem()),
+    usersRepo,
     auditService,
     notifService,
     rbacRepo,
@@ -162,17 +193,19 @@ export function createApp(deps: AppDeps = {}) {
     rbacRepo,
   );
   const rbacService = new RbacService(rbacRepo, auditService);
-  const profileService = new ProfileService(
-    db
-      ? new DrizzleProfileRepository(db)
-      : new MemoryProfileRepository(getMem()),
-  );
+  const profileService = new ProfileService(profileRepo);
   const settingsService = new SettingsService(
     db
       ? new DrizzleSettingsRepository(db)
       : new MemorySettingsRepository(getMem()),
     auditService,
     rbacRepo,
+  );
+  const navigationService = new NavigationService(
+    db
+      ? new DrizzleNavigationRepository(db)
+      : new MemoryNavigationRepository(getMem()),
+    auditService,
   );
   const workspacesService = new WorkspacesService(
     db
@@ -186,13 +219,9 @@ export function createApp(deps: AppDeps = {}) {
       : new MemoryApprovalsRepository(getMem()),
     auditService,
     notifService,
-  );
-  const webhooksService = new WebhooksService(
-    db
-      ? new DrizzleWebhooksRepository(db)
-      : new MemoryWebhooksRepository(getMem()),
-    auditService,
-    env.USE_MEMORY_REPO || env.NODE_ENV === "test",
+    usersRepo,
+    recordsRepo,
+    webhooksService,
   );
   const analyticsService = new AnalyticsService(
     db
@@ -227,6 +256,7 @@ export function createApp(deps: AppDeps = {}) {
     .route("/profile", createProfileRoutes(profileService))
     .route("/audit", createAuditRoutes(auditService))
     .route("/settings", createSettingsRoutes(settingsService))
+    .route("/navigation", createNavigationRoutes(navigationService))
     .route("/notifications", createNotificationsRoutes(notifService))
     .route(
       "/workspaces",
@@ -237,9 +267,19 @@ export function createApp(deps: AppDeps = {}) {
     .route("/analytics", createAnalyticsRoutes(analyticsService));
   // @strut:gen:api-modules
 
+  const healthProbe: HealthProbe | undefined =
+    deps.healthProbe ??
+    (db
+      ? async () => {
+          await db.execute(sql`SELECT 1`);
+          return true;
+        }
+      : undefined);
+
   const baseApp = new Hono<AuthEnv>()
     .onError(handleApiError)
     .use("*", secureHeaders())
+    .use("*", requestIdMiddleware())
     .use("*", createCorsMiddleware(env.WEB_ORIGIN))
     .use(
       "/api/*",
@@ -261,13 +301,11 @@ export function createApp(deps: AppDeps = {}) {
       "/api/*",
       createCsrfOriginGuard(env.WEB_ORIGIN, env.NODE_ENV === "production"),
     )
-    .get("/api/health", (c) =>
-      c.json({ status: "ok", timestamp: new Date().toISOString() }),
-    )
+    .get("/api/health", createHealthHandler(healthProbe))
     .get("/api/settings/public", async (c) => {
       c.header("Cache-Control", "public, max-age=30");
       return c.json({
-        appName: "Strut Stack",
+        appName: deps.publicBrandName ?? "Strut Stack",
         tagline: "Multi-tenant enterprise admin stack",
         allowPublicSignUp: true,
         glassIntensity: "liquid",

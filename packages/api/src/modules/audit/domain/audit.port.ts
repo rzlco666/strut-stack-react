@@ -14,6 +14,10 @@ export interface AuditRepository {
     workspaceId: string,
     query: AuditQuery,
   ): Promise<Result<{ items: AuditLogEntry[]; total: number }, DbError>>;
+  findById(
+    workspaceId: string,
+    id: string,
+  ): Promise<Result<AuditLogEntry | null, DbError>>;
   append(
     workspaceId: string,
     entry: AuditAppendInput,

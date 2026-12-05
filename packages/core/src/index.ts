@@ -1,3 +1,4 @@
+export * from "./deeplinks";
 export * from "./errors";
 export * from "./i18n";
 export * from "./ids";

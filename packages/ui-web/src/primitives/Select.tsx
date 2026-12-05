@@ -71,7 +71,7 @@ export function Select({
         </BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
-        <BaseSelect.Positioner sideOffset={4} className="z-50">
+        <BaseSelect.Positioner sideOffset={4} className="z-[80]">
           <BaseSelect.Popup className="max-h-64 min-w-[var(--anchor-width)] overflow-y-auto strut-overlay rounded-card p-1.5 space-y-0.5 strut-scrollbar">
             {options.map((opt) => (
               <BaseSelect.Item

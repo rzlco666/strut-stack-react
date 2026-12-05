@@ -37,6 +37,21 @@ export function createRecordsRoutes(service: RecordsService) {
         await service.listViews(u.activeWorkspaceId, u.id),
       );
     })
+    .get("/:id", requirePermission("records:read"), async (c) =>
+      respondResult(
+        c,
+        await service.findById(
+          c.get("authUser").activeWorkspaceId,
+          c.req.param("id"),
+        ),
+      ),
+    )
+    .delete("/:id", requirePermission("records:delete"), async (c) =>
+      respondResult(
+        c,
+        await service.remove(c.get("authUser"), c.req.param("id")),
+      ),
+    )
     .post(
       "/views",
       requirePermission("records:read"),

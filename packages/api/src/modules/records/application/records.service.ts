@@ -11,6 +11,7 @@ import type {
   AuditLogger,
   AuthContextUser,
   NotificationDispatcher,
+  WebhookEmitter,
 } from "../../../shared/ports";
 import type { RecordsRepository } from "../domain/records.port";
 
@@ -19,10 +20,41 @@ export class RecordsService {
     private readonly repo: RecordsRepository,
     private readonly audit: AuditLogger,
     private readonly notifications: NotificationDispatcher,
+    private readonly webhooks?: WebhookEmitter,
   ) {}
 
   list(workspaceId: string, query: RecordsQuery) {
     return this.repo.list(workspaceId, { ...query, workspaceId });
+  }
+
+  async findById(workspaceId: string, id: string) {
+    const res = await this.repo.findById(workspaceId, id);
+    if (!res.ok) return res;
+    if (!res.data) {
+      return err({ type: "NOT_FOUND", message: "Record not found" } as const);
+    }
+    return ok(res.data);
+  }
+
+  async remove(actor: AuthContextUser, id: string) {
+    const res = await this.repo.bulk(actor.activeWorkspaceId, {
+      ids: [id],
+      action: "delete",
+    });
+    if (!res.ok) return res;
+    if (res.data === 0) {
+      return err({ type: "NOT_FOUND", message: "Record not found" } as const);
+    }
+    await this.audit.log({
+      workspaceId: actor.activeWorkspaceId,
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: "records.delete",
+      resource: "records",
+      targetId: id,
+      metadata: null,
+    });
+    return ok({ deleted: true });
   }
 
   private async checkRecordQuota(workspaceId: string, incomingCount: number) {
@@ -56,6 +88,17 @@ export class RecordsService {
       targetId: res.data.id,
       metadata: { code: res.data.code },
     });
+    if (this.webhooks) {
+      try {
+        await this.webhooks.emitEvent(wsId, "records.created", {
+          recordId: res.data.id,
+          code: res.data.code,
+          title: res.data.title,
+        });
+      } catch {
+        // ignore webhook failures
+      }
+    }
     return res;
   }
 
@@ -210,6 +253,12 @@ export class RecordsService {
         titleKey: "notifications.bulkComplete",
         bodyParams: { count: res.data, action: input.action },
         type: "info",
+        category: "records",
+        actorId: actor.id,
+        actorName: actor.name,
+        entityType: "record",
+        entityId: null,
+        actionUrl: "/dashboard/data",
       }),
     ]);
     return ok({ affected: res.data });

@@ -31,6 +31,7 @@ export const strutKeys = {
     ["strut", "webhooks", endpointId, "deliveries"] as const,
   overviewAnalytics: (range: AnalyticsRange, workspaceId?: string) =>
     ["strut", "analytics", "overview", range, workspaceId ?? "active"] as const,
+  navigation: ["strut", "navigation"] as const,
 };
 
 export interface QueryOpts {
@@ -93,11 +94,39 @@ export function createQueryHooks(client: StrutApiClient) {
         queryFn: ({ signal }) => client.getPublicSettings({ signal }),
         enabled: opts?.enabled ?? true,
       }),
-    useNotifications: (opts?: QueryOpts) =>
+    useNotifications: (
+      query?: Partial<import("../schemas/notifications").NotificationListQuery>,
+      opts?: QueryOpts,
+    ) =>
       useQuery({
-        queryKey: strutKeys.notifications,
-        queryFn: ({ signal }) => client.listNotifications({ signal }),
+        queryKey: [...strutKeys.notifications, query ?? {}],
+        queryFn: ({ signal }) => client.listNotifications(query, { signal }),
         enabled: opts?.enabled ?? true,
+        refetchInterval: 30_000,
+      }),
+    useRecord: (id: string | undefined, opts?: QueryOpts) =>
+      useQuery({
+        queryKey: ["strut", "record", id],
+        queryFn: ({ signal }) => client.getRecord(id ?? "", { signal }),
+        enabled: Boolean(id) && (opts?.enabled ?? true),
+      }),
+    useApproval: (id: string | undefined, opts?: QueryOpts) =>
+      useQuery({
+        queryKey: ["strut", "approval", id],
+        queryFn: ({ signal }) => client.getApproval(id ?? "", { signal }),
+        enabled: Boolean(id) && (opts?.enabled ?? true),
+      }),
+    useAuditEntry: (id: string | undefined, opts?: QueryOpts) =>
+      useQuery({
+        queryKey: ["strut", "auditEntry", id],
+        queryFn: ({ signal }) => client.getAuditEntry(id ?? "", { signal }),
+        enabled: Boolean(id) && (opts?.enabled ?? true),
+      }),
+    useWebhook: (id: string | undefined, opts?: QueryOpts) =>
+      useQuery({
+        queryKey: ["strut", "webhook", id],
+        queryFn: ({ signal }) => client.getWebhook(id ?? "", { signal }),
+        enabled: Boolean(id) && (opts?.enabled ?? true),
       }),
     useRecordComments: (recordId: string, opts?: QueryOpts) =>
       useQuery({
@@ -160,6 +189,12 @@ export function createQueryHooks(client: StrutApiClient) {
         queryKey: strutKeys.overviewAnalytics(params.range, params.workspaceId),
         queryFn: ({ signal }) =>
           client.getOverviewAnalytics(params, { signal }),
+        enabled: opts?.enabled ?? true,
+      }),
+    useNavigation: (opts?: QueryOpts) =>
+      useQuery({
+        queryKey: strutKeys.navigation,
+        queryFn: ({ signal }) => client.getNavigation({ signal }),
         enabled: opts?.enabled ?? true,
       }),
   };

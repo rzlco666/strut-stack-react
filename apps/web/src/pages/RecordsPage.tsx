@@ -310,6 +310,8 @@ export function RecordsPage() {
         <DataTable
           data={data?.items ?? []}
           columns={columns}
+          onRowClick={(r) => setDetailRecord(r)}
+          selectedRowId={detailRecord?.id ?? null}
           total={data?.total ?? 0}
           page={data?.page ?? search.page ?? 1}
           pageSize={data?.pageSize ?? search.pageSize ?? 15}

@@ -7,6 +7,9 @@ export interface TenantContext {
   workspaceId: string;
   userId: string;
   isPlatformAdmin: boolean;
+  ipAddress: string | null;
+  userAgent: string | null;
+  requestId: string;
 }
 
 const tenantStorage = new AsyncLocalStorage<TenantContext>();
@@ -65,11 +68,25 @@ export function tenantContextMiddleware(): MiddlewareHandler<AuthEnv> {
       });
     }
 
+    const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
+    const ipAddress =
+      forwarded ||
+      c.req.header("x-real-ip")?.trim() ||
+      c.req.header("cf-connecting-ip")?.trim() ||
+      null;
+    const userAgent = c.req.header("user-agent")?.trim() ?? null;
+    const requestId =
+      c.get("requestId") ??
+      (c.req.header("x-request-id")?.trim() || crypto.randomUUID());
+
     return runWithTenantContext(
       {
         workspaceId: authUser.activeWorkspaceId,
         userId: authUser.id,
         isPlatformAdmin: authUser.isPlatformAdmin,
+        ipAddress,
+        userAgent,
+        requestId,
       },
       () => next(),
     );

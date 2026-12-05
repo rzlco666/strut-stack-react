@@ -8,10 +8,12 @@ import type {
   CreateRecordInput,
   CreateSavedViewInput,
   ImportRecordsInput,
+  PersonalNavOverride,
   UpdateAppSettingsInput,
   UpdateNotificationPrefsInput,
   UpdateProfileInput,
   UpdateRecordInput,
+  WorkspaceNavConfig,
 } from "../schemas";
 import type { StrutApiClient } from "./client";
 import { createAdminMutationHooks } from "./mutations-admin";
@@ -79,6 +81,44 @@ export function createMutationHooks(client: StrutApiClient) {
       const qc = useQueryClient();
       return useMutation({
         mutationFn: (id: string) => client.markNotificationRead(id),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.notifications }),
+      });
+    },
+    useMarkNotificationUnread: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (id: string) => client.markNotificationUnread(id),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.notifications }),
+      });
+    },
+    useArchiveNotification: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (id: string) => client.archiveNotification(id),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.notifications }),
+      });
+    },
+    useSnoozeNotification: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: ({
+          id,
+          preset,
+        }: {
+          id: string;
+          preset: "1h" | "tomorrow" | "next_week";
+        }) => client.snoozeNotification(id, preset),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.notifications }),
+      });
+    },
+    useDeleteNotification: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (id: string) => client.deleteNotification(id),
         onSuccess: () =>
           qc.invalidateQueries({ queryKey: strutKeys.notifications }),
       });
@@ -186,6 +226,40 @@ export function createMutationHooks(client: StrutApiClient) {
           client.updateNotificationPrefs(input),
         onSuccess: () =>
           qc.invalidateQueries({ queryKey: strutKeys.notificationPrefs }),
+      });
+    },
+    useSaveWorkspaceNavigation: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (input: WorkspaceNavConfig) =>
+          client.saveWorkspaceNavigation(input),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.navigation }),
+      });
+    },
+    useResetWorkspaceNavigation: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: () => client.resetWorkspaceNavigation(),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.navigation }),
+      });
+    },
+    useSavePersonalNavigation: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: (input: PersonalNavOverride) =>
+          client.savePersonalNavigation(input),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.navigation }),
+      });
+    },
+    useResetPersonalNavigation: () => {
+      const qc = useQueryClient();
+      return useMutation({
+        mutationFn: () => client.resetPersonalNavigation(),
+        onSuccess: () =>
+          qc.invalidateQueries({ queryKey: strutKeys.navigation }),
       });
     },
   };

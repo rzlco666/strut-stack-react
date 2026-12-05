@@ -1,0 +1,40 @@
+{
+  "name": "@strut/admin-ui",
+  "version": "0.2.0",
+  "type": "module",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "@strut/tokens": "^0.2.0",
+    "@strut/ui-web": "^0.2.0",
+    "@strut/core": "^0.2.0"
+  },
+  "devDependencies": {
+    "@strut/tokens": "workspace:*",
+    "@strut/ui-web": "workspace:*",
+    "@strut/core": "workspace:*",
+    "@types/react": "^19.3.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "^5.8.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "bun build --target=browser --packages=external src/index.ts --outdir dist && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "test": "bun test"
+  }
+}

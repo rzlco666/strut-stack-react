@@ -24,6 +24,7 @@ export const AuditQuerySchema = z.object({
   action: z.string().trim().optional().catch(undefined),
   severity: AuditSeveritySchema.optional().catch(undefined),
   actorId: z.string().trim().optional().catch(undefined),
+  targetId: z.string().trim().optional().catch(undefined),
   search: z.string().trim().max(120).optional().catch(undefined),
   dateFrom: z
     .string()

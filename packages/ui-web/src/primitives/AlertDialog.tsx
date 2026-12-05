@@ -43,7 +43,7 @@ export function AlertDialog({
   return (
     <BaseAlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseAlertDialog.Portal>
-        <BaseAlertDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+        <BaseAlertDialog.Backdrop className="fixed inset-0 z-[65] bg-black/45 backdrop-blur-[2px]" />
         <BaseAlertDialog.Popup
           render={
             <m.div
@@ -52,7 +52,7 @@ export function AlertDialog({
               transition={springs.fluid}
             />
           }
-          className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden strut-overlay"
+          className="fixed left-1/2 top-1/2 z-[70] flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden strut-overlay"
         >
           <div className="flex items-start gap-3.5 px-6 pt-5 pb-4">
             <span

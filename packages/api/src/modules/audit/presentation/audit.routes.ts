@@ -6,17 +6,27 @@ import { validate } from "../../../lib/validate";
 import type { AuditService } from "../application/audit.service";
 
 export function createAuditRoutes(service: AuditService) {
-  return new Hono<AuthEnv>().get(
-    "/",
-    requirePermission("audit:read"),
-    validate("query", AuditQuerySchema),
-    async (c) =>
+  return new Hono<AuthEnv>()
+    .get(
+      "/",
+      requirePermission("audit:read"),
+      validate("query", AuditQuerySchema),
+      async (c) =>
+        respondResult(
+          c,
+          await service.list(
+            c.get("authUser").activeWorkspaceId,
+            c.req.valid("query"),
+          ),
+        ),
+    )
+    .get("/:id", requirePermission("audit:read"), async (c) =>
       respondResult(
         c,
-        await service.list(
+        await service.findById(
           c.get("authUser").activeWorkspaceId,
-          c.req.valid("query"),
+          c.req.param("id"),
         ),
       ),
-  );
+    );
 }

@@ -1,15 +1,18 @@
+import { Sliders } from "@gravity-ui/icons";
 import { buildAgentThemePrompt, buildCssVariablesExport } from "@strut/tokens";
-import { Sheet, ThemeCustomizerPanel, useToast } from "@strut/ui-web";
+import { Button, Sheet, ThemeCustomizerPanel, useToast } from "@strut/ui-web";
 import { usePreferences, useT } from "../../lib/preferences";
 
 export interface CustomizerDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenNavigationStudio?: () => void;
 }
 
 export function CustomizerDrawer({
   open,
   onOpenChange,
+  onOpenNavigationStudio,
 }: CustomizerDrawerProps) {
   const prefs = usePreferences();
   const { t } = useT();
@@ -34,6 +37,24 @@ export function CustomizerDrawer({
       backdrop="subtle"
       glass
     >
+      {onOpenNavigationStudio ? (
+        <div className="mb-4 flex items-center justify-between rounded-control border border-border-hairline bg-surface-elevated px-3 py-2">
+          <span className="text-body font-medium text-text-primary">
+            {t("navCustom.title")}
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              onOpenChange(false);
+              onOpenNavigationStudio();
+            }}
+          >
+            <Sliders className="h-3.5 w-3.5" />
+            <span>{t("common.edit")}</span>
+          </Button>
+        </div>
+      ) : null}
       <ThemeCustomizerPanel
         values={{
           theme: prefs.theme,

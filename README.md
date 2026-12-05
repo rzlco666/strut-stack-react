@@ -1,54 +1,141 @@
-# Strut Stack
+# Strut Framework
 
-Modular full-stack TypeScript monorepo (Windows-native + Bun `1.4.5`): Vite + React 19 + TanStack Router/Query/Table + Hono Clean Architecture + Drizzle PostgreSQL + Better Auth + `@strut/ui-web` + `strut-mcp`.
+Upgradable, Laravel-style full-stack TypeScript agency framework built for **Bun `1.4.5`** — combining versioned `@strut/*` packages, Clean Architecture, PostgreSQL Native RLS multi-tenancy, 150 OKLCH UI components, production batteries, a consumer CLI, and a standalone MCP server.
 
-## Quick Start (Windows + Bun)
+Instead of copy-pasting a monolithic starter into every client project, client apps install versioned `@strut/*` packages over a thin skeleton (`templates/client-app`). Security patches, Auth/RLS improvements, and new UI primitives flow downstream cleanly via `bun update @strut/*`.
+
+## Package Map
+
+| Package / Directory                                  | Version  | Purpose                                                                | Subpath Exports / Bins                                                    |
+| :--------------------------------------------------- | :------- | :--------------------------------------------------------------------- | :------------------------------------------------------------------------ |
+| [`@strut/tokens`](packages/tokens/README.md)         | `0.2.0`  | OKLCH CSS variables, 5 presets, 11 accents, radii, springs, typography | `.`, `./tokens.css`                                                       |
+| [`@strut/ui-web`](packages/ui-web/README.md)         | `0.2.0`  | 150 cataloged React 19 / Base UI components, DataTable v8, motion      | `.`, `./command-palette`, `./data-table`, `./catalog.json`                |
+| [`@strut/core`](packages/core/README.md)             | `0.2.0`  | Zod v4 schemas, `Result<T, E>`, RBAC, branded IDs, `createI18n()`      | `.`, `./hooks` (client-only)                                              |
+| [`@strut/db`](packages/db/README.md)                 | `0.2.0`  | Composed Drizzle PG schema, RLS helpers, migrator, seeds               | `.`, `./schema`, `./rls`, `./migrate`, `./seed-data`, `./seed-enterprise` |
+| [`@strut/api`](packages/api/README.md)               | `0.2.0`  | Hono kernel (`createStrutApp`), Clean Arch modules, 7 batteries, RPC   | `.`, `./modules`, `./batteries`, `./rpc`                                  |
+| [`@strut/admin-ui`](packages/admin-ui/README.md)     | `0.2.0`  | Mountable, overridable `<StrutAdminShell>` & admin page registry       | `.`                                                                       |
+| [`@strut/cli`](packages/cli/README.md)               | `0.2.0`  | Scaffolder, consumer CRUD generator, RLS runner, `eject`, `upgrade`    | `.` · bins: `strut`, `create-strut`                                       |
+| [`@strut/mcp-server`](packages/mcp-server/README.md) | `0.2.0`  | Standalone stdio MCP server for design tokens, UI catalog & recipes    | `.` · bin: `strut-mcp`                                                    |
+| `apps/web` (`@strut/web`)                            | private  | Reference application (Vite + React 19 + TanStack Router, 12 routes)   | —                                                                         |
+| `templates/client-app`                               | template | Thin consumer starter skeleton (Vite, Drizzle, Hono, Playwright E2E)   | —                                                                         |
+
+**Dependency DAG:** `tokens -> core -> db -> api -> web` and `tokens -> ui-web -> admin-ui` (`core -> admin-ui`), with `cli` and `mcp-server` standalone.
+
+## Quick Start: Framework Development (Monorepo)
+
+### Instant Memory Mode (default, no PostgreSQL required)
 
 ```powershell
 bun install
 bun run dev
 ```
 
-- **Web**: `http://localhost:5173` (proxies `/api` to `http://localhost:3001`)
-- **API**: `http://localhost:3001`
-
-### Instant Memory Mode (Default)
-
-Runs out of the box with `USE_MEMORY_REPO=true` (no PostgreSQL required):
-
-- **Admin**: `admin@strut.dev` / `Admin123!` (`*:*`)
-- **Member**: `member@strut.dev` / `Member123!`
+- **Web:** `http://localhost:5173` (proxies `/api` to `http://localhost:3001`)
+- **API:** `http://localhost:3001`
+- **Seed accounts (`USE_MEMORY_REPO=true`):**
+  - Admin (`*:*`): `admin@strut.dev` / `Admin123!`
+  - Member: `member@strut.dev` / `Member123!`
 
 ### PostgreSQL Mode
 
-Set `USE_MEMORY_REPO=false`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`, then push & seed:
+Set `USE_MEMORY_REPO=false`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` in `.env`, then push schema, apply Native RLS policies, and seed:
 
 ```powershell
 bun run db:push
+bun run --filter @strut/db db:rls
 bun run db:seed
 ```
 
-## Commands
-
-- `bun run dev` — Start API & Web dev servers
-- `bun run build` — Production build (`@strut/web` + packages)
-- `bun run lint` — Biome check (0 errors, 0 warnings)
-- `bun run typecheck` — TypeScript check across all 7 packages
-- `bun run test` — Run all Bun unit/integration tests
-- `bun run check:hex` — Enforce 0 hardcoded hex colors in UI/Web
-- `bun run mcp:test` — Stdio JSON-RPC smoke test for `strut-mcp`
-
-## Full-Stack CRUD Generator (`gen:crud`)
+### Monorepo Commands
 
 ```powershell
+bun run build:packages   # Build dist/ + .d.ts for all 8 publishable @strut/* packages
+bun run check:all        # lint + typecheck + check:hex + check:security + test + mcp:test + build
 bun run gen:crud --name invoices --fields "title:string,amountCents:money,status:enum(draft|paid|void),dueDate:date"
-bun run gen:crud --name assets --fields "name:string,qty:number,active:boolean" --dry-run
 bun run gen:crud --remove invoices
 ```
 
-## Antigravity Windows MCP (`strut-mcp`)
+Live PostgreSQL integration & RLS test suite:
 
-See `mcp.config.example.json`:
+```powershell
+RUN_PG_TESTS=1 bun --env-file=.env test packages/api/src/__tests__/api-postgres.test.ts
+```
+
+## Quick Start: Creating & Upgrading External Client Apps
+
+### 1. Scaffold a new client app
+
+```powershell
+bunx create-strut my-client-app --name "Acme Portal" --slug acme-portal
+cd my-client-app
+bun install
+```
+
+Configure `NPM_TOKEN` (GitHub Packages read-only PAT locally, or `GITHUB_TOKEN` in CI) for `bunfig.toml`, then run `bun run dev:api` and `bun run dev:web`.
+
+### 2. Generate a business CRUD module
+
+```powershell
+bunx strut gen:crud invoices --fields "title:string,amountCents:money,status:enum(draft|paid|void),dueDate:date"
+```
+
+This generates Drizzle schema, Clean Architecture API module, and web page inside the client repo without touching `node_modules/@strut/*`.
+
+### 3. Upgrade `@strut/*` packages (patch / minor)
+
+```powershell
+bun update @strut/*
+bun run db:generate
+bun run db:migrate
+bun run db:rls
+bun test
+```
+
+### 4. Major upgrades & page ejection
+
+```powershell
+bunx strut upgrade --dry-run   # Inspect codemods / config changes before applying
+bunx strut upgrade             # Apply upgrade checklist & migrations
+bunx strut eject page users    # Copy a standard @strut/admin-ui page locally for full customization
+```
+
+## 7 Production Batteries (PG-Only Default)
+
+All batteries live behind Clean Architecture ports in `@strut/api/batteries` so client apps run on **a single PostgreSQL database by default**, with Memory adapters for dev/test and optional Redis scale-up:
+
+| Battery                 | Port / Entry                                     | Default Production Adapter                                                                      | Dev / Test                                    | Optional Scale-Up                   |
+| :---------------------- | :----------------------------------------------- | :---------------------------------------------------------------------------------------------- | :-------------------------------------------- | :---------------------------------- |
+| **Observability**       | `LoggerPort`, `HealthProbe`                      | `createJsonLogger`, `requestIdMiddleware`, DB-checked `/api/health`, `registerGracefulShutdown` | JSON / silent logger                          | OTel / log sink                     |
+| **Mailer**              | `MailerPort`                                     | `SmtpMailer` / `ResendMailer` + HTML templates                                                  | `MemoryMailer` (outbox)                       | Postmark / SES                      |
+| **Object Storage**      | `StoragePort`                                    | `LocalDiskStorage` / `S3Storage` (S3, R2, MinIO) + presigned URLs                               | `MemoryStorage`                               | CDN + S3/R2                         |
+| **Background Queue**    | `QueuePort`                                      | `PgQueue` (`strut_jobs` table, retries, DLQ, cron keys)                                         | `MemoryQueue`                                 | External worker                     |
+| **Rate-Limit & Cache**  | `RateLimitStore`, `CachePort`                    | `PgRateLimitStore` & `PgCache` (`strut_rate_limits`, `strut_cache`)                             | `MemoryRateLimitStore`, `MemoryCache`         | `RedisRateLimitStore`, `RedisCache` |
+| **Auth Extensions**     | `AuthExtensionsConfig`, `WorkspaceInviteService` | Better Auth social OAuth (`buildSocialProvidersFromEnv`), TOTP MFA, `PgWorkspaceInviteStore`    | Email/password + `MemoryWorkspaceInviteStore` | Enterprise OIDC                     |
+| **CI & Playwright E2E** | `templates/client-app`                           | Playwright smoke suite (`bun run e2e`) + CI template                                            | `bun test`                                    | —                                   |
+
+## AI Agent Integration
+
+Strut ships model- and editor-agnostic guidance for Antigravity, Cursor, Claude Code, Codex, and Windsurf:
+
+- **Contract:** [`AGENTS.md`](AGENTS.md) — architecture, native verification commands, hard invariants, and on-demand pointers.
+- **Rules:** `.agents/rules/` — focused reference rules for TypeScript/Biome, API security & PG RLS, UI tokens/motion, packaging/upgrades, and MCP/testing.
+- **Skills:** `.agents/skills/` — step-by-step runbooks for CRUD modules, batteries, UI components, client apps, releases, and security verification.
+- **MCP Server (`strut-mcp`):** resolves tokens and `catalog.json` automatically in both this monorepo and external consumer apps (`node_modules/@strut/ui-web/catalog.json`).
+
+Consumer repo MCP config:
+
+```json
+{
+  "mcpServers": {
+    "strut-mcp": {
+      "command": "bunx",
+      "args": ["strut-mcp"]
+    }
+  }
+}
+```
+
+Monorepo MCP config (see `mcp.config.example.json`):
 
 ```json
 {

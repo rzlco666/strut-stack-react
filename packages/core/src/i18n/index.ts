@@ -2,6 +2,14 @@ import { en, type TranslationKey } from "./en";
 import { id } from "./id";
 
 export type Locale = "en" | "id";
+export {
+  type AppDictionaries,
+  type AppDictionary,
+  createI18n,
+  type ExtendedI18n,
+  type ExtendedTranslationKey,
+  type TranslationParams,
+} from "./extensible";
 export type { TranslationKey };
 export { en, id };
 

@@ -1,0 +1,41 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("client app smoke", () => {
+  test("renders login page and navigates into authenticated shell with zero errors", async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+
+    page.on("console", (message) => {
+      if (message.type() === "error") {
+        consoleErrors.push(message.text());
+      }
+    });
+    page.on("pageerror", (error) => {
+      pageErrors.push(error.message);
+    });
+
+    await page.goto("/login");
+    await expect(
+      page.getByRole("heading", { name: /Sign in to/i }),
+    ).toBeVisible();
+
+    await page.getByLabel("Email address").fill("admin@example.com");
+    await page.getByLabel("Password").fill("StrutDemo123!");
+    await page.getByRole("button", { name: "Sign in" }).click();
+
+    await expect(page.getByRole("navigation")).toBeVisible();
+
+    const firstNavButton = page
+      .getByRole("navigation")
+      .locator("button, a")
+      .first();
+    if ((await firstNavButton.count()) > 0) {
+      await firstNavButton.click();
+    }
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+});

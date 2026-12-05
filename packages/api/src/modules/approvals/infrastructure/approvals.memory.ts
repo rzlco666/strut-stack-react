@@ -85,7 +85,10 @@ export class MemoryApprovalsRepository implements ApprovalsRepository {
       decisionNote: null,
       decidedBy: null,
       decidedAt: null,
-      slaDueAt: new Date(Date.now() + 24 * 3600_000).toISOString(),
+      slaDueAt: new Date(
+        Date.now() +
+          Math.min(720, Math.max(1, input.slaHours ?? 24)) * 3600_000,
+      ).toISOString(),
       createdAt: now,
       updatedAt: now,
     };

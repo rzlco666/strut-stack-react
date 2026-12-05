@@ -12,7 +12,7 @@ import { renderCoreMarkers } from "./templates-core-markers";
 import { renderDbSchema } from "./templates-db";
 import { renderWebPage } from "./templates-web";
 import { renderWebSheet } from "./templates-web-sheet";
-import { type CrudSpec, slugToCamel, slugToPascal } from "./types";
+import { type CrudSpec, slugToCamel, slugToPascal, slugToSnake } from "./types";
 
 export const MARKER_FILES = [
   "packages/core/src/index.ts",
@@ -20,6 +20,7 @@ export const MARKER_FILES = [
   "packages/core/src/i18n/en.ts",
   "packages/core/src/i18n/id.ts",
   "packages/db/src/schema/index.ts",
+  "packages/db/src/schema/rls.ts",
   "packages/api/src/app.ts",
   "apps/web/src/router.tsx",
   "apps/web/src/components/layout/nav-config.ts",
@@ -29,6 +30,7 @@ export function buildGenerationPlan(spec: CrudSpec) {
   const s = spec.slug;
   const pascal = slugToPascal(s);
   const camel = slugToCamel(s);
+  const table = slugToSnake(s);
   const coreM = renderCoreMarkers(spec);
 
   const files = [
@@ -103,6 +105,11 @@ export function buildGenerationPlan(spec: CrudSpec) {
       relPath: "packages/db/src/schema/index.ts",
       marker: "// @strut:gen:db-schema",
       snippet: `export * from "./${s}";`,
+    },
+    {
+      relPath: "packages/db/src/schema/rls.ts",
+      marker: "// @strut:gen:rls-tables",
+      snippet: `"${table}",`,
     },
     {
       relPath: "packages/api/src/app.ts",

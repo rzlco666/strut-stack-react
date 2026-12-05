@@ -18,6 +18,8 @@ export function tenantRlsPolicy(
   });
 }
 
+export const tenantIsolationPolicy = tenantRlsPolicy;
+
 export const TENANT_SCOPED_TABLES: readonly string[] = [
   "workspace_members",
   "roles",
@@ -36,8 +38,13 @@ export const TENANT_SCOPED_TABLES: readonly string[] = [
   "app_settings",
   "api_keys",
   "notifications",
+  "workspace_navigation",
+  "user_navigation_prefs",
+  "strut_workspace_invites",
   // @strut:gen:rls-tables
 ];
+
+export const CORE_TENANT_TABLES: readonly string[] = TENANT_SCOPED_TABLES;
 
 export const TENANT_SCOPED_TABLE_COLS: readonly {
   table: string;

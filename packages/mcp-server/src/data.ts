@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { resolveTokensSourceFiles } from "./paths";
 
 function stripControlChars(input: string): string {
   let out = "";
@@ -90,11 +91,17 @@ export function readDesignGuidelines(root: string) {
   };
 }
 
+function readOptionalTokenFile(filePath: string | null): string | undefined {
+  if (!filePath) return undefined;
+  return sanitizeToolText(readFileSync(filePath, "utf8"));
+}
+
 export function readTokens(root: string, includeValues: boolean) {
-  const css = readFileSync(
-    path.join(root, "packages/tokens/src/tokens.css"),
-    "utf8",
-  );
+  const tokenFiles = resolveTokensSourceFiles(root);
+  if (!tokenFiles.tokensCssPath) {
+    throw new Error("Invalid STRUT_ROOT: tokens.css not found");
+  }
+  const css = readFileSync(tokenFiles.tokensCssPath, "utf8");
   const semanticVars = Array.from(
     new Set(Array.from(css.matchAll(/--strut-[a-z0-9-]+/g)).map((m) => m[0])),
   );
@@ -132,6 +139,10 @@ export function readTokens(root: string, includeValues: boolean) {
       springPresets,
     };
   }
+  const colorsTs = readOptionalTokenFile(tokenFiles.colorsPath);
+  const presetsTs = readOptionalTokenFile(tokenFiles.presetsPath);
+  const radiiTs = readOptionalTokenFile(tokenFiles.radiiPath);
+  const springsTs = readOptionalTokenFile(tokenFiles.springsPath);
   return {
     semanticVars,
     themePresets,
@@ -143,18 +154,10 @@ export function readTokens(root: string, includeValues: boolean) {
     radiusVars,
     springPresets,
     tokensCss: sanitizeToolText(css),
-    colorsTs: sanitizeToolText(
-      readFileSync(path.join(root, "packages/tokens/src/colors.ts"), "utf8"),
-    ),
-    presetsTs: sanitizeToolText(
-      readFileSync(path.join(root, "packages/tokens/src/presets.ts"), "utf8"),
-    ),
-    radiiTs: sanitizeToolText(
-      readFileSync(path.join(root, "packages/tokens/src/radii.ts"), "utf8"),
-    ),
-    springsTs: sanitizeToolText(
-      readFileSync(path.join(root, "packages/tokens/src/springs.ts"), "utf8"),
-    ),
+    ...(colorsTs !== undefined ? { colorsTs } : {}),
+    ...(presetsTs !== undefined ? { presetsTs } : {}),
+    ...(radiiTs !== undefined ? { radiiTs } : {}),
+    ...(springsTs !== undefined ? { springsTs } : {}),
   };
 }
 

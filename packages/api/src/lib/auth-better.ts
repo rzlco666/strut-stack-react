@@ -11,17 +11,25 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
+import {
+  type BetterAuthSocialProviders,
+  buildSocialProvidersFromEnv,
+} from "../batteries/auth-extensions";
 
 export function createBetterAuth(
   db: StrutDb,
   secret: string,
   baseUrl: string,
   webOrigin: string,
+  socialProviders?: BetterAuthSocialProviders,
 ) {
+  const resolvedSocial =
+    socialProviders ?? buildSocialProvidersFromEnv(process.env);
   return betterAuth({
     secret,
     baseURL: baseUrl,
     trustedOrigins: [webOrigin],
+    ...(resolvedSocial ? { socialProviders: resolvedSocial } : {}),
     user: {
       additionalFields: {
         isPlatformAdmin: {

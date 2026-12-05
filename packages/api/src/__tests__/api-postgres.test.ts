@@ -141,4 +141,48 @@ describe.skipIf(!runPg)("@strut/api live PostgreSQL 18 integration", () => {
       expect(rlsBlocked).toBe(true);
     });
   });
+
+  test("PostgreSQL native RLS enforces tenant isolation on workspace_navigation & user_navigation_prefs", async () => {
+    const { createDb } = await import("@strut/db");
+    const { userNavigationPrefs, workspaceNavigation } = await import(
+      "@strut/db/schema"
+    );
+    const { sql } = await import("drizzle-orm");
+    const db = createDb(process.env.DATABASE_URL ?? "");
+
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE strut_app`);
+      const emptyWs = await tx
+        .select({ workspaceId: workspaceNavigation.workspaceId })
+        .from(workspaceNavigation);
+      expect(emptyWs.length).toBe(0);
+
+      await tx.execute(
+        sql`SELECT set_config('app.tenant_id', 'ws_acme', true)`,
+      );
+
+      let wsRlsBlocked = false;
+      try {
+        await tx.insert(workspaceNavigation).values({
+          workspaceId: "ws_nova",
+          config: { version: 1, sections: [] },
+        });
+      } catch {
+        wsRlsBlocked = true;
+      }
+      expect(wsRlsBlocked).toBe(true);
+
+      let userRlsBlocked = false;
+      try {
+        await tx.insert(userNavigationPrefs).values({
+          workspaceId: "ws_nova",
+          userId: "user_rls_probe",
+          override: {},
+        });
+      } catch {
+        userRlsBlocked = true;
+      }
+      expect(userRlsBlocked).toBe(true);
+    });
+  });
 });

@@ -141,7 +141,10 @@ export class DrizzleApprovalsRepository implements ApprovalsRepository {
             targetId: input.targetId,
             payloadBefore: input.payloadBefore ?? null,
             payloadAfter: input.payloadAfter ?? null,
-            slaDueAt: new Date(Date.now() + 24 * 3600_000),
+            slaDueAt: new Date(
+              Date.now() +
+                Math.min(720, Math.max(1, input.slaHours ?? 24)) * 3600_000,
+            ),
           })
           .returning();
         if (!row) throw new Error("Failed to create approval");

@@ -48,9 +48,29 @@
         "vite": "^6.3.0",
       },
     },
+    "packages/admin-ui": {
+      "name": "@strut/admin-ui",
+      "version": "0.2.0",
+      "devDependencies": {
+        "@strut/core": "workspace:*",
+        "@strut/tokens": "workspace:*",
+        "@strut/ui-web": "workspace:*",
+        "@types/react": "^19.3.0",
+        "react": "^19.3.0",
+        "react-dom": "^19.3.0",
+        "typescript": "^5.8.0",
+      },
+      "peerDependencies": {
+        "@strut/core": "^0.2.0",
+        "@strut/tokens": "^0.2.0",
+        "@strut/ui-web": "^0.2.0",
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0",
+      },
+    },
     "packages/api": {
       "name": "@strut/api",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@hono/zod-validator": "^0.9.0",
         "@strut/core": "workspace:*",
@@ -61,21 +81,41 @@
         "zod": "^4.6.0",
       },
     },
+    "packages/cli": {
+      "name": "@strut/cli",
+      "version": "0.2.0",
+      "bin": {
+        "strut": "./dist/index.js",
+        "create-strut": "./dist/create-strut.js",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.0",
+        "@types/pg": "^8.16.0",
+        "typescript": "^5.8.0",
+      },
+      "peerDependencies": {
+        "pg": "^8.16.0",
+      },
+      "optionalPeers": [
+        "pg",
+      ],
+    },
     "packages/core": {
       "name": "@strut/core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
-        "zod": "^4.6.0",
         "zustand": "^5.1.0",
       },
       "devDependencies": {
         "@tanstack/react-query": "^5.108.0",
         "@types/react": "^19.3.0",
         "react": "^19.3.0",
+        "zod": "^4.6.0",
       },
       "peerDependencies": {
         "@tanstack/react-query": "^5.108.0",
         "react": "^19.3.0",
+        "zod": "^4.6.0",
       },
       "optionalPeers": [
         "@tanstack/react-query",
@@ -84,20 +124,27 @@
     },
     "packages/db": {
       "name": "@strut/db",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@strut/core": "workspace:*",
-        "drizzle-orm": "^0.45.0",
-        "pg": "^8.16.0",
       },
       "devDependencies": {
         "@types/pg": "^8.16.0",
         "drizzle-kit": "^0.31.0",
+        "drizzle-orm": "^0.45.0",
+        "pg": "^8.16.0",
+      },
+      "peerDependencies": {
+        "drizzle-orm": "^0.45.0",
+        "pg": "^8.16.0",
       },
     },
     "packages/mcp-server": {
       "name": "@strut/mcp-server",
-      "version": "0.1.0",
+      "version": "0.2.0",
+      "bin": {
+        "strut-mcp": "./dist/index.js",
+      },
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.0",
         "zod": "^4.6.0",
@@ -105,27 +152,28 @@
     },
     "packages/tokens": {
       "name": "@strut/tokens",
-      "version": "0.1.0",
+      "version": "0.2.0",
     },
     "packages/ui-web": {
       "name": "@strut/ui-web",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@base-ui/react": "^1.9.0",
         "@gravity-ui/icons": "^2.7.0",
         "@strut/tokens": "workspace:*",
         "@tanstack/react-table": "^8.21.0",
         "clsx": "^2.1.0",
-        "motion": "^14.14.0",
         "tailwind-merge": "^3.7.0",
       },
       "devDependencies": {
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
+        "motion": "^14.14.0",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
       },
       "peerDependencies": {
+        "motion": "^14.14.0",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
       },
@@ -376,7 +424,11 @@
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
+    "@strut/admin-ui": ["@strut/admin-ui@workspace:packages/admin-ui"],
+
     "@strut/api": ["@strut/api@workspace:packages/api"],
+
+    "@strut/cli": ["@strut/cli@workspace:packages/cli"],
 
     "@strut/core": ["@strut/core@workspace:packages/core"],
 

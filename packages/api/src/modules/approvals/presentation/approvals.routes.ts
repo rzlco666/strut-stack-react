@@ -16,6 +16,15 @@ export function createApprovalsRoutes(service: ApprovalsService) {
         }),
       );
     })
+    .get("/:id", requirePermission("approvals:read"), async (c) =>
+      respondResult(
+        c,
+        await service.findById(
+          c.get("authUser").activeWorkspaceId,
+          c.req.param("id"),
+        ),
+      ),
+    )
     .post(
       "/",
       requirePermission("approvals:create"),

@@ -20,6 +20,7 @@ import {
 } from "@strut/ui-web";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { StateCard } from "../components/common/RouteFallbacks";
+import { NavigationStudio } from "../components/layout/navigation-studio";
 import { ApiKeysSection } from "../components/settings/ApiKeysSection";
 import { resolveErrorMessage, strutHooks } from "../lib/api-client";
 import { ForbiddenView, useHasPermission } from "../lib/permissions";
@@ -45,7 +46,7 @@ export function SettingsPage() {
   const updateMut = strutHooks.useUpdateSettings();
 
   const [tab, setTab] = useState<
-    "general" | "access" | "appearance" | "keys" | "system"
+    "general" | "access" | "appearance" | "keys" | "navigation" | "system"
   >("general");
   const [appName, setAppName] = useState("");
   const [tagline, setTagline] = useState("");
@@ -114,6 +115,7 @@ export function SettingsPage() {
               { value: "access", label: "Access & security" },
               { value: "keys", label: "API keys" },
               { value: "appearance", label: t("profile.preferences") },
+              { value: "navigation", label: "Navigation" },
               { value: "system", label: "System" },
             ]}
           />
@@ -122,6 +124,8 @@ export function SettingsPage() {
 
       {tab === "keys" ? (
         <ApiKeysSection canManage={canManage} />
+      ) : tab === "navigation" ? (
+        <NavigationStudio initialTab={canManage ? "workspace" : "personal"} />
       ) : tab === "appearance" ? (
         <Card>
           <CardContent className="divide-y divide-border-hairline px-5 py-1">

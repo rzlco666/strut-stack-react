@@ -5,6 +5,7 @@ import type {
   AuditLogEntry,
   NotificationItem,
   NotificationPrefs,
+  PersonalNavOverride,
   RecordComment,
   SavedView,
   StrutRecord,
@@ -12,6 +13,7 @@ import type {
   WebhookDeliveryItem,
   WebhookEndpointItem,
   WorkspaceItem,
+  WorkspaceNavConfig,
 } from "@strut/core";
 import {
   buildSeedRecords,
@@ -145,6 +147,15 @@ export class MemoryStore {
     (d) => ({ ...d }),
   );
   settingsByWorkspace = new Map<string, AppSettings>();
+  workspaceNavigation = new Map<
+    string,
+    { config: WorkspaceNavConfig; updatedBy: string | null; updatedAt: string }
+  >();
+  // Keyed by `${workspaceId}:${userId}`
+  userNavigationPrefs = new Map<
+    string,
+    { override: PersonalNavOverride; updatedAt: string }
+  >();
   recordSeqByWs = new Map<string, number>([
     ["ws_acme", 18],
     ["ws_nova", 18],
@@ -234,7 +245,16 @@ export class MemoryStore {
         titleKey: "notifications.welcome",
         bodyParams: { appName: "Acme Logistics" },
         type: "info",
+        category: "system",
+        actorId: null,
+        actorName: null,
+        entityType: "workspace",
+        entityId: "ws_acme",
+        actionUrl: "/dashboard/workspaces?focus=ws_acme",
+        actionMeta: null,
         readAt: null,
+        archivedAt: null,
+        snoozedUntil: null,
         createdAt: "2026-11-01T00:00:00.000Z",
       },
       {
@@ -244,7 +264,16 @@ export class MemoryStore {
         titleKey: "notifications.welcome",
         bodyParams: { appName: "Nova Fintech" },
         type: "info",
+        category: "system",
+        actorId: null,
+        actorName: null,
+        entityType: "workspace",
+        entityId: "ws_nova",
+        actionUrl: "/dashboard/workspaces?focus=ws_nova",
+        actionMeta: null,
         readAt: null,
+        archivedAt: null,
+        snoozedUntil: null,
         createdAt: "2026-11-01T00:00:00.000Z",
       },
     );

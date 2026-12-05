@@ -39,7 +39,7 @@ export class MemoryAnalyticsRepository implements AnalyticsRepository {
         : Math.round(((cur - old) / old) * 1000) / 10;
 
     const deliveries = this.store.webhookDeliveries.filter(
-      (d) => d.workspaceId === workspaceId,
+      (d) => d.workspaceId === workspaceId && Date.parse(d.createdAt) >= cutoff,
     );
     const webhookSuccessRate =
       deliveries.length === 0

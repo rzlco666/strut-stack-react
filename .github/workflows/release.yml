@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  packages: write
+
+jobs:
+  release:
+    name: Release Packages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Configure GitHub Packages registry
+        run: |
+          cat <<'EOF' > ~/.npmrc
+          @strut:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+          EOF
+
+      - name: Create Release Pull Request or Publish to GitHub Packages
+        uses: changesets/action@v1
+        with:
+          version: bunx @changesets/cli version
+          publish: |
+            bun run build:packages && bun -e '
+              import { readdirSync, readFileSync, existsSync } from "node:fs";
+              import { join } from "node:path";
+              const registry = "https://npm.pkg.github.com";
+              const token = process.env.GITHUB_TOKEN ?? "";
+              for (const entry of readdirSync("packages")) {
+                const dir = join("packages", entry);
+                const pkgPath = join(dir, "package.json");
+                if (!existsSync(pkgPath)) continue;
+                const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+                if (pkg.private === true) continue;
+                const encoded = encodeURIComponent(pkg.name);
+                const res = await fetch(`${registry}/${encoded}`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                if (res.ok) {
+                  const meta = await res.json();
+                  if (meta.versions && Object.hasOwn(meta.versions, pkg.version)) {
+                    console.log(`Skipping ${pkg.name}@${pkg.version} (already published)`);
+                    continue;
+                  }
+                }
+                console.log(`Publishing ${pkg.name}@${pkg.version}...`);
+                const proc = Bun.spawnSync(
+                  ["bun", "publish", "--access", "restricted", "--registry", registry],
+                  { cwd: dir, stdout: "inherit", stderr: "inherit", env: process.env },
+                );
+                if (proc.exitCode !== 0) {
+                  process.exit(proc.exitCode ?? 1);
+                }
+              }
+            '
+          title: "chore(release): version packages"
+          commit: "chore(release): version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

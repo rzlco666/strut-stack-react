@@ -5,7 +5,7 @@
       "name": "StrutLogo",
       "category": "foundation",
       "summary": "Architectural beam SVG brand mark",
-      "keyProps": ["size", "className"],
+      "keyProps": ["size", "brandName", "className"],
       "filePath": "src/foundation/StrutLogo.tsx",
       "usage": "<StrutLogo size={24} />",
       "rules": ["Uses currentColor only"]

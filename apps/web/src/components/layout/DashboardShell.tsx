@@ -6,7 +6,7 @@ import {
   Palette,
   Sun,
 } from "@gravity-ui/icons";
-import { hasPermission } from "@strut/core";
+import { hasPermission, type ResolvedNavLeaf } from "@strut/core";
 import {
   AlertBanner,
   Breadcrumb,
@@ -34,7 +34,11 @@ import { usePreferences, useT } from "../../lib/preferences";
 import { CustomizerDrawer } from "./CustomizerDrawer";
 import { NotificationBell } from "./NotificationBell";
 import { NAV_SECTIONS } from "./nav-config";
+import { NavIcon } from "./nav-icons";
+import { NavigationStudioDialog } from "./navigation-studio";
 import { SidebarNav } from "./SidebarNav";
+import { isNavLeafActive } from "./SidebarNavItem";
+import { useNavigationState } from "./use-navigation-state";
 
 export function DashboardShell() {
   return (
@@ -48,6 +52,7 @@ function DashboardShellInner() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const prefs = usePreferences();
@@ -94,37 +99,42 @@ function DashboardShellInner() {
     { page: 1, pageSize: 10 },
     { enabled: paletteOpen && canReadRecords },
   );
-  const notifsQuery = strutHooks.useNotifications({ enabled: canReadNotifs });
-  const unreadCount = (notifsQuery.data ?? []).filter((n) => !n.readAt).length;
+  const notifsQuery = strutHooks.useNotifications(
+    {},
+    { enabled: canReadNotifs },
+  );
+  const unreadCount = notifsQuery.data?.unreadCount ?? 0;
   const totalRecords = recordsQuery.data?.total;
 
-  const visibleSections = NAV_SECTIONS.map((sec) => ({
-    ...sec,
-    items: sec.items.filter(
-      (item) => !item.permission || hasPermission(permissions, item.permission),
-    ),
-  })).filter((sec) => sec.items.length > 0);
+  const navState = useNavigationState({
+    sections: NAV_SECTIONS,
+    permissions,
+    enabled: Boolean(me),
+  });
 
-  const commandItems: CommandItem[] = visibleSections.flatMap((sec) =>
-    sec.items.map((item) => {
-      const Icon = item.icon;
-      return {
-        id: item.to,
-        label: t(item.labelKey),
-        group: t(sec.titleKey),
-        icon: <Icon className="h-4 w-4" />,
-        onSelect: () => navigate({ to: item.to }),
-      };
-    }),
-  );
-
-  const activeItem = visibleSections
-    .flatMap((s) => s.items)
-    .find((item) =>
-      item.to === "/dashboard"
-        ? pathname === "/dashboard" || pathname === "/dashboard/"
-        : pathname.startsWith(item.to),
+  const resolvedLeaves: Array<{ leaf: ResolvedNavLeaf; group: string }> =
+    navState.resolved.sections.flatMap((sec) =>
+      sec.items.flatMap((node) =>
+        node.kind === "folder"
+          ? node.children.map((leaf) => ({ leaf, group: sec.label }))
+          : [{ leaf: node, group: sec.label }],
+      ),
     );
+
+  const commandItems: CommandItem[] = resolvedLeaves.map(({ leaf, group }) => ({
+    id: leaf.id,
+    label: leaf.label,
+    group,
+    icon: <NavIcon name={leaf.icon} className="h-4 w-4" />,
+    onSelect: () =>
+      leaf.kind === "external" && leaf.href
+        ? window.open(leaf.href, "_blank", "noopener,noreferrer")
+        : navigate({ to: leaf.to ?? "/dashboard" }),
+  }));
+
+  const activeItem = resolvedLeaves.find(({ leaf }) =>
+    isNavLeafActive(leaf, pathname),
+  )?.leaf;
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -198,12 +208,19 @@ function DashboardShellInner() {
       ) : null}
 
       <SidebarNav
-        sections={visibleSections}
+        resolved={navState.resolved}
         pathname={pathname}
         collapsed={prefs.sidebarCollapsed}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         onOpenPalette={() => setPaletteOpen(true)}
+        onOpenStudio={() => setStudioOpen(true)}
+        onTogglePin={navState.togglePin}
+        onToggleHide={navState.toggleHide}
+        onToggleCollapseSection={navState.toggleCollapseSection}
+        onToggleCollapseFolder={navState.toggleCollapseFolder}
+        onReorderItemsInSection={navState.reorderItemsInSection}
+        onReorderPinned={navState.reorderPinned}
         variant={prefs.sidebarVariant}
         side={prefs.sidebarSide}
         collapsible={prefs.sidebarCollapsible}
@@ -252,9 +269,7 @@ function DashboardShellInner() {
               items={[
                 { label: activeWorkspaceName },
                 {
-                  label: activeItem
-                    ? t(activeItem.labelKey)
-                    : t("nav.overview"),
+                  label: activeItem ? activeItem.label : t("nav.overview"),
                   current: true,
                 },
               ]}
@@ -344,17 +359,15 @@ function DashboardShellInner() {
         <NotchToolbar
           onOpenSearch={() => setPaletteOpen(true)}
           searchLabel={t("common.search")}
-          menuItems={visibleSections.flatMap((s) =>
-            s.items.slice(0, 4).map((item) => {
-              const Icon = item.icon;
-              return {
-                id: item.to,
-                label: t(item.labelKey),
-                icon: <Icon className="h-3.5 w-3.5" />,
-                onSelect: () => navigate({ to: item.to }),
-              };
-            }),
-          )}
+          menuItems={resolvedLeaves.slice(0, 8).map(({ leaf }) => ({
+            id: leaf.id,
+            label: leaf.label,
+            icon: <NavIcon name={leaf.icon} className="h-3.5 w-3.5" />,
+            onSelect: () =>
+              leaf.kind === "external" && leaf.href
+                ? window.open(leaf.href, "_blank", "noopener,noreferrer")
+                : navigate({ to: leaf.to ?? "/dashboard" }),
+          }))}
           actions={
             <Button
               size="sm"
@@ -371,7 +384,10 @@ function DashboardShellInner() {
       <CustomizerDrawer
         open={customizerOpen}
         onOpenChange={setCustomizerOpen}
+        onOpenNavigationStudio={() => setStudioOpen(true)}
       />
+
+      <NavigationStudioDialog open={studioOpen} onOpenChange={setStudioOpen} />
 
       <CommandPalette
         open={paletteOpen}

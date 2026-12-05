@@ -1,11 +1,34 @@
 {
   "name": "@strut/api",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "type": "module",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "exports": {
-    ".": "./src/index.ts",
-    "./rpc": "./src/rpc.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./modules": {
+      "types": "./dist/modules-entry.d.ts",
+      "import": "./dist/modules-entry.js"
+    },
+    "./batteries": {
+      "types": "./dist/batteries-entry.d.ts",
+      "import": "./dist/batteries-entry.js"
+    },
+    "./rpc": {
+      "types": "./dist/rpc.d.ts",
+      "import": "./dist/rpc.js"
+    }
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.0",
@@ -17,6 +40,7 @@
     "zod": "^4.6.0"
   },
   "scripts": {
+    "build": "bun build ./src/index.ts ./src/modules-entry.ts ./src/batteries-entry.ts ./src/rpc.ts --outdir ./dist --root ./src --target=bun --format=esm --packages=external --splitting && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "dev": "cd ../.. && bun --env-file=.env --watch packages/api/src/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test"

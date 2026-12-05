@@ -1,7 +1,17 @@
 import type { AuditQuery } from "@strut/core";
 import { type StrutDb, withTenantDb } from "@strut/db";
 import { auditLogs } from "@strut/db/schema";
-import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  lte,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import { dbTry } from "../../../lib/domain-error";
 import { escapeLike } from "../../../lib/sql-helpers";
 import type { AuditAppendInput, AuditRepository } from "../domain/audit.port";
@@ -15,6 +25,24 @@ export class DrizzleAuditRepository implements AuditRepository {
         const conds: SQL[] = [eq(auditLogs.workspaceId, workspaceId)];
         if (query.resource) conds.push(eq(auditLogs.resource, query.resource));
         if (query.severity) conds.push(eq(auditLogs.severity, query.severity));
+        if (query.action) {
+          conds.push(ilike(auditLogs.action, `%${escapeLike(query.action)}%`));
+        }
+        if (query.actorId) conds.push(eq(auditLogs.actorId, query.actorId));
+        if (query.targetId) conds.push(eq(auditLogs.targetId, query.targetId));
+        if (query.dateFrom) {
+          conds.push(
+            gte(
+              auditLogs.createdAt,
+              new Date(`${query.dateFrom}T00:00:00.000Z`),
+            ),
+          );
+        }
+        if (query.dateTo) {
+          conds.push(
+            lte(auditLogs.createdAt, new Date(`${query.dateTo}T23:59:59.999Z`)),
+          );
+        }
         if (query.search) {
           const pat = `%${escapeLike(query.search)}%`;
           const sCond = or(
@@ -51,6 +79,33 @@ export class DrizzleAuditRepository implements AuditRepository {
             createdAt: r.createdAt.toISOString(),
           })),
           total: totalRows[0]?.value ?? 0,
+        };
+      }),
+    );
+  }
+
+  async findById(workspaceId: string, id: string) {
+    return dbTry(() =>
+      withTenantDb(this.db, workspaceId, async (tx) => {
+        const [r] = await tx
+          .select()
+          .from(auditLogs)
+          .where(
+            and(eq(auditLogs.workspaceId, workspaceId), eq(auditLogs.id, id)),
+          )
+          .limit(1);
+        if (!r) return null;
+        return {
+          id: r.id,
+          actorId: r.actorId,
+          actorEmail: r.actorEmail,
+          action: r.action,
+          resource: r.resource,
+          targetId: r.targetId,
+          severity: r.severity,
+          ipAddress: r.ipAddress,
+          metadata: r.metadata,
+          createdAt: r.createdAt.toISOString(),
         };
       }),
     );

@@ -5,7 +5,7 @@ import { registerStrutTools } from "./tools";
 
 async function main() {
   const root = resolveStrutRoot();
-  const server = new McpServer({ name: "strut-mcp", version: "0.1.0" });
+  const server = new McpServer({ name: "strut-mcp", version: "0.2.0" });
   registerStrutTools(server, root);
   const transport = new StdioServerTransport();
   await server.connect(transport);

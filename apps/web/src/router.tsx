@@ -16,6 +16,7 @@ import {
 import { queryClient, strutApiClient } from "./lib/api-client";
 import { PreferencesProvider } from "./lib/preferences";
 import { parseRecordsSearch } from "./lib/records-search";
+import { parseBaseEntitySearch } from "./lib/route-search";
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -76,6 +77,7 @@ const dashboardRoute = createRoute({
 const overviewRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
     () => import("./pages/OverviewPage"),
     "OverviewPage",
@@ -95,12 +97,14 @@ const dataRoute = createRoute({
 const usersRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/users",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(() => import("./pages/UsersPage"), "UsersPage"),
 });
 
 const groupsRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/groups",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
     () => import("./pages/GroupsPage"),
     "GroupsPage",
@@ -110,12 +114,14 @@ const groupsRoute = createRoute({
 const rbacRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/rbac",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(() => import("./pages/RbacPage"), "RbacPage"),
 });
 
 const profileRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/profile",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
     () => import("./pages/ProfilePage"),
     "ProfilePage",
@@ -125,12 +131,14 @@ const profileRoute = createRoute({
 const auditRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/audit",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(() => import("./pages/AuditPage"), "AuditPage"),
 });
 
 const settingsRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/settings",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
     () => import("./pages/SettingsPage"),
     "SettingsPage",
@@ -140,6 +148,7 @@ const settingsRoute = createRoute({
 const notificationsRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/notifications",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
     () => import("./pages/NotificationsPage"),
     "NotificationsPage",
@@ -158,6 +167,7 @@ const designSystemRoute = createRoute({
 const workspacesRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/workspaces",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
     () => import("./pages/WorkspacesPage"),
     "WorkspacesPage",
@@ -167,6 +177,7 @@ const workspacesRoute = createRoute({
 const approvalsRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/approvals",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
     () => import("./pages/ApprovalsPage"),
     "ApprovalsPage",
@@ -176,6 +187,7 @@ const approvalsRoute = createRoute({
 const webhooksRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/webhooks",
+  validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
     () => import("./pages/WebhooksPage"),
     "WebhooksPage",

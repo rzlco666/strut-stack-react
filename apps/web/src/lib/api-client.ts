@@ -189,14 +189,39 @@ export const strutApiClient: StrutApiClient = {
     apiRequest("/api/settings", signalInit(opts)),
   updateSettings: (input) =>
     apiRequest("/api/settings", jsonInit("PATCH", input)),
-  listNotifications: (opts) =>
-    apiRequest("/api/notifications", signalInit(opts)),
+  listNotifications: (query, opts) => {
+    const qs = new URLSearchParams();
+    if (query?.scope) qs.set("scope", query.scope);
+    if (query?.category) qs.set("category", query.category);
+    if (query?.unreadOnly) qs.set("unreadOnly", "true");
+    if (query?.includeArchived) qs.set("includeArchived", "true");
+    if (query?.page) qs.set("page", String(query.page));
+    if (query?.pageSize) qs.set("pageSize", String(query.pageSize));
+    const q = qs.toString();
+    return apiRequest(
+      `/api/notifications${q ? `?${q}` : ""}`,
+      signalInit(opts),
+    );
+  },
   markNotificationRead: (id) =>
     apiRequest(`/api/notifications/${id}/read`, { method: "POST" }),
+  markNotificationUnread: (id) =>
+    apiRequest(`/api/notifications/${id}/unread`, { method: "POST" }),
+  archiveNotification: (id) =>
+    apiRequest(`/api/notifications/${id}/archive`, { method: "POST" }),
+  snoozeNotification: (id, preset) =>
+    apiRequest(`/api/notifications/${id}/snooze`, jsonInit("POST", { preset })),
+  deleteNotification: (id) =>
+    apiRequest(`/api/notifications/${id}`, { method: "DELETE" }),
   markAllNotificationsRead: () =>
     apiRequest("/api/notifications/read-all", { method: "POST" }),
   clearReadNotifications: () =>
     apiRequest("/api/notifications/read", { method: "DELETE" }),
+  getRecord: (id, opts) => apiRequest(`/api/records/${id}`, signalInit(opts)),
+  getApproval: (id, opts) =>
+    apiRequest(`/api/approvals/${id}`, signalInit(opts)),
+  getAuditEntry: (id, opts) => apiRequest(`/api/audit/${id}`, signalInit(opts)),
+  getWebhook: (id, opts) => apiRequest(`/api/webhooks/${id}`, signalInit(opts)),
   listRecordComments: (recordId, opts) =>
     apiRequest(`/api/records/${recordId}/comments`, signalInit(opts)),
   createRecordComment: (recordId, input) =>
@@ -273,6 +298,15 @@ export const strutApiClient: StrutApiClient = {
     ),
   simulateRbac: (input) =>
     apiRequest("/api/rbac/simulate", jsonInit("POST", input)),
+  getNavigation: (opts) => apiRequest("/api/navigation", signalInit(opts)),
+  saveWorkspaceNavigation: (config) =>
+    apiRequest("/api/navigation/workspace", jsonInit("PUT", config)),
+  resetWorkspaceNavigation: () =>
+    apiRequest("/api/navigation/workspace", { method: "DELETE" }),
+  savePersonalNavigation: (override) =>
+    apiRequest("/api/navigation/personal", jsonInit("PUT", override)),
+  resetPersonalNavigation: () =>
+    apiRequest("/api/navigation/personal", { method: "DELETE" }),
 };
 
 export const strutHooks = createStrutHooks(strutApiClient);

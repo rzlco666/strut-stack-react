@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { applyGeneration } from "../apply";
+import { applyGeneration, removeGeneration } from "../apply";
 import {
   insertApiImport,
   insertAtMarker,
@@ -96,7 +102,65 @@ describe("gen-crud", () => {
         { rootDir: tmp, dryRun: true, force: false, format: false },
       );
       expect(plan.files.length).toBe(11);
-      expect(plan.markers.length).toBe(8);
+      expect(plan.markers.length).toBe(9);
+      const rlsMarker = plan.markers.find(
+        (m) => m.relPath === "packages/db/src/schema/rls.ts",
+      );
+      expect(rlsMarker).toEqual({
+        relPath: "packages/db/src/schema/rls.ts",
+        marker: "// @strut:gen:rls-tables",
+        snippet: '"assets",',
+      });
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  test("wires and cleanly removes generated table in packages/db/src/schema/rls.ts", async () => {
+    const tmp = mkdtempSync(path.join(tmpdir(), "strut-gen-rls-"));
+    try {
+      const initialRls =
+        'export const TENANT_SCOPED_TABLES: readonly string[] = [\n  "records",\n  // @strut:gen:rls-tables\n];\n';
+      const seedMarkers: Record<string, string> = {
+        "packages/core/src/index.ts": "// @strut:gen:core-exports\n",
+        "packages/core/src/rbac/permissions.ts": "// @strut:gen:permissions\n",
+        "packages/core/src/i18n/en.ts": "// @strut:gen:i18n-en\n",
+        "packages/core/src/i18n/id.ts": "// @strut:gen:i18n-id\n",
+        "packages/db/src/schema/index.ts": "// @strut:gen:db-schema\n",
+        "packages/db/src/schema/rls.ts": initialRls,
+        "packages/api/src/app.ts": "// @strut:gen:api-modules\n",
+        "apps/web/src/router.tsx": "// @strut:gen:web-routes\n",
+        "apps/web/src/components/layout/nav-config.ts":
+          "// @strut:gen:web-nav\n",
+      };
+      for (const [rel, content] of Object.entries(seedMarkers)) {
+        const full = path.join(tmp, rel);
+        mkdirSync(path.dirname(full), { recursive: true });
+        writeFileSync(full, content, "utf8");
+      }
+
+      await applyGeneration(
+        {
+          slug: "work-orders",
+          fields: parseFieldsString("title:string,active:boolean"),
+        },
+        { rootDir: tmp, dryRun: false, force: false, format: false },
+      );
+
+      const rlsPath = path.join(tmp, "packages/db/src/schema/rls.ts");
+      const afterGen = readFileSync(rlsPath, "utf8");
+      expect(afterGen).toContain('"work_orders",');
+      expect(afterGen).toContain("// @strut:gen:start:work-orders");
+      expect(afterGen).toContain("// @strut:gen:end:work-orders");
+
+      await removeGeneration("work-orders", {
+        rootDir: tmp,
+        dryRun: false,
+        format: false,
+      });
+
+      const afterRemove = readFileSync(rlsPath, "utf8");
+      expect(afterRemove).toBe(initialRls);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -126,6 +190,6 @@ describe("gen-crud", () => {
     const out = await new Response(proc.stdout).text();
     const code = await proc.exited;
     expect(code).toBe(0);
-    expect(out).toContain('[dry-run] Plan "assets": 11 files, 8 markers');
+    expect(out).toContain('[dry-run] Plan "assets": 11 files, 9 markers');
   });
 });

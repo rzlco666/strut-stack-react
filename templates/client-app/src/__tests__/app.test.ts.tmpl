@@ -1,0 +1,28 @@
+import { describe, expect, it } from "bun:test";
+import { APP_BRAND_NAME, createClientApp } from "../api/app";
+
+function readStringProp(obj: unknown, key: string): string | undefined {
+  if (typeof obj !== "object" || obj === null || !(key in obj)) {
+    return undefined;
+  }
+  const value = Reflect.get(obj, key);
+  return typeof value === "string" ? value : undefined;
+}
+
+describe("client app smoke", () => {
+  it("returns 200 on /api/health and exposes custom branding", async () => {
+    const app = createClientApp();
+    const healthRes = await app.request("/api/health");
+    expect(healthRes.status).toBe(200);
+    const healthBody: unknown = await healthRes.json();
+    expect(readStringProp(healthBody, "status")).toBe("ok");
+
+    const settingsRes = await app.request("/api/settings/public");
+    expect(settingsRes.status).toBe(200);
+    const settingsBody: unknown = await settingsRes.json();
+    const resolvedBrand =
+      readStringProp(settingsBody, "brandName") ??
+      readStringProp(settingsBody, "appName");
+    expect(resolvedBrand).toBe(APP_BRAND_NAME);
+  });
+});

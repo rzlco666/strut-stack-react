@@ -17,6 +17,7 @@ export interface DialogProps {
   title?: string | undefined;
   description?: string | undefined;
   size?: keyof typeof DIALOG_SIZES;
+  nested?: boolean | undefined;
   footer?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -28,6 +29,7 @@ export function Dialog({
   title,
   description,
   size = "md",
+  nested = false,
   footer,
   children,
   className,
@@ -36,7 +38,14 @@ export function Dialog({
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+        {nested ? (
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-[55] bg-black/40 backdrop-blur-[2px]"
+          />
+        ) : (
+          <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+        )}
         <BaseDialog.Popup
           render={
             <m.div
@@ -46,7 +55,8 @@ export function Dialog({
             />
           }
           className={cn(
-            "fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden strut-overlay",
+            "fixed left-1/2 top-1/2 flex max-h-[85vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden strut-overlay transition-[transform,opacity] duration-200 ease-out-strong data-[nested-dialog-open]:scale-[0.985] after:pointer-events-none after:absolute after:inset-0 after:z-30 after:rounded-[inherit] after:bg-black/25 after:opacity-0 after:transition-opacity after:duration-200 data-[nested-dialog-open]:after:opacity-100",
+            nested ? "z-[60]" : "z-50",
             DIALOG_SIZES[size],
             className,
           )}
@@ -67,7 +77,7 @@ export function Dialog({
               </div>
               <BaseDialog.Close
                 aria-label="Close"
-                className="rounded-control p-1.5 text-text-muted transition-colors duration-150 ease-out-strong hover:bg-surface-secondary hover:text-text-primary"
+                className="rounded-control p-1.5 text-text-muted transition-colors duration-150 ease-out-strong hover:bg-surface-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <Xmark className="h-4 w-4" />
               </BaseDialog.Close>
