@@ -14,19 +14,18 @@ import {
 import {
   buildDefaultWorkspaceNavConfig,
   type NavLeafItem,
-  type NavNode,
   type PersonalNavOverride,
   PersonalNavOverrideSchema,
   type WorkspaceNavConfig,
   WorkspaceNavConfigSchema,
 } from "@strut/core";
 import {
-  AlertDialog,
   Button,
   DropdownMenu,
   SegmentedControl,
   useToast,
 } from "@strut/ui-web";
+import { AlertDialog } from "@strut/ui-web/overlays";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useHasPermission } from "../../../lib/permissions";
 import { useT } from "../../../lib/preferences";
@@ -56,66 +55,117 @@ const EMPTY_PERSONAL: PersonalNavOverride = {
   labelOverrides: {},
 };
 
-export function NavigationStudio({
-  initialTab,
-  onClose,
-}: NavigationStudioProps) {
+function buildNavLeaf(val: NavEditorValue): NavLeafItem {
+  const extra: Pick<NavLeafItem, "badge" | "requiredPermission"> = {};
+  if (val.badgeText) {
+    extra.badge = { text: val.badgeText, tone: val.badgeTone ?? "neutral" };
+  }
+  if (val.permission) extra.requiredPermission = val.permission;
+
+  if (val.mode === "external") {
+    return {
+      kind: "external",
+      id: val.id ?? uid("ext"),
+      label: val.label,
+      href: val.url ?? "https://example.com",
+      icon: val.icon ?? "globe",
+      ...extra,
+    };
+  }
+  if (val.mode === "builtin" && val.id) {
+    return {
+      kind: "builtin",
+      id: val.id,
+      label: val.label,
+      ...(val.icon ? { icon: val.icon } : {}),
+      ...extra,
+    };
+  }
+  return {
+    kind: "link",
+    id: val.id ?? uid("lnk"),
+    label: val.label,
+    to: val.to ?? "/dashboard",
+    icon: val.icon ?? "link",
+    ...extra,
+  };
+}
+
+function StudioResetAlert({
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onConfirm: () => void;
+}) {
   const { t } = useT();
-  const { toast } = useToast();
-  const canManage = useHasPermission("settings:manage");
-  const nav = useNavigationState({ sections: NAV_SECTIONS, permissions: [] });
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("navCustom.reset")}
+      description="Reset navigation to default configuration?"
+      confirmLabel={t("navCustom.reset")}
+      onConfirm={onConfirm}
+    />
+  );
+}
 
-  const catalogById = useMemo(() => {
-    const map = new Map<
-      string,
-      (typeof nav.catalog)[number]["items"][number]
-    >();
-    for (const sec of nav.catalog) {
-      for (const item of sec.items) map.set(item.id, item);
-    }
-    return map;
-  }, [nav.catalog]);
-
-  const [scope, setScope] = useState<"personal" | "workspace">(
-    initialTab === "workspace" && canManage ? "workspace" : "personal",
-  );
-  const [draftWs, setDraftWs] = useState<WorkspaceNavConfig>(
-    nav.workspaceConfig,
-  );
-  const [draftPersonal, setDraftPersonal] = useState<PersonalNavOverride>(
-    nav.personalOverride,
-  );
+function useStudioDrafts(
+  workspaceConfig: WorkspaceNavConfig,
+  personalOverride: PersonalNavOverride,
+) {
+  const [draftWs, setDraftWs] = useState<WorkspaceNavConfig>(workspaceConfig);
+  const [draftPersonal, setDraftPersonal] =
+    useState<PersonalNavOverride>(personalOverride);
   const [dirtyWs, setDirtyWs] = useState(false);
   const [dirtyPersonal, setDirtyPersonal] = useState(false);
+
+  useEffect(() => {
+    if (!dirtyWs) setDraftWs(workspaceConfig);
+  }, [workspaceConfig, dirtyWs]);
+
+  useEffect(() => {
+    if (!dirtyPersonal) setDraftPersonal(personalOverride);
+  }, [personalOverride, dirtyPersonal]);
+
+  return {
+    draftWs,
+    setDraftWs,
+    draftPersonal,
+    setDraftPersonal,
+    dirtyWs,
+    setDirtyWs,
+    dirtyPersonal,
+    setDirtyPersonal,
+  };
+}
+
+function buildCatalogMap(
+  catalog: ReturnType<typeof useNavigationState>["catalog"],
+) {
+  const map = new Map<string, (typeof catalog)[number]["items"][number]>();
+  for (const sec of catalog) {
+    for (const item of sec.items) map.set(item.id, item);
+  }
+  return map;
+}
+
+function useStudioUndoRedo(
+  draftWs: WorkspaceNavConfig,
+  setDraftWs: (v: WorkspaceNavConfig) => void,
+  setDirtyWs: (v: boolean) => void,
+) {
   const [undoStack, setUndoStack] = useState<WorkspaceNavConfig[]>([]);
   const [redoStack, setRedoStack] = useState<WorkspaceNavConfig[]>([]);
-  const [editor, setEditor] = useState<{
-    sectionId?: string | undefined;
-    folderId?: string | undefined;
-    value: NavEditorValue;
-  } | null>(null);
-  const [resetOpen, setResetOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!dirtyWs) setDraftWs(nav.workspaceConfig);
-  }, [nav.workspaceConfig, dirtyWs]);
-
-  useEffect(() => {
-    if (!dirtyPersonal) setDraftPersonal(nav.personalOverride);
-  }, [nav.personalOverride, dirtyPersonal]);
 
   const commitWs = (next: WorkspaceNavConfig) => {
     setUndoStack((s) => [...s.slice(-19), draftWs]);
     setRedoStack([]);
     setDraftWs(next);
     setDirtyWs(true);
-  };
-
-  const commitPersonal = (next: PersonalNavOverride) => {
-    setDraftPersonal(next);
-    setDirtyPersonal(true);
   };
 
   const handleUndo = () => {
@@ -134,6 +184,70 @@ export function NavigationStudio({
     setUndoStack((s) => [...s, draftWs]);
     setDraftWs(next);
     setDirtyWs(true);
+  };
+
+  const resetHistory = () => {
+    setUndoStack([]);
+    setRedoStack([]);
+  };
+
+  return {
+    undoStack,
+    redoStack,
+    commitWs,
+    handleUndo,
+    handleRedo,
+    resetHistory,
+  };
+}
+
+export function NavigationStudio({
+  initialTab,
+  onClose,
+}: NavigationStudioProps) {
+  const { t } = useT();
+  const { toast } = useToast();
+  const canManage = useHasPermission("settings:manage");
+  const nav = useNavigationState({ sections: NAV_SECTIONS, permissions: [] });
+
+  const catalogById = useMemo(
+    () => buildCatalogMap(nav.catalog),
+    [nav.catalog],
+  );
+
+  const [scope, setScope] = useState<"personal" | "workspace">(
+    initialTab === "workspace" && canManage ? "workspace" : "personal",
+  );
+  const {
+    draftWs,
+    setDraftWs,
+    draftPersonal,
+    setDraftPersonal,
+    dirtyWs,
+    setDirtyWs,
+    dirtyPersonal,
+    setDirtyPersonal,
+  } = useStudioDrafts(nav.workspaceConfig, nav.personalOverride);
+  const {
+    undoStack,
+    redoStack,
+    commitWs,
+    handleUndo,
+    handleRedo,
+    resetHistory,
+  } = useStudioUndoRedo(draftWs, setDraftWs, setDirtyWs);
+  const [editor, setEditor] = useState<{
+    sectionId?: string | undefined;
+    folderId?: string | undefined;
+    value: NavEditorValue;
+  } | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const commitPersonal = (next: PersonalNavOverride) => {
+    setDraftPersonal(next);
+    setDirtyPersonal(true);
   };
 
   const handleExport = async () => {
@@ -165,6 +279,8 @@ export function NavigationStudio({
     }
   };
 
+  const isDirty = scope === "workspace" ? dirtyWs : dirtyPersonal;
+
   const handleSave = async () => {
     if (scope === "workspace") {
       await nav.saveWorkspace(draftWs);
@@ -180,8 +296,7 @@ export function NavigationStudio({
     if (scope === "workspace") {
       await nav.resetWorkspace();
       setDraftWs(buildDefaultWorkspaceNavConfig(nav.catalog));
-      setUndoStack([]);
-      setRedoStack([]);
+      resetHistory();
       setDirtyWs(false);
     } else {
       await nav.resetPersonal();
@@ -215,62 +330,7 @@ export function NavigationStudio({
     const targetSec = editor?.sectionId ?? draftWs.sections[0]?.id;
     if (!targetSec) return;
 
-    const badge = val.badgeText
-      ? { text: val.badgeText, tone: val.badgeTone ?? ("neutral" as const) }
-      : undefined;
-
-    if (val.mode === "folder") {
-      const existing = draftWs.sections
-        .find((s) => s.id === targetSec)
-        ?.items.find((i) => i.id === val.id);
-      const node: NavNode = {
-        kind: "folder",
-        id: val.id ?? uid("fld"),
-        label: val.label,
-        icon: val.icon ?? "folder",
-        children: existing?.kind === "folder" ? existing.children : [],
-        ...(val.permission ? { requiredPermission: val.permission } : {}),
-      };
-      commitWs(
-        updateSectionInConfig(draftWs, targetSec, (items) => {
-          const idx = items.findIndex((i) => i.id === node.id);
-          return idx >= 0
-            ? items.map((i, k) => (k === idx ? node : i))
-            : [...items, node];
-        }),
-      );
-      return;
-    }
-
-    const leaf: NavLeafItem =
-      val.mode === "external"
-        ? {
-            kind: "external",
-            id: val.id ?? uid("ext"),
-            label: val.label,
-            href: val.url ?? "https://example.com",
-            icon: val.icon ?? "globe",
-            ...(badge ? { badge } : {}),
-            ...(val.permission ? { requiredPermission: val.permission } : {}),
-          }
-        : val.mode === "builtin" && val.id
-          ? {
-              kind: "builtin",
-              id: val.id,
-              label: val.label,
-              ...(val.icon ? { icon: val.icon } : {}),
-              ...(badge ? { badge } : {}),
-              ...(val.permission ? { requiredPermission: val.permission } : {}),
-            }
-          : {
-              kind: "link",
-              id: val.id ?? uid("lnk"),
-              label: val.label,
-              to: val.to ?? "/dashboard",
-              icon: val.icon ?? "link",
-              ...(badge ? { badge } : {}),
-              ...(val.permission ? { requiredPermission: val.permission } : {}),
-            };
+    const leaf = buildNavLeaf(val);
 
     if (editor?.folderId) {
       commitWs(
@@ -482,21 +542,15 @@ export function NavigationStudio({
         <span className="flex items-center gap-2 text-meta">
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${
-              (scope === "workspace" ? dirtyWs : dirtyPersonal)
-                ? "bg-warning"
-                : "bg-success"
+              isDirty ? "bg-warning" : "bg-success"
             }`}
           />
           <span
             className={
-              (scope === "workspace" ? dirtyWs : dirtyPersonal)
-                ? "font-medium text-text-primary"
-                : "text-text-muted"
+              isDirty ? "font-medium text-text-primary" : "text-text-muted"
             }
           >
-            {(scope === "workspace" ? dirtyWs : dirtyPersonal)
-              ? "Unsaved changes"
-              : "All changes saved"}
+            {isDirty ? "Unsaved changes" : "All changes saved"}
           </span>
         </span>
         <div className="flex items-center gap-2">
@@ -505,11 +559,7 @@ export function NavigationStudio({
               {t("common.cancel")}
             </Button>
           ) : null}
-          <Button
-            size="sm"
-            disabled={!(scope === "workspace" ? dirtyWs : dirtyPersonal)}
-            onClick={handleSave}
-          >
+          <Button size="sm" disabled={!isDirty} onClick={handleSave}>
             {t("navCustom.save")}
           </Button>
         </div>
@@ -524,12 +574,9 @@ export function NavigationStudio({
         onSave={applyEditor}
       />
 
-      <AlertDialog
+      <StudioResetAlert
         open={resetOpen}
         onOpenChange={setResetOpen}
-        title={t("navCustom.reset")}
-        description="Reset navigation to default configuration?"
-        confirmLabel={t("navCustom.reset")}
         onConfirm={handleReset}
       />
     </div>

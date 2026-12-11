@@ -1,29 +1,24 @@
-import { CreateApprovalSchema, DecideApprovalSchema } from "@strut/core";
+import {
+  ApprovalsListQuerySchema,
+  CreateApprovalSchema,
+  DecideApprovalSchema,
+} from "@strut/core/schemas";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
-import { respondResult } from "../../../lib/respond";
-import { validate } from "../../../lib/validate";
+import { actor, respondResult, tenant, validate } from "../../../lib/respond";
 import type { ApprovalsService } from "../application/approvals.service";
 
 export function createApprovalsRoutes(service: ApprovalsService) {
   return new Hono<AuthEnv>()
-    .get("/", requirePermission("approvals:read"), async (c) => {
-      const status = c.req.query("status");
-      return respondResult(
-        c,
-        await service.list(c.get("authUser").activeWorkspaceId, {
-          ...(status ? { status } : {}),
-        }),
-      );
-    })
+    .get(
+      "/",
+      requirePermission("approvals:read"),
+      validate("query", ApprovalsListQuerySchema),
+      async (c) =>
+        respondResult(c, await service.list(tenant(c), c.req.valid("query"))),
+    )
     .get("/:id", requirePermission("approvals:read"), async (c) =>
-      respondResult(
-        c,
-        await service.findById(
-          c.get("authUser").activeWorkspaceId,
-          c.req.param("id"),
-        ),
-      ),
+      respondResult(c, await service.findById(tenant(c), c.req.param("id"))),
     )
     .post(
       "/",
@@ -32,7 +27,7 @@ export function createApprovalsRoutes(service: ApprovalsService) {
       async (c) =>
         respondResult(
           c,
-          await service.create(c.get("authUser"), c.req.valid("json")),
+          await service.create(actor(c), c.req.valid("json")),
           201,
         ),
     )
@@ -44,7 +39,7 @@ export function createApprovalsRoutes(service: ApprovalsService) {
         respondResult(
           c,
           await service.decide(
-            c.get("authUser"),
+            actor(c),
             c.req.param("id"),
             c.req.valid("json"),
           ),

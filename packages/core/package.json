@@ -21,9 +21,14 @@
     "./hooks": {
       "types": "./dist/hooks/index.d.ts",
       "import": "./dist/hooks/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/schemas/index.d.ts",
+      "import": "./dist/schemas/index.js"
     }
   },
   "dependencies": {
+    "@strut/tokens": "workspace:*",
     "zustand": "^5.1.0"
   },
   "peerDependencies": {
@@ -46,7 +51,7 @@
     "zod": "^4.6.0"
   },
   "scripts": {
-    "build": "bun build ./src/index.ts ./src/hooks/index.ts --outdir ./dist --root ./src --format=esm --packages=external --splitting && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build": "bun build ./src/index.ts ./src/hooks/index.ts ./src/schemas/index.ts --outdir ./dist --root ./src --format=esm --packages=external --splitting && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   }

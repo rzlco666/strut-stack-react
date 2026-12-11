@@ -50,7 +50,6 @@ export const id: Record<TranslationKey, string> = {
   "error.LAST_SUPER_ADMIN_PROTECTED":
     "Tidak dapat menghapus atau menangguhkan super admin aktif terakhir",
   "error.SYSTEM_ROLE_PROTECTED": "Peran sistem tidak dapat diubah atau dihapus",
-  "error.RECORD_NOT_FOUND": "Rekaman tidak ditemukan",
   "error.NOT_FOUND": "Sumber daya tidak ditemukan",
   "error.CONFLICT": "Sumber daya sudah ada",
   "error.VALIDATION_ERROR": "Validasi gagal",
@@ -195,9 +194,12 @@ export const id: Record<TranslationKey, string> = {
   "landing.pillar3Title": "Buat modul CRUD penuh dalam satu perintah",
   "landing.pillar3Body":
     "Jalankan bun run gen:crud untuk membuat 11 file bertipe dari core, Drizzle PG, Hono API, test, dan UI React yang terpasang otomatis ke 8 marker proyek.",
+  "landing.urlCardTitle": "Status query yang bisa dibagikan",
+  "landing.urlCardBody":
+    "Muat ulang, tandai, atau salin tautan—filter, urutan, dan kursor halaman tetap terjaga.",
   "landing.componentsTitle": "Komponen siap pakai untuk kerja produk padat",
   "landing.componentsBody":
-    "Semua kontrol berbagi satu tangga tinggi, satu skala radius, dan elevasi taktil di mode terang, gelap, serta lima aksen.",
+    "Semua kontrol berbagi satu tangga tinggi, satu skala radius, dan elevasi taktil di mode terang, gelap, serta 11 aksen.",
   "overview.portfolioValue": "Nilai portofolio",
   "overview.velocity": "Kecepatan",
   "overview.statusMix": "Per status",
@@ -284,6 +286,7 @@ export const id: Record<TranslationKey, string> = {
   "settings.defaultSignupRole": "Peran bawaan pendaftaran",
   "nav.workspaces": "Workspace",
   "nav.approvals": "Persetujuan",
+  "nav.analytics": "Analitik",
   "nav.webhooks": "Webhook",
   "nav.section.operations": "Operasi",
   "nav.section.platform": "Platform",
@@ -324,6 +327,8 @@ export const id: Record<TranslationKey, string> = {
   "error.QUOTA_EXCEEDED": "Kuota sumber daya workspace telah tercapai.",
   "error.WORKSPACE_SUSPENDED":
     "Workspace ini sedang ditangguhkan. Pindah workspace atau hubungi admin platform.",
+  "error.MAINTENANCE_MODE":
+    "Workspace ini dalam mode pemeliharaan. Coba lagi nanti atau hubungi administrator.",
   "error.TENANT_MISMATCH":
     "Workspace aktif berubah di tab lain. Konteks diperbarui.",
   "error.NO_WORKSPACE_ACCESS":
@@ -333,6 +338,9 @@ export const id: Record<TranslationKey, string> = {
   "workspaces.suspendedBannerTitle": "Workspace ditangguhkan",
   "workspaces.suspendedBannerDesc":
     "Mutasi dikunci selama workspace ini ditangguhkan.",
+  "workspaces.maintenanceBannerTitle": "Mode pemeliharaan",
+  "workspaces.maintenanceBannerDesc":
+    "Sebagian besar API workspace tidak tersedia sampai administrator mematikan pemeliharaan.",
   "workspaces.suspend": "Tangguhkan workspace",
   "workspaces.activate": "Aktifkan workspace",
   "workspaces.activeBadge": "Aktif",

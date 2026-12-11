@@ -48,6 +48,19 @@ function normalizeRecipients(to: string | readonly string[]): string[] {
   return list.map((r) => r.trim()).filter((r) => r.length > 0);
 }
 
+function requireRecipients(
+  to: string | readonly string[],
+): Result<string[], DomainError> {
+  const recipients = normalizeRecipients(to);
+  if (recipients.length === 0) {
+    return err({
+      type: "VALIDATION_ERROR",
+      message: "Email recipient is required",
+    });
+  }
+  return ok(recipients);
+}
+
 export class MemoryMailer implements MailerPort {
   private readonly items: StoredEmail[] = [];
 
@@ -62,13 +75,9 @@ export class MemoryMailer implements MailerPort {
   async send(
     msg: EmailMessage,
   ): Promise<Result<{ messageId: string }, DomainError>> {
-    const recipients = normalizeRecipients(msg.to);
-    if (recipients.length === 0) {
-      return err({
-        type: "VALIDATION_ERROR",
-        message: "Email recipient is required",
-      });
-    }
+    const recipRes = requireRecipients(msg.to);
+    if (!recipRes.ok) return recipRes;
+    const recipients = recipRes.data;
     const messageId = `mem_${crypto.randomUUID()}`;
     this.items.push({
       ...msg,
@@ -99,13 +108,9 @@ export class ResendMailer implements MailerPort {
   async send(
     msg: EmailMessage,
   ): Promise<Result<{ messageId: string }, DomainError>> {
-    const recipients = normalizeRecipients(msg.to);
-    if (recipients.length === 0) {
-      return err({
-        type: "VALIDATION_ERROR",
-        message: "Email recipient is required",
-      });
-    }
+    const recipRes = requireRecipients(msg.to);
+    if (!recipRes.ok) return recipRes;
+    const recipients = recipRes.data;
     const from = msg.from ?? this.options.defaultFrom;
     if (!from) {
       return err({
@@ -289,13 +294,9 @@ export class SmtpMailer implements MailerPort {
         message: "SMTP port must be between 1 and 65535",
       });
     }
-    const recipients = normalizeRecipients(msg.to);
-    if (recipients.length === 0) {
-      return err({
-        type: "VALIDATION_ERROR",
-        message: "Email recipient is required",
-      });
-    }
+    const recipRes = requireRecipients(msg.to);
+    if (!recipRes.ok) return recipRes;
+    const recipients = recipRes.data;
     const from = msg.from ?? this.config.from;
     if (!from.trim()) {
       return err({
@@ -333,6 +334,21 @@ export interface RenderedEmailTemplate {
   text: string;
 }
 
+const EMAIL_SHELL_STYLE =
+  "font-family:sans-serif;max-width:560px;margin:0 auto;";
+
+function renderEmailTemplate(
+  subject: string,
+  htmlInner: string,
+  text: string,
+): RenderedEmailTemplate {
+  return {
+    subject,
+    html: `<div style="${EMAIL_SHELL_STYLE}">${htmlInner}</div>`,
+    text,
+  };
+}
+
 export function renderVerificationEmail(params: {
   appName: string;
   recipientName: string;
@@ -343,19 +359,18 @@ export function renderVerificationEmail(params: {
   const safeApp = escapeHtml(params.appName);
   const safeName = escapeHtml(params.recipientName);
   const safeUrl = escapeHtml(validateSafeUrl(params.verifyUrl));
-  return {
-    subject: `Verify your email for ${params.appName}`,
-    html: [
-      `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;">`,
-      `<h2>Verify your email</h2>`,
+  const plainUrl = validateSafeUrl(params.verifyUrl);
+  return renderEmailTemplate(
+    `Verify your email for ${params.appName}`,
+    [
+      "<h2>Verify your email</h2>",
       `<p>Hi ${safeName},</p>`,
       `<p>Confirm your email address for <strong>${safeApp}</strong> using the link below:</p>`,
       `<p><a href="${safeUrl}">Verify email address</a></p>`,
       `<p>This link expires in ${expires} minutes.</p>`,
-      `</div>`,
     ].join(""),
-    text: `Hi ${params.recipientName},\n\nVerify your email for ${params.appName}: ${validateSafeUrl(params.verifyUrl)}\n\nThis link expires in ${expires} minutes.`,
-  };
+    `Hi ${params.recipientName},\n\nVerify your email for ${params.appName}: ${plainUrl}\n\nThis link expires in ${expires} minutes.`,
+  );
 }
 
 export function renderPasswordResetEmail(params: {
@@ -368,19 +383,18 @@ export function renderPasswordResetEmail(params: {
   const safeApp = escapeHtml(params.appName);
   const safeName = escapeHtml(params.recipientName);
   const safeUrl = escapeHtml(validateSafeUrl(params.resetUrl));
-  return {
-    subject: `Reset your ${params.appName} password`,
-    html: [
-      `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;">`,
-      `<h2>Reset your password</h2>`,
+  const plainUrl = validateSafeUrl(params.resetUrl);
+  return renderEmailTemplate(
+    `Reset your ${params.appName} password`,
+    [
+      "<h2>Reset your password</h2>",
       `<p>Hi ${safeName},</p>`,
       `<p>A password reset was requested for your <strong>${safeApp}</strong> account.</p>`,
       `<p><a href="${safeUrl}">Reset password</a></p>`,
       `<p>This link expires in ${expires} minutes. If you did not request this, you can safely ignore it.</p>`,
-      `</div>`,
     ].join(""),
-    text: `Hi ${params.recipientName},\n\nReset your ${params.appName} password: ${validateSafeUrl(params.resetUrl)}\n\nThis link expires in ${expires} minutes.`,
-  };
+    `Hi ${params.recipientName},\n\nReset your ${params.appName} password: ${plainUrl}\n\nThis link expires in ${expires} minutes.`,
+  );
 }
 
 export function renderWorkspaceInviteEmail(params: {
@@ -397,16 +411,15 @@ export function renderWorkspaceInviteEmail(params: {
   const safeInviter = escapeHtml(params.inviterName);
   const safeRole = escapeHtml(params.roleName);
   const safeUrl = escapeHtml(validateSafeUrl(params.inviteUrl));
-  return {
-    subject: `You are invited to join ${params.workspaceName} on ${params.appName}`,
-    html: [
-      `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;">`,
-      `<h2>Workspace invitation</h2>`,
+  const plainUrl = validateSafeUrl(params.inviteUrl);
+  return renderEmailTemplate(
+    `You are invited to join ${params.workspaceName} on ${params.appName}`,
+    [
+      "<h2>Workspace invitation</h2>",
       `<p><strong>${safeInviter}</strong> invited you to join <strong>${safeWs}</strong> on ${safeApp} as <strong>${safeRole}</strong>.</p>`,
       `<p><a href="${safeUrl}">Accept invitation</a></p>`,
       `<p>This invitation expires in ${expires} hours.</p>`,
-      `</div>`,
     ].join(""),
-    text: `${params.inviterName} invited you to join ${params.workspaceName} on ${params.appName} as ${params.roleName}.\n\nAccept invitation: ${validateSafeUrl(params.inviteUrl)}\n\nExpires in ${expires} hours.`,
-  };
+    `${params.inviterName} invited you to join ${params.workspaceName} on ${params.appName} as ${params.roleName}.\n\nAccept invitation: ${plainUrl}\n\nExpires in ${expires} hours.`,
+  );
 }

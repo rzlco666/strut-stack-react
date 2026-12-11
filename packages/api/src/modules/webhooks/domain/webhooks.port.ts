@@ -7,19 +7,21 @@ import type {
 } from "@strut/core";
 import type { DbError } from "../../../lib/domain-error";
 
+export type WebhooksWriteError =
+  | DbError
+  | { readonly type: "QUOTA_EXCEEDED"; readonly message: string };
+
 export interface WebhooksRepository {
   list(workspaceId: string): Promise<Result<WebhookEndpointItem[], DbError>>;
   findById(
     workspaceId: string,
     id: string,
   ): Promise<Result<WebhookEndpointItem | null, DbError>>;
-  countEndpoints(workspaceId: string): Promise<Result<number, DbError>>;
-  getWebhookLimit(workspaceId: string): Promise<Result<number, DbError>>;
   create(
     workspaceId: string,
     input: CreateWebhookInput,
     secret: string,
-  ): Promise<Result<WebhookEndpointItem, DbError>>;
+  ): Promise<Result<WebhookEndpointItem, WebhooksWriteError>>;
   update(
     workspaceId: string,
     id: string,

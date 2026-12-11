@@ -68,10 +68,10 @@ export function BentoUrlQueryCard() {
     >
       <div className="space-y-2">
         <h3 className="text-section font-semibold tracking-[-0.02em] text-text-primary">
-          {t("landing.pillar1Title")}
+          {t("landing.urlCardTitle")}
         </h3>
         <p className="max-w-[54ch] text-body text-text-secondary">
-          {t("landing.pillar1Body")}
+          {t("landing.urlCardBody")}
         </p>
       </div>
 

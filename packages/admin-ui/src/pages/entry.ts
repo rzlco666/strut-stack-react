@@ -1,0 +1,14 @@
+export { AnalyticsPage } from "./AnalyticsPage";
+export { ApprovalsPage } from "./ApprovalsPage";
+export { AuditPage } from "./AuditPage";
+export { GroupsPage } from "./GroupsPage";
+export { NotificationsPage } from "./NotificationsPage";
+export { OverviewPage } from "./OverviewPage";
+export { ProfilePage } from "./ProfilePage";
+export { RbacPage } from "./RbacPage";
+export { RecordsPage } from "./RecordsPage";
+export { createReferenceAdminPageRegistry } from "./reference-registry";
+export { SettingsPage } from "./SettingsPage";
+export { UsersPage } from "./UsersPage";
+export { WebhooksPage } from "./WebhooksPage";
+export { WorkspacesPage } from "./WorkspacesPage";

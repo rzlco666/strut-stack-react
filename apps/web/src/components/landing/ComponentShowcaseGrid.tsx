@@ -1,6 +1,5 @@
 import {
   AccentPicker,
-  AreaSparkChart,
   Badge,
   Button,
   GlassIntensityPicker,
@@ -8,6 +7,7 @@ import {
   Kbd,
   ThemeSwitcher,
 } from "@strut/ui-web";
+import { AreaSparkChart } from "@strut/ui-web/showcase";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePreferences, useT } from "../../lib/preferences";

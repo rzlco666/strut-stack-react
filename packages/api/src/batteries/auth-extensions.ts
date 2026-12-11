@@ -14,47 +14,33 @@ export interface AuthExtensionsConfig {
   github?: OAuthProviderCredentials;
 }
 
-export interface BetterAuthSocialProviders {
-  google?: OAuthProviderCredentials;
-  github?: OAuthProviderCredentials;
-}
+export type BetterAuthSocialProviders = AuthExtensionsConfig;
 
-export function buildSocialProviders(
-  config: AuthExtensionsConfig,
-): BetterAuthSocialProviders | undefined {
-  const providers: BetterAuthSocialProviders = {};
-  if (config.google?.clientId && config.google.clientSecret) {
-    providers.google = {
-      clientId: config.google.clientId,
-      clientSecret: config.google.clientSecret,
-    };
-  }
-  if (config.github?.clientId && config.github.clientSecret) {
-    providers.github = {
-      clientId: config.github.clientId,
-      clientSecret: config.github.clientSecret,
-    };
-  }
-  return Object.keys(providers).length > 0 ? providers : undefined;
-}
+const OAUTH_ENV_KEYS = [
+  {
+    provider: "google" as const,
+    clientIdKey: "GOOGLE_CLIENT_ID",
+    clientSecretKey: "GOOGLE_CLIENT_SECRET",
+  },
+  {
+    provider: "github" as const,
+    clientIdKey: "GITHUB_CLIENT_ID",
+    clientSecretKey: "GITHUB_CLIENT_SECRET",
+  },
+] as const;
 
 export function buildSocialProvidersFromEnv(
   env: Record<string, string | undefined>,
 ): BetterAuthSocialProviders | undefined {
-  const config: AuthExtensionsConfig = {};
-  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
-    config.google = {
-      clientId: env.GOOGLE_CLIENT_ID,
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
-    };
+  const providers: BetterAuthSocialProviders = {};
+  for (const entry of OAUTH_ENV_KEYS) {
+    const clientId = env[entry.clientIdKey];
+    const clientSecret = env[entry.clientSecretKey];
+    if (clientId && clientSecret) {
+      providers[entry.provider] = { clientId, clientSecret };
+    }
   }
-  if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
-    config.github = {
-      clientId: env.GITHUB_CLIENT_ID,
-      clientSecret: env.GITHUB_CLIENT_SECRET,
-    };
-  }
-  return buildSocialProviders(config);
+  return Object.keys(providers).length > 0 ? providers : undefined;
 }
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

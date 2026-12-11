@@ -5,6 +5,11 @@ import {
   NotificationActionMetaSchema,
   NotificationCategorySchema,
 } from "../deeplinks";
+import {
+  listPageQuery,
+  listPageSizeQuery,
+  optionalQueryBoolean,
+} from "./query-coercion";
 
 export const NotificationTypeSchema = z.enum([
   "info",
@@ -42,12 +47,12 @@ export const NotificationItemSchema = z.object({
 export type NotificationItem = z.infer<typeof NotificationItemSchema>;
 
 export const NotificationListQuerySchema = z.object({
-  scope: z.enum(["active", "all"]).catch("active").default("active"),
-  category: NotificationCategorySchema.optional().catch(undefined),
-  unreadOnly: z.coerce.boolean().optional().catch(undefined),
-  includeArchived: z.coerce.boolean().optional().catch(undefined),
-  page: z.coerce.number().int().min(1).catch(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).catch(50).default(50),
+  scope: z.enum(["active", "all"]).default("active"),
+  category: NotificationCategorySchema.optional(),
+  unreadOnly: optionalQueryBoolean,
+  includeArchived: optionalQueryBoolean,
+  page: listPageQuery,
+  pageSize: listPageSizeQuery(50, 100),
 });
 
 export type NotificationListQuery = z.infer<typeof NotificationListQuerySchema>;

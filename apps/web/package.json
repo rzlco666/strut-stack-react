@@ -19,6 +19,7 @@
     "@fontsource-variable/source-serif-4": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.0",
     "@gravity-ui/icons": "^2.7.0",
+    "@strut/admin-ui": "workspace:*",
     "@strut/core": "workspace:*",
     "@strut/tokens": "workspace:*",
     "@strut/ui-web": "workspace:*",

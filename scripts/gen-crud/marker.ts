@@ -53,12 +53,12 @@ export function insertApiImport(
   slug: string,
   pascal: string,
 ): string {
-  const importLine = `import { mount${pascal}Module } from "./modules/${slug}";`;
+  const importLine = `import { mount${pascal}Module } from "./${slug}";`;
   if (content.includes(importLine)) return content;
   const lines = content.split("\n");
   let lastModuleImportIdx = -1;
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i]?.includes('from "./modules/')) {
+    if (lines[i]?.includes('from "./') && lines[i]?.includes("mount")) {
       lastModuleImportIdx = i;
     }
   }
@@ -72,7 +72,7 @@ export function insertApiImport(
 }
 
 export function removeApiImport(content: string, slug: string): string {
-  const target = `"./modules/${slug}"`;
+  const target = `"./${slug}"`;
   return content
     .split("\n")
     .filter((l) => !l.includes(target))

@@ -8,14 +8,22 @@ import {
   WILDCARD_PERMISSION,
 } from "@strut/core";
 import type { DomainError } from "../../../lib/domain-error";
-import { checkCanGrantPermissions } from "../../../lib/privilege-guard";
+import {
+  checkCanGrantPermissions,
+  isTenantAdminSlug,
+} from "../../../lib/privilege-guard";
 import type { AuditLogger, AuthContextUser } from "../../../shared/ports";
+import { logActorAudit } from "../../../shared/ports";
+import type { SettingsRepository } from "../../settings/domain/settings.port";
+import type { WorkspacesRepository } from "../../workspaces/domain/workspaces.port";
 import type { RbacRepository } from "../domain/rbac.port";
 
 export class RbacService {
   constructor(
     private readonly repo: RbacRepository,
     private readonly audit: AuditLogger,
+    private readonly workspacesRepo: WorkspacesRepository,
+    private readonly settingsRepo: SettingsRepository,
   ) {}
 
   list(workspaceId: string) {
@@ -28,15 +36,14 @@ export class RbacService {
     const wsId = actor.activeWorkspaceId;
     const res = await this.repo.createRole(wsId, input);
     if (!res.ok) return res;
-    await this.audit.log({
-      workspaceId: wsId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "rbac.role.create",
       resource: "rbac",
       targetId: res.data.id,
       metadata: { slug: res.data.slug },
     });
+    const bumpRes = await this.workspacesRepo.bumpAuthzVersion(wsId);
+    if (!bumpRes.ok) return bumpRes;
     return res;
   }
 
@@ -61,15 +68,14 @@ export class RbacService {
       permissions: clonedPerms,
     });
     if (!createdRes.ok) return createdRes;
-    await this.audit.log({
-      workspaceId: wsId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "rbac.role.clone",
       resource: "rbac",
       targetId: createdRes.data.id,
       metadata: { sourceId: source.id, slug: createdRes.data.slug },
     });
+    const bumpClone = await this.workspacesRepo.bumpAuthzVersion(wsId);
+    if (!bumpClone.ok) return bumpClone;
     return createdRes;
   }
 
@@ -90,10 +96,7 @@ export class RbacService {
     if (!updatedRes.data) {
       return err({ type: "NOT_FOUND", message: "Role not found" } as const);
     }
-    await this.audit.log({
-      workspaceId: wsId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "rbac.role.update",
       resource: "rbac",
       targetId: id,
@@ -109,6 +112,8 @@ export class RbacService {
         },
       },
     });
+    const bumpUpdate = await this.workspacesRepo.bumpAuthzVersion(wsId);
+    if (!bumpUpdate.ok) return bumpUpdate;
     return ok(updatedRes.data);
   }
 
@@ -124,10 +129,7 @@ export class RbacService {
       return err({ type: "NOT_FOUND", message: "Role not found" } as const);
     }
     const role = roleRes.data;
-    if (
-      (role.slug === "tenant_admin" || role.slug === "super_admin") &&
-      !perms.includes(WILDCARD_PERMISSION)
-    ) {
+    if (isTenantAdminSlug(role.slug) && !perms.includes(WILDCARD_PERMISSION)) {
       return err({
         type: "SYSTEM_ROLE_PROTECTED",
         message: "Cannot remove core permissions from tenant_admin",
@@ -139,15 +141,14 @@ export class RbacService {
     if (!newCheck.ok) return newCheck;
     const updatedRes = await this.repo.updateRolePermissions(wsId, id, perms);
     if (!updatedRes.ok) return updatedRes;
-    await this.audit.log({
-      workspaceId: wsId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "rbac.role.permissions",
       resource: "rbac",
       targetId: id,
       metadata: { permissions: perms },
     });
+    const bumpPerms = await this.workspacesRepo.bumpAuthzVersion(wsId);
+    if (!bumpPerms.ok) return bumpPerms;
     return ok(updatedRes.data);
   }
 
@@ -170,25 +171,34 @@ export class RbacService {
     }
     const permCheck = checkCanGrantPermissions(actor, role.permissions);
     if (!permCheck.ok) return permCheck;
+    const settingsRes = await this.settingsRepo.get(wsId);
+    if (!settingsRes.ok) return settingsRes;
+    if (settingsRes.data.defaultSignupRoleId === id) {
+      return err({
+        type: "VALIDATION_ERROR",
+        message:
+          "Change the default sign-up role in settings before deleting this role",
+      });
+    }
     const delRes = await this.repo.deleteRole(wsId, id);
     if (!delRes.ok) return delRes;
-    await this.audit.log({
-      workspaceId: wsId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "rbac.role.delete",
       resource: "rbac",
       targetId: id,
       metadata: { slug: role.slug },
     });
+    const bumpDel = await this.workspacesRepo.bumpAuthzVersion(wsId);
+    if (!bumpDel.ok) return bumpDel;
     return ok(undefined);
   }
 
   async simulate(workspaceId: string, input: SimulateRbacInput) {
-    const [listRes, effectiveRes] = await Promise.all([
-      this.repo.list(workspaceId),
-      this.repo.getUserEffectiveRoleIds(workspaceId, input.userId),
-    ]);
+    const listRes = await this.repo.list(workspaceId);
+    const effectiveRes = await this.repo.getUserEffectiveRoleIds(
+      workspaceId,
+      input.userId,
+    );
     if (!listRes.ok) return listRes;
     if (!effectiveRes.ok) return effectiveRes;
     const roleSet = new Set(effectiveRes.data);

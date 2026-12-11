@@ -14,19 +14,39 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime-entry.d.ts",
+      "import": "./dist/runtime-entry.js"
+    },
+    "./pages": {
+      "types": "./dist/pages/entry.d.ts",
+      "import": "./dist/pages/entry.js"
+    },
+    "./pages/*": {
+      "types": "./dist/pages/*.d.ts",
+      "import": "./dist/pages/*.js"
     }
   },
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "@gravity-ui/icons": "^2.7.0",
     "@strut/tokens": "^0.2.0",
     "@strut/ui-web": "^0.2.0",
-    "@strut/core": "^0.2.0"
+    "@strut/core": "^0.2.0",
+    "@tanstack/react-query": "^5.108.0",
+    "@tanstack/react-router": "^1.133.0",
+    "@tanstack/react-table": "^8.21.0"
   },
   "devDependencies": {
+    "@gravity-ui/icons": "^2.7.0",
     "@strut/tokens": "workspace:*",
     "@strut/ui-web": "workspace:*",
     "@strut/core": "workspace:*",
+    "@tanstack/react-query": "^5.108.0",
+    "@tanstack/react-router": "^1.133.0",
+    "@tanstack/react-table": "^8.21.0",
     "@types/react": "^19.3.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
@@ -34,7 +54,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "bun build --target=browser --packages=external src/index.ts --outdir dist && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build:pages": "bun -e \"import { rmSync, mkdirSync } from 'node:fs'; rmSync('dist/pages',{recursive:true,force:true}); mkdirSync('dist/pages',{recursive:true});\" && bun build --target=browser --packages=external --root src/pages src/pages/OverviewPage.tsx src/pages/RecordsPage.tsx src/pages/UsersPage.tsx src/pages/GroupsPage.tsx src/pages/RbacPage.tsx src/pages/ProfilePage.tsx src/pages/AuditPage.tsx src/pages/SettingsPage.tsx src/pages/NotificationsPage.tsx src/pages/WorkspacesPage.tsx src/pages/ApprovalsPage.tsx src/pages/WebhooksPage.tsx --outdir dist/pages --splitting",
+    "build": "bun run build:pages && bun build --target=browser --packages=external src/index.ts src/runtime-entry.ts src/pages/entry.ts --outdir dist --splitting && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "test": "bun test"
   }
 }

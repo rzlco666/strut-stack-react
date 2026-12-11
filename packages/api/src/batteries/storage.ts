@@ -44,6 +44,22 @@ function toBytes(body: Uint8Array | string): Uint8Array {
   return typeof body === "string" ? new TextEncoder().encode(body) : body;
 }
 
+function presignedObjectUrl(
+  baseUrl: string,
+  key: string,
+  op: "upload" | "download",
+  options: PresignedUrlOptions,
+): Result<{ url: string; expiresAt: string }, DomainError> {
+  const keyRes = validateObjectKey(key);
+  if (!keyRes.ok) return keyRes;
+  const expiresSec = options.expiresInSec ?? 900;
+  const expiresAt = new Date(Date.now() + expiresSec * 1000).toISOString();
+  return ok({
+    url: `${baseUrl}/${encodeURIComponent(keyRes.data)}?op=${op}&expires=${encodeURIComponent(expiresAt)}`,
+    expiresAt,
+  });
+}
+
 function validateObjectKey(key: string): Result<string, DomainError> {
   const normalized = key.trim();
   if (
@@ -104,28 +120,14 @@ export class MemoryStorage implements StoragePort {
     key: string,
     options: PresignedUrlOptions = {},
   ): Promise<Result<{ url: string; expiresAt: string }, DomainError>> {
-    const keyRes = validateObjectKey(key);
-    if (!keyRes.ok) return keyRes;
-    const expiresSec = options.expiresInSec ?? 900;
-    const expiresAt = new Date(Date.now() + expiresSec * 1000).toISOString();
-    return ok({
-      url: `${this.baseUrl}/${encodeURIComponent(keyRes.data)}?op=upload&expires=${encodeURIComponent(expiresAt)}`,
-      expiresAt,
-    });
+    return presignedObjectUrl(this.baseUrl, key, "upload", options);
   }
 
   async getPresignedDownloadUrl(
     key: string,
     options: PresignedUrlOptions = {},
   ): Promise<Result<{ url: string; expiresAt: string }, DomainError>> {
-    const keyRes = validateObjectKey(key);
-    if (!keyRes.ok) return keyRes;
-    const expiresSec = options.expiresInSec ?? 900;
-    const expiresAt = new Date(Date.now() + expiresSec * 1000).toISOString();
-    return ok({
-      url: `${this.baseUrl}/${encodeURIComponent(keyRes.data)}?op=download&expires=${encodeURIComponent(expiresAt)}`,
-      expiresAt,
-    });
+    return presignedObjectUrl(this.baseUrl, key, "download", options);
   }
 }
 
@@ -237,12 +239,7 @@ export class LocalDiskStorage implements StoragePort {
   ): Promise<Result<{ url: string; expiresAt: string }, DomainError>> {
     const pathRes = this.resolveSafePath(key);
     if (!pathRes.ok) return pathRes;
-    const expiresSec = options.expiresInSec ?? 900;
-    const expiresAt = new Date(Date.now() + expiresSec * 1000).toISOString();
-    return ok({
-      url: `${this.publicBaseUrl}/${encodeURIComponent(key)}?op=upload&expires=${encodeURIComponent(expiresAt)}`,
-      expiresAt,
-    });
+    return presignedObjectUrl(this.publicBaseUrl, key, "upload", options);
   }
 
   async getPresignedDownloadUrl(
@@ -251,12 +248,7 @@ export class LocalDiskStorage implements StoragePort {
   ): Promise<Result<{ url: string; expiresAt: string }, DomainError>> {
     const pathRes = this.resolveSafePath(key);
     if (!pathRes.ok) return pathRes;
-    const expiresSec = options.expiresInSec ?? 900;
-    const expiresAt = new Date(Date.now() + expiresSec * 1000).toISOString();
-    return ok({
-      url: `${this.publicBaseUrl}/${encodeURIComponent(key)}?op=download&expires=${encodeURIComponent(expiresAt)}`,
-      expiresAt,
-    });
+    return presignedObjectUrl(this.publicBaseUrl, key, "download", options);
   }
 }
 

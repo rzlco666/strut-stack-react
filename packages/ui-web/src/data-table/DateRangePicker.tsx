@@ -116,7 +116,7 @@ export function DateRangePicker({
                 !isSameMonth(d, month) && "opacity-35",
                 selected && "bg-accent text-accent-foreground font-semibold",
                 !selected && inRange && "bg-accent-soft text-accent",
-                !selected && !inRange && "hover:bg-surface-secondary",
+                !(selected || inRange) && "hover:bg-surface-secondary",
               )}
             >
               {d.getDate()}

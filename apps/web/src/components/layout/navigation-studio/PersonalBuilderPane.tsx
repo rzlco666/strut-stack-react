@@ -41,6 +41,45 @@ function orderByIds<T extends { id: string }>(
   });
 }
 
+function PersonalItemBadges({
+  isPinned,
+  isHidden,
+}: {
+  isPinned: boolean;
+  isHidden: boolean;
+}) {
+  return (
+    <>
+      {isPinned ? <Star className="h-3 w-3 shrink-0 text-accent" /> : null}
+      {isHidden ? <Badge tone="neutral">Hidden</Badge> : null}
+    </>
+  );
+}
+
+function PersonalItemVisibilityButton({
+  isHidden,
+  onToggle,
+}: {
+  isHidden: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-label={isHidden ? t("navCustom.restore") : t("navCustom.hide")}
+      onClick={onToggle}
+    >
+      {isHidden ? (
+        <Eye className="h-3.5 w-3.5" />
+      ) : (
+        <EyeSlash className="h-3.5 w-3.5" />
+      )}
+    </Button>
+  );
+}
+
 export function PersonalBuilderPane({
   workspaceConfig,
   personal,
@@ -166,10 +205,7 @@ export function PersonalBuilderPane({
               {orderedItems.map((item, iIdx) => {
                 const isHidden = hiddenSet.has(item.id);
                 const isPinned = pinnedSet.has(item.id);
-                const label = resolveItemLabel(
-                  item.id,
-                  item.kind === "builtin" ? item.label : item.label,
-                );
+                const label = resolveItemLabel(item.id, item.label);
                 const iconName =
                   item.icon ?? catalogById.get(item.id)?.icon ?? "link";
 
@@ -188,10 +224,10 @@ export function PersonalBuilderPane({
                       <span className="truncate text-text-primary">
                         {label}
                       </span>
-                      {isPinned ? (
-                        <Star className="h-3 w-3 shrink-0 text-accent" />
-                      ) : null}
-                      {isHidden ? <Badge tone="neutral">Hidden</Badge> : null}
+                      <PersonalItemBadges
+                        isPinned={isPinned}
+                        isHidden={isHidden}
+                      />
                     </span>
                     <div className="flex shrink-0 items-center gap-0.5 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
                       <Button
@@ -243,22 +279,10 @@ export function PersonalBuilderPane({
                           <Star className="h-3.5 w-3.5" />
                         </Button>
                       ) : null}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={
-                          isHidden
-                            ? t("navCustom.restore")
-                            : t("navCustom.hide")
-                        }
-                        onClick={() => toggleHide(item.id)}
-                      >
-                        {isHidden ? (
-                          <Eye className="h-3.5 w-3.5" />
-                        ) : (
-                          <EyeSlash className="h-3.5 w-3.5" />
-                        )}
-                      </Button>
+                      <PersonalItemVisibilityButton
+                        isHidden={isHidden}
+                        onToggle={() => toggleHide(item.id)}
+                      />
                       <Button
                         size="sm"
                         variant="ghost"

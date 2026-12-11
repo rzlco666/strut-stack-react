@@ -7,6 +7,8 @@ import { Button, Card, CardContent } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../lib/preferences";
 
+export { queryPageGate, requireReadPermission } from "@strut/admin-ui/runtime";
+
 export function NotFoundView() {
   const { t } = useT();
   return (

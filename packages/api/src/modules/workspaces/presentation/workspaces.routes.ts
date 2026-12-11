@@ -5,8 +5,7 @@ import {
 } from "@strut/core";
 import { type Context, Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
-import { respondResult } from "../../../lib/respond";
-import { validate } from "../../../lib/validate";
+import { actor, respondResult, validate } from "../../../lib/respond";
 import type { WorkspacesService } from "../application/workspaces.service";
 
 export function createWorkspacesRoutes(
@@ -15,14 +14,14 @@ export function createWorkspacesRoutes(
 ) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("workspaces:read"), async (c) =>
-      respondResult(c, await service.list(c.get("authUser"))),
+      respondResult(c, await service.list(actor(c))),
     )
     .post(
       "/switch",
       validate("json", SwitchWorkspaceInputSchema),
       async (c) => {
         const res = await service.switchWorkspace(
-          c.get("authUser"),
+          actor(c),
           c.req.valid("json").workspaceId,
         );
         if (!res.ok) return respondResult(c, res);
@@ -36,7 +35,7 @@ export function createWorkspacesRoutes(
       async (c) =>
         respondResult(
           c,
-          await service.create(c.get("authUser"), c.req.valid("json")),
+          await service.create(actor(c), c.req.valid("json")),
           201,
         ),
     )
@@ -48,7 +47,7 @@ export function createWorkspacesRoutes(
         respondResult(
           c,
           await service.update(
-            c.get("authUser"),
+            actor(c),
             c.req.param("id"),
             c.req.valid("json"),
           ),

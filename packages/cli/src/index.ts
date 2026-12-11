@@ -13,29 +13,34 @@ interface ParsedArgs {
   flags: Map<string, string | boolean>;
 }
 
+function parseLongFlag(
+  token: string,
+  next: string | undefined,
+  flags: Map<string, string | boolean>,
+): number {
+  const eqIdx = token.indexOf("=");
+  if (eqIdx > 2) {
+    flags.set(token.slice(2, eqIdx), token.slice(eqIdx + 1));
+    return 0;
+  }
+  const key = token.slice(2);
+  if (next && !next.startsWith("-")) {
+    flags.set(key, next);
+    return 1;
+  }
+  flags.set(key, true);
+  return 0;
+}
+
 export function parseCliArgs(argv: readonly string[]): ParsedArgs {
   const positionals: string[] = [];
   const flags = new Map<string, string | boolean>();
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
-    if (!token) {
-      continue;
-    }
+    if (!token) continue;
     if (token.startsWith("--")) {
-      const eqIdx = token.indexOf("=");
-      if (eqIdx > 2) {
-        flags.set(token.slice(2, eqIdx), token.slice(eqIdx + 1));
-      } else {
-        const key = token.slice(2);
-        const next = argv[i + 1];
-        if (next && !next.startsWith("-")) {
-          flags.set(key, next);
-          i += 1;
-        } else {
-          flags.set(key, true);
-        }
-      }
+      i += parseLongFlag(token, argv[i + 1], flags);
     } else if (token === "-h") {
       flags.set("help", true);
     } else {
@@ -72,6 +77,65 @@ Usage:
   strut --help
 `;
 
+function handleCreate(
+  positionals: readonly string[],
+  flags: ReadonlyMap<string, string | boolean>,
+): number {
+  const targetDir = positionals[1];
+  if (!targetDir) {
+    console.error(
+      "Error: target directory is required. Usage: strut create <dir>",
+    );
+    return 1;
+  }
+  const createOpts: CreateStrutAppOptions = {
+    targetDir,
+    appName: getStringFlag(flags, "name") ?? basename(targetDir),
+  };
+  const slug = getStringFlag(flags, "slug");
+  if (slug) createOpts.slug = slug;
+  const version = getStringFlag(flags, "version");
+  if (version) createOpts.strutVersion = version;
+  const localTarballs = getStringFlag(flags, "local-tarballs");
+  if (localTarballs) createOpts.localTarballsDir = localTarballs;
+  const registry = getStringFlag(flags, "registry");
+  if (registry) createOpts.registryUrl = registry;
+
+  const result = createStrutAppProject(createOpts);
+  console.log(
+    `Created ${result.appName} (${result.slug}) in ${result.targetDir} (${result.filesCreated.length} files${result.offlineMode ? ", offline tarballs" : ""}).`,
+  );
+  return 0;
+}
+
+async function handleGenCrud(
+  positionals: readonly string[],
+  flags: ReadonlyMap<string, string | boolean>,
+  cwd: string,
+): Promise<number> {
+  const name = positionals[1] ?? getStringFlag(flags, "name");
+  if (!name) {
+    console.error(
+      "Error: resource slug is required. Usage: strut gen:crud <slug> --fields ...",
+    );
+    return 1;
+  }
+  const genOpts: GenCrudOptions = {
+    cwd: getStringFlag(flags, "cwd") ?? cwd,
+    name,
+    dryRun: getBoolFlag(flags, "dry-run"),
+    remove: getBoolFlag(flags, "remove"),
+  };
+  const fields = getStringFlag(flags, "fields");
+  if (fields) genOpts.fields = fields;
+
+  const result = await genCrud(genOpts);
+  console.log(
+    `${result.dryRun ? "[dry-run] " : ""}${result.action} CRUD "${result.slug}": ${result.files.join(", ")}`,
+  );
+  return 0;
+}
+
 export async function runCli(
   argv: readonly string[],
   cwd = process.cwd(),
@@ -85,57 +149,10 @@ export async function runCli(
   }
 
   switch (command) {
-    case "create": {
-      const targetDir = positionals[1];
-      if (!targetDir) {
-        console.error(
-          "Error: target directory is required. Usage: strut create <dir>",
-        );
-        return 1;
-      }
-      const createOpts: CreateStrutAppOptions = {
-        targetDir,
-        appName: getStringFlag(flags, "name") ?? basename(targetDir),
-      };
-      const slug = getStringFlag(flags, "slug");
-      if (slug) createOpts.slug = slug;
-      const version = getStringFlag(flags, "version");
-      if (version) createOpts.strutVersion = version;
-      const localTarballs = getStringFlag(flags, "local-tarballs");
-      if (localTarballs) createOpts.localTarballsDir = localTarballs;
-      const registry = getStringFlag(flags, "registry");
-      if (registry) createOpts.registryUrl = registry;
-
-      const result = createStrutAppProject(createOpts);
-      console.log(
-        `Created ${result.appName} (${result.slug}) in ${result.targetDir} (${result.filesCreated.length} files${result.offlineMode ? ", offline tarballs" : ""}).`,
-      );
-      return 0;
-    }
-
-    case "gen:crud": {
-      const name = positionals[1] ?? getStringFlag(flags, "name");
-      if (!name) {
-        console.error(
-          "Error: resource slug is required. Usage: strut gen:crud <slug> --fields ...",
-        );
-        return 1;
-      }
-      const genOpts: GenCrudOptions = {
-        cwd: getStringFlag(flags, "cwd") ?? cwd,
-        name,
-        dryRun: getBoolFlag(flags, "dry-run"),
-        remove: getBoolFlag(flags, "remove"),
-      };
-      const fields = getStringFlag(flags, "fields");
-      if (fields) genOpts.fields = fields;
-
-      const result = await genCrud(genOpts);
-      console.log(
-        `${result.dryRun ? "[dry-run] " : ""}${result.action} CRUD "${result.slug}": ${result.files.join(", ")}`,
-      );
-      return 0;
-    }
+    case "create":
+      return handleCreate(positionals, flags);
+    case "gen:crud":
+      return handleGenCrud(positionals, flags, cwd);
 
     case "db:rls": {
       const rlsOpts: DbRlsOptions = {

@@ -1,7 +1,19 @@
+import { zValidator } from "@hono/zod-validator";
 import type { ErrorCode, Result } from "@strut/core";
-import type { Context, TypedResponse } from "hono";
+import type { Context, TypedResponse, ValidationTargets } from "hono";
 import type { JSONParsed } from "hono/utils/types";
+import type { z } from "zod";
+import { ZodError } from "zod";
+import type { AuthContextUser, AuthEnv } from "../shared/ports";
 import type { DomainError } from "./domain-error";
+
+export function tenant(c: Context<AuthEnv>): string {
+  return c.get("authUser").activeWorkspaceId;
+}
+
+export function actor(c: Context<AuthEnv>): AuthContextUser {
+  return c.get("authUser");
+}
 
 export type ErrorStatusCode = 400 | 401 | 403 | 404 | 409 | 429 | 503;
 
@@ -34,7 +46,6 @@ const ERROR_MAP: Record<
     code: "LAST_SUPER_ADMIN_PROTECTED",
   },
   SYSTEM_ROLE_PROTECTED: { status: 400, code: "SYSTEM_ROLE_PROTECTED" },
-  RECORD_NOT_FOUND: { status: 404, code: "RECORD_NOT_FOUND" },
   NOT_FOUND: { status: 404, code: "NOT_FOUND" },
   CONFLICT: { status: 409, code: "CONFLICT" },
   VALIDATION_ERROR: { status: 400, code: "VALIDATION_ERROR" },
@@ -42,6 +53,7 @@ const ERROR_MAP: Record<
   RATE_LIMITED: { status: 429, code: "RATE_LIMITED" },
   QUOTA_EXCEEDED: { status: 409, code: "QUOTA_EXCEEDED" },
   WORKSPACE_SUSPENDED: { status: 403, code: "WORKSPACE_SUSPENDED" },
+  MAINTENANCE_MODE: { status: 503, code: "MAINTENANCE_MODE" },
   TENANT_MISMATCH: { status: 409, code: "TENANT_MISMATCH" },
   NO_WORKSPACE_ACCESS: { status: 403, code: "NO_WORKSPACE_ACCESS" },
   UNIQUE_VIOLATION: { status: 409, code: "CONFLICT" },
@@ -71,4 +83,66 @@ export function respondResult<T>(
   status: 200 | 201 = 200,
 ): ResultResponse<T> {
   return res.ok ? c.json(res.data, status) : respondError(c, res.error);
+}
+
+/** JSON body for mutations with no payload (revoke, reset, mark-read, etc.). */
+const VOID_SUCCESS = { success: true as const };
+
+export function respondVoidResult(
+  c: Context,
+  res: Result<void, DomainError>,
+): ResultResponse<{ success: true }> {
+  return res.ok ? c.json(VOID_SUCCESS, 200) : respondError(c, res.error);
+}
+
+export function formatZodFieldErrors(err: {
+  issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}): Record<string, string[]> {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of err.issues) {
+    const key = issue.path.map(String).join(".") || "_root";
+    fieldErrors[key] ??= [];
+    fieldErrors[key].push(issue.message);
+  }
+  return fieldErrors;
+}
+
+function validationErrorBody(err: {
+  issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}) {
+  return {
+    error: {
+      code: "VALIDATION_ERROR" as const,
+      message: "Validation failed",
+      fieldErrors: formatZodFieldErrors(err),
+    },
+  };
+}
+
+export function validate<
+  T extends keyof ValidationTargets,
+  S extends z.ZodType,
+>(target: T, schema: S) {
+  return zValidator(target, schema, (result, c) => {
+    if (!result.success) {
+      return c.json(validationErrorBody(result.error), 400);
+    }
+    return undefined;
+  });
+}
+
+export function handleApiError(err: unknown, c: Context) {
+  if (err instanceof ZodError) {
+    return c.json(validationErrorBody(err), 400);
+  }
+  console.error("[api:error]", err);
+  return c.json(
+    {
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "An unexpected error occurred",
+      },
+    },
+    500,
+  );
 }

@@ -1,4 +1,12 @@
 import { z } from "zod";
+import {
+  listPageQuery,
+  listPageSizeQuery,
+  optionalIsoDateQuery,
+  optionalSearchQuery,
+  optionalTrimmedQuery,
+  refineIsoDateRange,
+} from "./query-coercion";
 
 export const AUDIT_SEVERITIES = ["info", "warning", "critical"] as const;
 export const AuditSeveritySchema = z.enum(AUDIT_SEVERITIES);
@@ -19,25 +27,19 @@ export const AuditLogEntrySchema = z.object({
 
 export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>;
 
-export const AuditQuerySchema = z.object({
-  resource: z.string().trim().optional().catch(undefined),
-  action: z.string().trim().optional().catch(undefined),
-  severity: AuditSeveritySchema.optional().catch(undefined),
-  actorId: z.string().trim().optional().catch(undefined),
-  targetId: z.string().trim().optional().catch(undefined),
-  search: z.string().trim().max(120).optional().catch(undefined),
-  dateFrom: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .catch(undefined),
-  dateTo: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .catch(undefined),
-  page: z.coerce.number().int().min(1).catch(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(50).catch(20).default(20),
-});
+export const AuditQuerySchema = z
+  .object({
+    resource: optionalTrimmedQuery,
+    action: optionalTrimmedQuery,
+    severity: AuditSeveritySchema.optional(),
+    actorId: optionalTrimmedQuery,
+    targetId: optionalTrimmedQuery,
+    search: optionalSearchQuery,
+    dateFrom: optionalIsoDateQuery,
+    dateTo: optionalIsoDateQuery,
+    page: listPageQuery,
+    pageSize: listPageSizeQuery(20, 50),
+  })
+  .superRefine(refineIsoDateRange);
 
 export type AuditQuery = z.infer<typeof AuditQuerySchema>;

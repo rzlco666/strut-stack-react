@@ -5,10 +5,6 @@ const EnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
-  USE_MEMORY_REPO: z
-    .enum(["true", "false"])
-    .optional()
-    .transform((v) => v === "true"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   WEB_ORIGIN: z
     .string()
@@ -30,6 +26,13 @@ export type EnvError = {
 export function parseEnv(
   raw: Record<string, string | undefined>,
 ): Result<ApiEnv, EnvError> {
+  if (raw.USE_MEMORY_REPO === "true") {
+    return err({
+      type: "ENV_INVALID",
+      message:
+        "FATAL: USE_MEMORY_REPO is removed; use embedded PGlite or PostgreSQL",
+    });
+  }
   const parsed = EnvSchema.safeParse(raw);
   if (!parsed.success) {
     return err({
@@ -38,34 +41,56 @@ export function parseEnv(
     });
   }
   const env = parsed.data;
-  if (env.USE_MEMORY_REPO && env.NODE_ENV === "production") {
-    return err({
-      type: "ENV_INVALID",
-      message:
-        "FATAL: USE_MEMORY_REPO=true is forbidden when NODE_ENV=production",
-    });
-  }
   if (env.NODE_ENV === "production" && !raw.WEB_ORIGIN) {
     return err({
       type: "ENV_INVALID",
       message: "FATAL: WEB_ORIGIN is required in production",
     });
   }
-  if (!env.USE_MEMORY_REPO) {
-    if (!env.DATABASE_URL || !env.BETTER_AUTH_SECRET || !env.BETTER_AUTH_URL) {
-      return err({
-        type: "ENV_INVALID",
-        message:
-          "FATAL: DATABASE_URL, BETTER_AUTH_SECRET, and BETTER_AUTH_URL are required when USE_MEMORY_REPO=false",
-      });
-    }
-    if (env.BETTER_AUTH_SECRET.length < 32) {
-      return err({
-        type: "ENV_INVALID",
-        message:
-          "FATAL: BETTER_AUTH_SECRET must be at least 32 characters when USE_MEMORY_REPO=false",
-      });
-    }
+  if (!(env.DATABASE_URL && env.BETTER_AUTH_SECRET && env.BETTER_AUTH_URL)) {
+    return err({
+      type: "ENV_INVALID",
+      message:
+        "FATAL: DATABASE_URL, BETTER_AUTH_SECRET, and BETTER_AUTH_URL are required",
+    });
+  }
+  if (env.BETTER_AUTH_SECRET.length < 32) {
+    return err({
+      type: "ENV_INVALID",
+      message: "FATAL: BETTER_AUTH_SECRET must be at least 32 characters",
+    });
   }
   return ok(env);
+}
+
+export const EMBEDDED_PGLITE_DATABASE_URL = "pglite://embedded";
+
+const DEV_AUTH_SECRET = "dev-secret-key-at-least-32-chars!!";
+
+export type PreparedApiEnv = {
+  readonly raw: Record<string, string | undefined>;
+  readonly useEmbeddedPglite: boolean;
+};
+
+/** Dev without Postgres: embed PGlite (legacy USE_MEMORY_REPO is ignored). */
+export function prepareApiProcessEnv(
+  source: Record<string, string | undefined>,
+): PreparedApiEnv {
+  const nodeEnv = source.NODE_ENV ?? "development";
+  if (
+    nodeEnv === "production" ||
+    (source.DATABASE_URL !== undefined && source.DATABASE_URL.length > 0)
+  ) {
+    return { raw: source, useEmbeddedPglite: false };
+  }
+  const port = source.PORT ?? "3001";
+  return {
+    useEmbeddedPglite: true,
+    raw: {
+      ...source,
+      DATABASE_URL: EMBEDDED_PGLITE_DATABASE_URL,
+      BETTER_AUTH_SECRET: source.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
+      BETTER_AUTH_URL: source.BETTER_AUTH_URL ?? `http://localhost:${port}`,
+    },
+  };
 }

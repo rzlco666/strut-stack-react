@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796484607900,
+      "tag": "0000_striped_stick",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796484754878,
+      "tag": "0001_legal_the_liberteens",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796491986280,
+      "tag": "0002_melodic_lord_tyger",
+      "breakpoints": true
+    }
+  ]
+}

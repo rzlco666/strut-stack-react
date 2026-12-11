@@ -114,7 +114,7 @@ export class PgCache implements CachePort {
       LIMIT 1
     `);
     const row = res.rows[0];
-    if (!row || !("value" in row)) return null;
+    if (!(row && "value" in row)) return null;
     return row.value;
   }
 

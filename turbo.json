@@ -1,19 +1,32 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "stream",
+  "globalDependencies": ["tsconfig.base.json", "biome.json", "bun.lock"],
+  "globalPassThroughEnv": [
+    "RUN_PG_TESTS",
+    "DATABASE_URL",
+    "BENCH_TESTS",
+    "BENCH_SEED"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "env": ["VITE_API_URL"],
+      "inputs": [
+        "src/**",
+        "package.json",
+        "tsconfig.json",
+        "vite.config.ts",
+        "scripts/build.ts"
+      ],
       "outputs": ["dist/**"]
     },
     "typecheck": {
-      "dependsOn": ["^build", "^typecheck"]
+      "dependsOn": ["^build"]
     },
     "dev": {
       "cache": false,
       "passThroughEnv": [
-        "USE_MEMORY_REPO",
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",

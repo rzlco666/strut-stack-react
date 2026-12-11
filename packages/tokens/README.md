@@ -4,7 +4,7 @@ Design tokens and Tailwind CSS v4 `@theme inline` stylesheet for Strut Framework
 
 ## Exports
 
-- `@strut/tokens` — TypeScript constants, types, and theme export helpers (`colors`, `presets`, `radii`, `springs`, `typography`).
+- `@strut/tokens` — TypeScript constants and types (`colors`, `radii`, `springs`, `typography`). Theme preset marketing copy and export helpers live in `@strut/ui-web/showcase`.
 - `@strut/tokens/tokens.css` — Tailwind v4 `@theme inline` token layer, light/dark OKLCH variables, presets, accents, glass modes, radius scales, and density scales.
 
 ## CSS Setup
@@ -35,7 +35,6 @@ Control active appearance via `<html>` data attributes:
 ```ts
 import {
   ACCENTS,
-  buildCssVariablesExport,
   FONT_PAIRINGS,
   radii,
   springs,

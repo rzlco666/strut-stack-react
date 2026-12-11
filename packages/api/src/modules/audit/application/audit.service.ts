@@ -1,5 +1,8 @@
 import { type AuditQuery, err, ok } from "@strut/core";
-import { getTenantContext } from "../../../lib/tenant-context";
+import {
+  getTenantContext,
+  resolveScopedWorkspaceId,
+} from "../../../lib/tenant-context";
 import type { AuditLogger } from "../../../shared/ports";
 import type { AuditAppendInput, AuditRepository } from "../domain/audit.port";
 
@@ -22,9 +25,15 @@ export class AuditService implements AuditLogger {
     return ok(res.data);
   }
 
-  log(entry: AuditAppendInput) {
+  async log(entry: AuditAppendInput) {
     const ctx = getTenantContext();
-    const workspaceId = entry.workspaceId ?? ctx?.workspaceId ?? "ws_acme";
+    const workspaceId = resolveScopedWorkspaceId(entry.workspaceId);
+    if (!workspaceId) {
+      return err({
+        type: "VALIDATION_ERROR",
+        message: "Workspace context is required for audit",
+      } as const);
+    }
     const ipAddress = entry.ipAddress ?? ctx?.ipAddress ?? null;
     const metadata =
       ctx?.isPlatformAdmin && entry.metadata !== null

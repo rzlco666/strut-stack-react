@@ -17,6 +17,7 @@ import {
   removeFromMarker,
   removeLineMatching,
 } from "../marker";
+import { renderApiIndex } from "../templates-api";
 import { renderApiDrizzleRepo } from "../templates-api-drizzle";
 import {
   parseFieldsString,
@@ -101,7 +102,7 @@ describe("gen-crud", () => {
         },
         { rootDir: tmp, dryRun: true, force: false, format: false },
       );
-      expect(plan.files.length).toBe(11);
+      expect(plan.files.length).toBe(10);
       expect(plan.markers.length).toBe(9);
       const rlsMarker = plan.markers.find(
         (m) => m.relPath === "packages/db/src/schema/rls.ts",
@@ -128,7 +129,7 @@ describe("gen-crud", () => {
         "packages/core/src/i18n/id.ts": "// @strut:gen:i18n-id\n",
         "packages/db/src/schema/index.ts": "// @strut:gen:db-schema\n",
         "packages/db/src/schema/rls.ts": initialRls,
-        "packages/api/src/app.ts": "// @strut:gen:api-modules\n",
+        "packages/api/src/modules/registry.ts": "// @strut:gen:api-modules\n",
         "apps/web/src/router.tsx": "// @strut:gen:web-routes\n",
         "apps/web/src/components/layout/nav-config.ts":
           "// @strut:gen:web-nav\n",
@@ -166,6 +167,16 @@ describe("gen-crud", () => {
     }
   });
 
+  test("module index mounts Drizzle repo only (no memory layer)", () => {
+    const code = renderApiIndex({
+      slug: "invoices",
+      fields: parseFieldsString("title:string"),
+    });
+    expect(code).not.toContain("MemoryStore");
+    expect(code).not.toContain(".memory");
+    expect(code).toContain("db: StrutDb");
+  });
+
   test("Drizzle repo generates groupBy facet queries for enum fields", () => {
     const code = renderApiDrizzleRepo({
       slug: "invoices",
@@ -173,6 +184,17 @@ describe("gen-crud", () => {
     });
     expect(code).toContain(".groupBy(invoices.status)");
     expect(code).not.toContain("facets: {}");
+  });
+
+  test("Drizzle repo uses escapeLike, facetWhere, sequential tx, whitelisted update", () => {
+    const code = renderApiDrizzleRepo({
+      slug: "invoices",
+      fields: parseFieldsString("title:string,status:enum(draft|paid)"),
+    });
+    expect(code).toContain("escapeLike(");
+    expect(code).toContain("facetWhere");
+    expect(code).not.toContain("Promise.all(");
+    expect(code).not.toContain(".set({ ...input");
   });
 
   test("interactive mode prompts via stdin and plans cleanly", async () => {
@@ -190,6 +212,6 @@ describe("gen-crud", () => {
     const out = await new Response(proc.stdout).text();
     const code = await proc.exited;
     expect(code).toBe(0);
-    expect(out).toContain('[dry-run] Plan "assets": 11 files, 9 markers');
+    expect(out).toContain('[dry-run] Plan "assets": 10 files, 9 markers');
   });
 });

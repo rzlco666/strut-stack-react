@@ -1,11 +1,5 @@
-import { buildAgentThemePrompt } from "@strut/tokens";
-import {
-  Button,
-  CodeBlock,
-  cn,
-  SegmentedControl,
-  useToast,
-} from "@strut/ui-web";
+import { Button, cn, SegmentedControl, useToast } from "@strut/ui-web";
+import { buildAgentThemePrompt, CodeBlock } from "@strut/ui-web/showcase";
 import { type ReactNode, useState } from "react";
 import { usePreferences, useT } from "../../lib/preferences";
 

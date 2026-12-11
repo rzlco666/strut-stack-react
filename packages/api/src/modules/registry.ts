@@ -1,57 +1,42 @@
 import type { StrutModule, StrutModuleContext } from "../kernel/module";
 import { AnalyticsService } from "./analytics/application/analytics.service";
 import { DrizzleAnalyticsRepository } from "./analytics/infrastructure/analytics.drizzle";
-import { MemoryAnalyticsRepository } from "./analytics/infrastructure/analytics.memory";
 import { createAnalyticsRoutes } from "./analytics/presentation/analytics.routes";
 import { ApprovalsService } from "./approvals/application/approvals.service";
 import { DrizzleApprovalsRepository } from "./approvals/infrastructure/approvals.drizzle";
-import { MemoryApprovalsRepository } from "./approvals/infrastructure/approvals.memory";
 import { createApprovalsRoutes } from "./approvals/presentation/approvals.routes";
 import { AuditService } from "./audit/application/audit.service";
 import { DrizzleAuditRepository } from "./audit/infrastructure/audit.drizzle";
-import { MemoryAuditRepository } from "./audit/infrastructure/audit.memory";
 import { createAuditRoutes } from "./audit/presentation/audit.routes";
 import { GroupsService } from "./groups/application/groups.service";
 import { DrizzleGroupsRepository } from "./groups/infrastructure/groups.drizzle";
-import { MemoryGroupsRepository } from "./groups/infrastructure/groups.memory";
 import { createGroupsRoutes } from "./groups/presentation/groups.routes";
 import { NavigationService } from "./navigation/application/navigation.service";
 import { DrizzleNavigationRepository } from "./navigation/infrastructure/navigation.drizzle";
-import { MemoryNavigationRepository } from "./navigation/infrastructure/navigation.memory";
 import { createNavigationRoutes } from "./navigation/presentation/navigation.routes";
 import { NotificationsService } from "./notifications/application/notifications.service";
 import { DrizzleNotificationsRepository } from "./notifications/infrastructure/notifications.drizzle";
-import { MemoryNotificationsRepository } from "./notifications/infrastructure/notifications.memory";
 import { createNotificationsRoutes } from "./notifications/presentation/notifications.routes";
 import { ProfileService } from "./profile/application/profile.service";
 import { DrizzleProfileRepository } from "./profile/infrastructure/profile.drizzle";
-import { MemoryProfileRepository } from "./profile/infrastructure/profile.memory";
 import { createProfileRoutes } from "./profile/presentation/profile.routes";
 import { RbacService } from "./rbac/application/rbac.service";
 import { DrizzleRbacRepository } from "./rbac/infrastructure/rbac.drizzle";
-import { MemoryRbacRepository } from "./rbac/infrastructure/rbac.memory";
 import { createRbacRoutes } from "./rbac/presentation/rbac.routes";
 import { RecordsService } from "./records/application/records.service";
 import { DrizzleRecordsRepository } from "./records/infrastructure/records.drizzle";
-import { MemoryRecordsRepository } from "./records/infrastructure/records.memory";
 import { createRecordsRoutes } from "./records/presentation/records.routes";
 import { SettingsService } from "./settings/application/settings.service";
-import {
-  DrizzleSettingsRepository,
-  MemorySettingsRepository,
-} from "./settings/infrastructure/settings.repo";
+import { DrizzleSettingsRepository } from "./settings/infrastructure/settings.repo";
 import { createSettingsRoutes } from "./settings/presentation/settings.routes";
 import { UsersService } from "./users/application/users.service";
 import { DrizzleUsersRepository } from "./users/infrastructure/users.drizzle";
-import { MemoryUsersRepository } from "./users/infrastructure/users.memory";
 import { createUsersRoutes } from "./users/presentation/users.routes";
 import { WebhooksService } from "./webhooks/application/webhooks.service";
 import { DrizzleWebhooksRepository } from "./webhooks/infrastructure/webhooks.drizzle";
-import { MemoryWebhooksRepository } from "./webhooks/infrastructure/webhooks.memory";
 import { createWebhooksRoutes } from "./webhooks/presentation/webhooks.routes";
 import { WorkspacesService } from "./workspaces/application/workspaces.service";
 import { DrizzleWorkspacesRepository } from "./workspaces/infrastructure/workspaces.drizzle";
-import { MemoryWorkspacesRepository } from "./workspaces/infrastructure/workspaces.memory";
 import { createWorkspacesRoutes } from "./workspaces/presentation/workspaces.routes";
 
 export const coreAdminModuleIds = [
@@ -84,93 +69,49 @@ export interface ModuleDescriptor {
   readonly permissions: readonly string[];
 }
 
+const enterpriseIdSet = new Set<string>(enterpriseModuleIds);
+
+function moduleDescriptor(
+  id: StandardModuleId,
+  permissions: readonly string[],
+): ModuleDescriptor {
+  return {
+    id,
+    basePath: `/${id}`,
+    tier: enterpriseIdSet.has(id) ? "enterprise" : "core",
+    permissions,
+  };
+}
+
+const STANDARD_MODULE_PERMISSIONS = {
+  users: ["users:read", "users:create", "users:update", "users:manage"],
+  groups: ["groups:read", "groups:manage"],
+  rbac: ["rbac:read", "rbac:manage"],
+  workspaces: ["workspaces:read", "workspaces:manage"],
+  audit: ["audit:read"],
+  notifications: ["notifications:read", "notifications:manage"],
+  settings: ["settings:read", "settings:manage"],
+  profile: ["profile:manage"],
+  navigation: ["navigation:read", "navigation:manage"],
+  records: [
+    "records:read",
+    "records:create",
+    "records:update",
+    "records:delete",
+  ],
+  approvals: ["approvals:read", "approvals:create", "approvals:decide"],
+  webhooks: ["webhooks:read", "webhooks:manage"],
+  analytics: ["analytics:read"],
+} as const satisfies Record<StandardModuleId, readonly string[]>;
+
 export const STANDARD_MODULE_DESCRIPTORS: Readonly<
   Record<StandardModuleId, ModuleDescriptor>
-> = {
-  users: {
-    id: "users",
-    basePath: "/users",
-    tier: "core",
-    permissions: ["users:read", "users:create", "users:update", "users:manage"],
-  },
-  groups: {
-    id: "groups",
-    basePath: "/groups",
-    tier: "core",
-    permissions: ["groups:read", "groups:manage"],
-  },
-  rbac: {
-    id: "rbac",
-    basePath: "/rbac",
-    tier: "core",
-    permissions: ["rbac:read", "rbac:manage"],
-  },
-  workspaces: {
-    id: "workspaces",
-    basePath: "/workspaces",
-    tier: "core",
-    permissions: ["workspaces:read", "workspaces:manage"],
-  },
-  audit: {
-    id: "audit",
-    basePath: "/audit",
-    tier: "core",
-    permissions: ["audit:read"],
-  },
-  notifications: {
-    id: "notifications",
-    basePath: "/notifications",
-    tier: "core",
-    permissions: ["notifications:read", "notifications:manage"],
-  },
-  settings: {
-    id: "settings",
-    basePath: "/settings",
-    tier: "core",
-    permissions: ["settings:read", "settings:manage"],
-  },
-  profile: {
-    id: "profile",
-    basePath: "/profile",
-    tier: "core",
-    permissions: ["profile:manage"],
-  },
-  navigation: {
-    id: "navigation",
-    basePath: "/navigation",
-    tier: "core",
-    permissions: ["navigation:read", "navigation:manage"],
-  },
-  records: {
-    id: "records",
-    basePath: "/records",
-    tier: "enterprise",
-    permissions: [
-      "records:read",
-      "records:create",
-      "records:update",
-      "records:delete",
-    ],
-  },
-  approvals: {
-    id: "approvals",
-    basePath: "/approvals",
-    tier: "enterprise",
-    permissions: ["approvals:read", "approvals:create", "approvals:decide"],
-  },
-  webhooks: {
-    id: "webhooks",
-    basePath: "/webhooks",
-    tier: "enterprise",
-    permissions: ["webhooks:read", "webhooks:manage"],
-  },
-  analytics: {
-    id: "analytics",
-    basePath: "/analytics",
-    tier: "enterprise",
-    permissions: ["analytics:read"],
-  },
-};
+> = Object.fromEntries(
+  Object.entries(STANDARD_MODULE_PERMISSIONS).map(([id, permissions]) => [
+    id,
+    moduleDescriptor(id as StandardModuleId, permissions),
+  ]),
+) as Record<StandardModuleId, ModuleDescriptor>;
 
 export interface ComposeModulesOptions {
   exclude?: readonly string[];
@@ -201,110 +142,84 @@ export function composeModules(
   return ordered;
 }
 
-interface SharedServicesBundle {
-  auditService: AuditService;
-  profileService: ProfileService;
-  notifService: NotificationsService;
-  webhooksService: WebhooksService;
-  recordsService: RecordsService;
-  usersService: UsersService;
-  groupsService: GroupsService;
-  rbacService: RbacService;
-  settingsService: SettingsService;
-  navigationService: NavigationService;
-  workspacesService: WorkspacesService;
-  approvalsService: ApprovalsService;
-  analyticsService: AnalyticsService;
-}
-
-function buildSharedServices(ctx: StrutModuleContext): SharedServicesBundle {
-  const { db, store, env, ports } = ctx;
-  const auditService = new AuditService(
-    db ? new DrizzleAuditRepository(db) : new MemoryAuditRepository(store),
-  );
-  const profileRepo = db
-    ? new DrizzleProfileRepository(db)
-    : new MemoryProfileRepository(store);
+function buildSharedServices(ctx: StrutModuleContext) {
+  const { db, env, ports } = ctx;
+  if (!db) {
+    throw new Error(
+      "Strut API modules require a database connection (Postgres or PGlite)",
+    );
+  }
+  const auditService = new AuditService(new DrizzleAuditRepository(db));
+  const profileRepo = new DrizzleProfileRepository(db);
   const notifService = new NotificationsService(
-    db
-      ? new DrizzleNotificationsRepository(db)
-      : new MemoryNotificationsRepository(store),
+    new DrizzleNotificationsRepository(db),
     profileRepo,
   );
+  const syncWebhookDeliveries = env.NODE_ENV === "test";
   const webhooksService = new WebhooksService(
-    db
-      ? new DrizzleWebhooksRepository(db)
-      : new MemoryWebhooksRepository(store),
+    new DrizzleWebhooksRepository(db),
     auditService,
-    env.USE_MEMORY_REPO || env.NODE_ENV === "test",
+    syncWebhookDeliveries,
     ports.queue,
   );
-  const recordsRepo = db
-    ? new DrizzleRecordsRepository(db)
-    : new MemoryRecordsRepository(store);
+  const recordsRepo = new DrizzleRecordsRepository(db);
   const recordsService = new RecordsService(
     recordsRepo,
     auditService,
     notifService,
     webhooksService,
   );
-  const groupsRepo = db
-    ? new DrizzleGroupsRepository(db)
-    : new MemoryGroupsRepository(store);
-  const rbacRepo = db
-    ? new DrizzleRbacRepository(db)
-    : new MemoryRbacRepository(store);
-  const usersRepo = db
-    ? new DrizzleUsersRepository(db)
-    : new MemoryUsersRepository(store);
+  const workspacesRepo = new DrizzleWorkspacesRepository(db);
+  const groupsRepo = new DrizzleGroupsRepository(db);
+  const rbacRepo = new DrizzleRbacRepository(db);
+  const usersRepo = new DrizzleUsersRepository(db);
   const usersService = new UsersService(
     usersRepo,
     auditService,
     notifService,
     rbacRepo,
     groupsRepo,
+    workspacesRepo,
+    db,
   );
   const groupsService = new GroupsService(
     groupsRepo,
     auditService,
     notifService,
     rbacRepo,
+    usersRepo,
+    workspacesRepo,
   );
-  const rbacService = new RbacService(rbacRepo, auditService);
-  const profileService = new ProfileService(profileRepo);
+  const settingsRepo = new DrizzleSettingsRepository(db);
+  const rbacService = new RbacService(
+    rbacRepo,
+    auditService,
+    workspacesRepo,
+    settingsRepo,
+  );
+  const profileService = new ProfileService(profileRepo, db);
   const settingsService = new SettingsService(
-    db
-      ? new DrizzleSettingsRepository(db)
-      : new MemorySettingsRepository(store),
+    settingsRepo,
     auditService,
     rbacRepo,
+    workspacesRepo,
+    db,
   );
   const navigationService = new NavigationService(
-    db
-      ? new DrizzleNavigationRepository(db)
-      : new MemoryNavigationRepository(store),
+    new DrizzleNavigationRepository(db),
     auditService,
   );
-  const workspacesService = new WorkspacesService(
-    db
-      ? new DrizzleWorkspacesRepository(db)
-      : new MemoryWorkspacesRepository(store),
-    auditService,
-  );
+  const workspacesService = new WorkspacesService(workspacesRepo, auditService);
   const approvalsService = new ApprovalsService(
-    db
-      ? new DrizzleApprovalsRepository(db)
-      : new MemoryApprovalsRepository(store),
+    new DrizzleApprovalsRepository(db),
     auditService,
     notifService,
     usersRepo,
-    recordsRepo,
     webhooksService,
+    rbacRepo,
   );
   const analyticsService = new AnalyticsService(
-    db
-      ? new DrizzleAnalyticsRepository(db)
-      : new MemoryAnalyticsRepository(store),
+    new DrizzleAnalyticsRepository(db),
   );
 
   return {
@@ -323,6 +238,40 @@ function buildSharedServices(ctx: StrutModuleContext): SharedServicesBundle {
     analyticsService,
   };
 }
+
+type SharedServicesBundle = ReturnType<typeof buildSharedServices>;
+type ModuleRegisterApp = Parameters<StrutModule["register"]>[0];
+
+const bindStandardModuleRoutes: Record<
+  StandardModuleId,
+  (
+    app: ModuleRegisterApp,
+    s: SharedServicesBundle,
+    ctx: StrutModuleContext,
+  ) => void
+> = {
+  users: (app, s) => app.route("/", createUsersRoutes(s.usersService)),
+  groups: (app, s) => app.route("/", createGroupsRoutes(s.groupsService)),
+  rbac: (app, s) => app.route("/", createRbacRoutes(s.rbacService)),
+  workspaces: (app, s, ctx) =>
+    app.route(
+      "/",
+      createWorkspacesRoutes(s.workspacesService, ctx.resolveMeAfterSwitch),
+    ),
+  audit: (app, s) => app.route("/", createAuditRoutes(s.auditService)),
+  notifications: (app, s) =>
+    app.route("/", createNotificationsRoutes(s.notifService)),
+  settings: (app, s) => app.route("/", createSettingsRoutes(s.settingsService)),
+  profile: (app, s) => app.route("/", createProfileRoutes(s.profileService)),
+  navigation: (app, s) =>
+    app.route("/", createNavigationRoutes(s.navigationService)),
+  records: (app, s) => app.route("/", createRecordsRoutes(s.recordsService)),
+  approvals: (app, s) =>
+    app.route("/", createApprovalsRoutes(s.approvalsService)),
+  webhooks: (app, s) => app.route("/", createWebhooksRoutes(s.webhooksService)),
+  analytics: (app, s) =>
+    app.route("/", createAnalyticsRoutes(s.analyticsService)),
+};
 
 export interface StandardModuleRegistryOptions {
   include?: readonly StandardModuleId[];
@@ -359,58 +308,7 @@ export function createStandardModuleRegistry(
       basePath: descriptor.basePath,
       permissions: descriptor.permissions,
       register: (app, ctx) => {
-        const s = getBundle(ctx);
-        switch (id) {
-          case "users":
-            app.route("/", createUsersRoutes(s.usersService));
-            return;
-          case "groups":
-            app.route("/", createGroupsRoutes(s.groupsService));
-            return;
-          case "rbac":
-            app.route("/", createRbacRoutes(s.rbacService));
-            return;
-          case "workspaces":
-            app.route(
-              "/",
-              createWorkspacesRoutes(
-                s.workspacesService,
-                ctx.resolveMeAfterSwitch,
-              ),
-            );
-            return;
-          case "audit":
-            app.route("/", createAuditRoutes(s.auditService));
-            return;
-          case "notifications":
-            app.route("/", createNotificationsRoutes(s.notifService));
-            return;
-          case "settings":
-            app.route("/", createSettingsRoutes(s.settingsService));
-            return;
-          case "profile":
-            app.route("/", createProfileRoutes(s.profileService));
-            return;
-          case "navigation":
-            app.route("/", createNavigationRoutes(s.navigationService));
-            return;
-          case "records":
-            app.route("/", createRecordsRoutes(s.recordsService));
-            return;
-          case "approvals":
-            app.route("/", createApprovalsRoutes(s.approvalsService));
-            return;
-          case "webhooks":
-            app.route("/", createWebhooksRoutes(s.webhooksService));
-            return;
-          case "analytics":
-            app.route("/", createAnalyticsRoutes(s.analyticsService));
-            return;
-          default: {
-            const exhaustive: never = id;
-            throw new Error(`Unhandled module id: ${String(exhaustive)}`);
-          }
-        }
+        bindStandardModuleRoutes[id](app, getBundle(ctx), ctx);
       },
     };
   };

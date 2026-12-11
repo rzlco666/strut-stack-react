@@ -11,17 +11,15 @@ import {
   type HealthProbe,
   type LoggerPort,
 } from "../batteries/observability";
-import { MemoryQueue, type QueuePort } from "../batteries/queue";
+import type { QueuePort } from "../batteries/queue";
 import { MemoryStorage, type StoragePort } from "../batteries/storage";
 import type { AuthEnv } from "../lib/auth-middleware";
 import type { ApiEnv } from "../lib/env";
-import type { MemoryStore } from "../shared/memory-store";
-
 export interface StrutPorts {
   logger: LoggerPort;
   mailer: MailerPort;
   storage: StoragePort;
-  queue: QueuePort;
+  queue?: QueuePort;
   cache: CachePort;
   rateLimitStore: RateLimitStore;
 }
@@ -33,7 +31,7 @@ export function createDefaultStrutPorts(
     logger: partial.logger ?? createJsonLogger(),
     mailer: partial.mailer ?? new MemoryMailer(),
     storage: partial.storage ?? new MemoryStorage(),
-    queue: partial.queue ?? new MemoryQueue(),
+    ...(partial.queue !== undefined ? { queue: partial.queue } : {}),
     cache: partial.cache ?? new MemoryCache(),
     rateLimitStore: partial.rateLimitStore ?? new MemoryRateLimitStore(),
   };
@@ -42,7 +40,6 @@ export function createDefaultStrutPorts(
 export interface StrutModuleContext {
   readonly env: ApiEnv;
   readonly db: StrutDb | null;
-  readonly store: MemoryStore;
   readonly ports: StrutPorts;
   readonly resolveMeAfterSwitch: (c: Context<AuthEnv>) => Promise<Response>;
 }
@@ -65,7 +62,6 @@ export interface PublicSettingsConfig {
 
 export interface StrutAppOptions {
   env?: ApiEnv;
-  store?: MemoryStore;
   db?: StrutDb | null;
   ports?: Partial<StrutPorts>;
   brandName?: string;
@@ -76,4 +72,6 @@ export interface StrutAppOptions {
   excludeModules?: readonly string[];
   mountAuthRoutes?: boolean;
   requireAuth?: boolean;
+  /** Coalesce repo round-trips; default on when `env.NODE_ENV === "production"`. */
+  requestTenantTransaction?: boolean;
 }

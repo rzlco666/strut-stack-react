@@ -132,11 +132,17 @@ export function resolveTokensSourceFiles(root: string): TokensSourceFiles {
     const full = path.join(layout.tokensDir, rel);
     return existsSync(full) ? full : null;
   };
+  const themePresetsPath = path.join(
+    layout.uiWebDir,
+    "src/showcase/theme-presets.ts",
+  );
   return {
     mode: layout.mode,
     tokensCssPath: layout.tokensCssPath,
     colorsPath: pick("src/colors.ts"),
-    presetsPath: pick("src/presets.ts"),
+    presetsPath:
+      pick("src/presets.ts") ??
+      (existsSync(themePresetsPath) ? themePresetsPath : null),
     radiiPath: pick("src/radii.ts"),
     springsPath: pick("src/springs.ts"),
   };
@@ -169,10 +175,7 @@ function pathExistsOrSymlink(targetPath: string): boolean {
   }
 }
 
-export function resolveWhitelistedUiFile(
-  root: string,
-  entryFilePath: string,
-): string {
+function normalizeRelativeUiPath(entryFilePath: string): string {
   const normalized = entryFilePath.replace(/\\/g, "/");
   if (!normalized || normalized.startsWith("/") || normalized.includes(":")) {
     throw new Error(`Invalid path: ${entryFilePath}`);
@@ -189,6 +192,14 @@ export function resolveWhitelistedUiFile(
       throw new Error(`Path component rejected: ${entryFilePath}`);
     }
   }
+  return normalized;
+}
+
+export function resolveWhitelistedUiFile(
+  root: string,
+  entryFilePath: string,
+): string {
+  const normalized = normalizeRelativeUiPath(entryFilePath);
 
   const layout = resolveStrutLayout(root);
   const uiSrcDir = path.resolve(layout.uiWebDir, "src");

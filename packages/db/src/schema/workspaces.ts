@@ -21,6 +21,9 @@ export const workspaces = pgTable("workspaces", {
   seatLimit: integer("seat_limit").notNull().default(50),
   recordLimit: integer("record_limit").notNull().default(5000),
   webhookLimit: integer("webhook_limit").notNull().default(20),
+  recordNextSeq: integer("record_next_seq").notNull().default(1),
+  approvalNextSeq: integer("approval_next_seq").notNull().default(1),
+  authzVersion: integer("authz_version").notNull().default(0),
   status: text("status")
     .$type<WorkspaceItem["status"]>()
     .notNull()

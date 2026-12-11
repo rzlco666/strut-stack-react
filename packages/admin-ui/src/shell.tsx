@@ -34,6 +34,42 @@ function isItemActive(activePath: string, itemPath: string): boolean {
   return activePath.startsWith(`${itemPath}/`);
 }
 
+function NavItemButton({
+  item,
+  active,
+  onSelect,
+}: {
+  item: AdminNavItem;
+  active: boolean;
+  onSelect: (path: string) => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onSelect(item.path)}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex w-full items-center justify-between gap-2 rounded-control px-2.5 py-2 text-left text-body font-medium transition-colors",
+          active
+            ? "bg-accent-soft text-accent"
+            : "text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          {item.icon ? (
+            <span className="shrink-0 opacity-85">{item.icon}</span>
+          ) : null}
+          <span className="truncate">{item.label}</span>
+        </span>
+        {item.badge !== undefined ? (
+          <Badge tone={active ? "accent" : "neutral"}>{item.badge}</Badge>
+        ) : null}
+      </button>
+    </li>
+  );
+}
+
 export function StrutAdminShell({
   brandName,
   brandLogo,
@@ -79,38 +115,14 @@ export function StrutAdminShell({
               {group.title}
             </p>
             <ul className="space-y-0.5">
-              {group.items.map((item) => {
-                const active = isItemActive(activePath, item.path);
-                return (
-                  <li key={item.key}>
-                    <button
-                      type="button"
-                      onClick={() => handleSelect(item.path)}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-control px-2.5 py-2 text-left text-body font-medium transition-colors",
-                        active
-                          ? "bg-accent-soft text-accent"
-                          : "text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        {item.icon ? (
-                          <span className="shrink-0 opacity-85">
-                            {item.icon}
-                          </span>
-                        ) : null}
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {item.badge !== undefined ? (
-                        <Badge tone={active ? "accent" : "neutral"}>
-                          {item.badge}
-                        </Badge>
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
+              {group.items.map((item) => (
+                <NavItemButton
+                  key={item.key}
+                  item={item}
+                  active={isItemActive(activePath, item.path)}
+                  onSelect={handleSelect}
+                />
+              ))}
             </ul>
           </div>
         ))}

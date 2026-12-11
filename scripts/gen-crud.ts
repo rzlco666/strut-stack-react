@@ -14,6 +14,30 @@ function getArg(args: string[], flag: string): string | undefined {
   return idx !== -1 ? args[idx + 1] : undefined;
 }
 
+async function resolveSpec(args: string[], rootDir: string) {
+  const specFile = getArg(args, "--spec");
+  if (specFile) {
+    return parseSpecJson(readFileSync(path.resolve(rootDir, specFile), "utf8"));
+  }
+  let slug = getArg(args, "--name");
+  let fieldsRaw = getArg(args, "--fields");
+  if (!(slug || fieldsRaw)) {
+    const rl = createInterface({ input: stdin, output: stdout });
+    try {
+      slug = await rl.question("Module slug (e.g. invoices): ");
+      fieldsRaw = await rl.question(
+        "Fields (e.g. title:string,amountCents:money,status:enum(draft|paid)): ",
+      );
+    } finally {
+      rl.close();
+    }
+  }
+  if (!(slug && fieldsRaw)) {
+    throw new Error("Both --name <slug> and --fields <spec> are required.");
+  }
+  return { slug: validateSlug(slug), fields: parseFieldsString(fieldsRaw) };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const rootDir = path.resolve(import.meta.dir, "..");
@@ -29,33 +53,7 @@ async function main() {
     return;
   }
 
-  let slug = getArg(args, "--name");
-  let fieldsRaw = getArg(args, "--fields");
-  const specFile = getArg(args, "--spec");
-
-  let spec = null;
-  if (specFile) {
-    spec = parseSpecJson(readFileSync(path.resolve(rootDir, specFile), "utf8"));
-  } else {
-    if (!slug && !fieldsRaw) {
-      const rl = createInterface({ input: stdin, output: stdout });
-      try {
-        slug = await rl.question("Module slug (e.g. invoices): ");
-        fieldsRaw = await rl.question(
-          "Fields (e.g. title:string,amountCents:money,status:enum(draft|paid)): ",
-        );
-      } finally {
-        rl.close();
-      }
-    }
-    if (!slug || !fieldsRaw) {
-      throw new Error("Both --name <slug> and --fields <spec> are required.");
-    }
-    spec = {
-      slug: validateSlug(slug),
-      fields: parseFieldsString(fieldsRaw),
-    };
-  }
+  const spec = await resolveSpec(args, rootDir);
 
   const plan = await applyGeneration(spec, { rootDir, dryRun, force });
   console.log(

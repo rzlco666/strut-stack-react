@@ -1,26 +1,17 @@
 import { Magnifier, Xmark } from "@gravity-ui/icons";
 import { cn } from "@strut/ui-web";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export type DsSectionId =
   | "foundations"
-  | "typography"
-  | "atmospheric"
-  | "glass-lab"
-  | "all"
+  | "all-components"
   | "controls"
+  | "inputs"
+  | "navigation"
+  | "marketing"
   | "forms"
   | "overlays"
-  | "navigation"
-  | "feedback"
-  | "data"
-  | "layout"
-  | "motion"
-  | "ai"
-  | "extended"
-  | "editorial"
-  | "inputs-surfaces"
-  | "saas";
+  | "data";
 
 interface NavItem {
   id: DsSectionId;
@@ -32,120 +23,62 @@ interface NavItem {
 const FOUNDATION_ITEMS: readonly NavItem[] = [
   {
     id: "foundations",
-    label: "Tokens & presets",
-    keywords: "colors flexoki stone pastel monochrome oklch",
-  },
-  {
-    id: "typography",
-    label: "Typography",
-    keywords: "fonts geist inter outfit source serif jetbrains",
-  },
-  {
-    id: "atmospheric",
-    label: "Gradients & dither",
-    keywords: "wave grain dots 5-stop svg",
-  },
-  {
-    id: "glass-lab",
-    label: "Liquid glass lab",
-    keywords: "lens refraction blur depth bend dispersion zoom frost",
+    label: "Tokens, type & presets",
+    keywords:
+      "colors flexoki oklch fonts geist inter outfit serif typography glass dither",
   },
 ];
 
 const COMPONENT_ITEMS: readonly NavItem[] = [
   {
-    id: "all",
+    id: "all-components",
     label: "All components",
-    count: 150,
-    keywords: "all overview",
+    count: 148,
+    keywords: "all catalog 148",
   },
   {
     id: "controls",
-    label: "Actions & controls",
-    count: 11,
-    keywords: "button toggle badge avatar squircle copy kbd",
+    label: "Controls & status",
+    count: 18,
+    keywords: "button badge avatar kbd progress spinner statuspill toast",
   },
   {
-    id: "forms",
-    label: "Forms & native replacements",
-    count: 19,
+    id: "inputs",
+    label: "Inputs & surfaces",
+    count: 24,
     keywords:
-      "input password time color tag select combobox multiselect date otp slider switch checkbox",
-  },
-  {
-    id: "overlays",
-    label: "Overlays & modals",
-    count: 12,
-    keywords:
-      "modal drawer dialog alert sheet popover dropdown context hovercard tooltip toast command",
+      "input slider colorpicker rating secret duration url slug cron glass",
   },
   {
     id: "navigation",
     label: "Navigation & chrome",
-    count: 9,
-    keywords:
-      "tabbar toolbar collapsible pagination breadcrumb tabs stepper scrollarea separator",
+    count: 16,
+    keywords: "tabs tabbar breadcrumb pagination sidebar inspector",
   },
   {
-    id: "feedback",
-    label: "Feedback & status",
-    count: 10,
+    id: "marketing",
+    label: "SaaS & marketing",
+    count: 18,
+    keywords: "pricing bento uptime health latency prompt chat",
+  },
+  {
+    id: "forms",
+    label: "Forms & pickers",
+    count: 20,
+    keywords: "formfield checkbox switch select otp number textarea",
+  },
+  {
+    id: "overlays",
+    label: "Overlays & menus",
+    count: 14,
     keywords:
-      "spinner dotmatrix meter progress statusisland statuspill alertbanner skeleton empty",
+      "dialog alertdialog drawer popover tooltip dropdown contextmenu commandpalette",
   },
   {
     id: "data",
-    label: "Data & tables",
-    count: 10,
-    keywords: "datatable chart kpi metricstrip diff timeline filetree",
-  },
-  {
-    id: "layout",
-    label: "Layout & pro",
-    count: 9,
-    keywords:
-      "splitworkspace propertylist keyvalue settingrow concentric bento codeblock",
-  },
-  {
-    id: "motion",
-    label: "Motion & springs",
-    count: 3,
-    keywords: "spring snappy fluid gentle textreveal",
-  },
-  {
-    id: "ai",
-    label: "AI & agentic",
-    count: 8,
-    keywords:
-      "prompt streaming thinking citation chat toolcall suggestions confidence",
-  },
-  {
-    id: "extended",
-    label: "Enterprise & craft",
-    count: 12,
-    keywords:
-      "rating currency phone rangeslider statring sparkline banner carousel calendar resizable shortcut actionbar",
-  },
-  {
-    id: "editorial",
-    label: "Editorial & telemetry",
-    count: 20,
-    keywords:
-      "blockquote callout changelog uptime latency quota log health heatmap audit",
-  },
-  {
-    id: "inputs-surfaces",
-    label: "Inputs & surfaces",
-    count: 18,
-    keywords:
-      "pin cron url slug secret stepper chip duration card browser device glass dock ribbon",
-  },
-  {
-    id: "saas",
-    label: "SaaS & collab",
-    count: 9,
-    keywords:
-      "pricing usage invoice workspace member presence comment reaction checklist",
+    label: "Data & telemetry",
+    count: 38,
+    keywords: "datatable chart sparkline kpi timeline filetree diffviewer",
   },
 ];
 
@@ -166,7 +99,17 @@ export function DesignSystemSidebar({
 
   const foundations = filterList(FOUNDATION_ITEMS);
   const components = filterList(COMPONENT_ITEMS);
-  const allItems = [...foundations, ...components];
+  const allItems = useMemo(
+    () => [...foundations, ...components],
+    [foundations, components],
+  );
+
+  useEffect(() => {
+    const first = allItems[0];
+    if (first && !allItems.some((item) => item.id === value)) {
+      onChange(first.id);
+    }
+  }, [allItems, value, onChange]);
 
   return (
     <aside className="min-w-0 space-y-3 lg:sticky lg:top-16 lg:self-start">
@@ -266,6 +209,19 @@ export function DesignSystemSidebar({
                 ) : null}
               </button>
             ))}
+          </div>
+        ) : null}
+
+        {allItems.length === 0 ? (
+          <div className="rounded-control border border-border-hairline bg-surface-secondary/50 p-3 text-center">
+            <p className="text-meta text-text-muted">No matching sections</p>
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="mt-1.5 text-meta font-medium text-accent hover:underline"
+            >
+              Clear filter
+            </button>
           </div>
         ) : null}
       </div>

@@ -8,6 +8,13 @@ const violations: string[] = [];
 for (const pattern of patterns) {
   const glob = new Bun.Glob(pattern);
   for await (const file of glob.scan({ cwd: process.cwd() })) {
+    const norm = file.replace(/\\/g, "/");
+    if (
+      norm.includes("showcase/foundations-catalog.ts") ||
+      norm.includes("showcase/theme-presets.ts")
+    ) {
+      continue;
+    }
     const content = await Bun.file(file).text();
     const lines = content.split("\n");
     for (let i = 0; i < lines.length; i++) {

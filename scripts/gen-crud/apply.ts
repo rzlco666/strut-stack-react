@@ -19,7 +19,7 @@ export async function applyGeneration(
 ) {
   const plan = buildGenerationPlan(spec);
   const pascal = slugToPascal(spec.slug);
-  if (!opts.force && !opts.dryRun) {
+  if (!(opts.force || opts.dryRun)) {
     const existing = plan.files.find((f) =>
       existsSync(path.join(opts.rootDir, f.relPath)),
     );
@@ -44,7 +44,7 @@ export async function applyGeneration(
   for (const m of plan.markers) {
     const full = path.join(opts.rootDir, m.relPath);
     let text = await Bun.file(full).text();
-    if (m.relPath === "packages/api/src/app.ts") {
+    if (m.relPath === "packages/api/src/modules/registry.ts") {
       text = insertApiImport(text, spec.slug, pascal);
     }
     if (
@@ -96,7 +96,7 @@ export async function removeGeneration(
     } else {
       text = removeFromMarker(text, slug);
     }
-    if (rel === "packages/api/src/app.ts") {
+    if (rel === "packages/api/src/modules/registry.ts") {
       text = removeApiImport(text, slug);
     }
     writeFileSync(full, text.replace(/\r\n/g, "\n"), "utf8");

@@ -19,7 +19,7 @@ const dictionaries: Record<Locale, Record<TranslationKey, string>> = {
 };
 
 export function isTranslationKey(key: string): key is TranslationKey {
-  return key in en;
+  return Object.hasOwn(en, key);
 }
 
 export function createTranslator(locale: Locale) {

@@ -1,6 +1,6 @@
-import { Dialog } from "@strut/ui-web";
+import { Dialog } from "@strut/ui-web/overlays";
 import { useT } from "../../../lib/preferences";
-import { NavigationStudio } from "./NavigationStudio";
+import { LazyNavigationStudio } from "./LazyNavigationStudio";
 
 export interface NavigationStudioDialogProps {
   open: boolean;
@@ -23,10 +23,12 @@ export function NavigationStudioDialog({
       title={t("navCustom.title")}
       description={t("navCustom.subtitle")}
     >
-      <NavigationStudio
-        initialTab={initialTab}
-        onClose={() => onOpenChange(false)}
-      />
+      {open ? (
+        <LazyNavigationStudio
+          initialTab={initialTab}
+          onClose={() => onOpenChange(false)}
+        />
+      ) : null}
     </Dialog>
   );
 }

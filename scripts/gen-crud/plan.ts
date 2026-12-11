@@ -5,7 +5,6 @@ import {
   renderApiService,
 } from "./templates-api";
 import { renderApiDrizzleRepo } from "./templates-api-drizzle";
-import { renderApiMemoryRepo } from "./templates-api-memory";
 import { renderApiTest } from "./templates-api-test";
 import { renderCoreSchema } from "./templates-core";
 import { renderCoreMarkers } from "./templates-core-markers";
@@ -21,7 +20,7 @@ export const MARKER_FILES = [
   "packages/core/src/i18n/id.ts",
   "packages/db/src/schema/index.ts",
   "packages/db/src/schema/rls.ts",
-  "packages/api/src/app.ts",
+  "packages/api/src/modules/registry.ts",
   "apps/web/src/router.tsx",
   "apps/web/src/components/layout/nav-config.ts",
 ];
@@ -49,10 +48,6 @@ export function buildGenerationPlan(spec: CrudSpec) {
     {
       relPath: `packages/api/src/modules/${s}/application/${s}.service.ts`,
       content: renderApiService(spec),
-    },
-    {
-      relPath: `packages/api/src/modules/${s}/infrastructure/${s}.memory.ts`,
-      content: renderApiMemoryRepo(spec),
     },
     {
       relPath: `packages/api/src/modules/${s}/infrastructure/${s}.drizzle.ts`,
@@ -112,9 +107,26 @@ export function buildGenerationPlan(spec: CrudSpec) {
       snippet: `"${table}",`,
     },
     {
-      relPath: "packages/api/src/app.ts",
+      relPath: "packages/api/src/modules/registry.ts",
       marker: "// @strut:gen:api-modules",
-      snippet: `api.route("/${s}", mount${pascal}Module({ db, store, auditService }));`,
+      snippet: `{
+      id: "${s}",
+      basePath: "/${s}",
+      permissions: ["${s}:read", "${s}:create", "${s}:update", "${s}:delete"],
+      register: (app, ctx) => {
+        const bundle = getBundle(ctx);
+        if (!ctx.db) {
+          throw new Error("${pascal} module requires a database connection");
+        }
+        app.route(
+          "/",
+          mount${pascal}Module({
+            db: ctx.db,
+            auditService: bundle.auditService,
+          }),
+        );
+      },
+    },`,
     },
     {
       relPath: "apps/web/src/router.tsx",

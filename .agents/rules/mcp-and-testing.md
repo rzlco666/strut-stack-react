@@ -18,7 +18,7 @@ The local MCP server (`packages/mcp-server/src/**`, binary `strut-mcp`) speaks J
 ## Zero Fake-Green Testing Standards
 
 - **0 errors AND 0 warnings**: Count a lint, typecheck, build, or test gate as passing only when it exits `0` with zero errors and zero warnings. Report unresolvable external warnings explicitly as `BLOCKED/WARN`, never `PASS`.
-- **Complete Postgres parity**: Never ship stubbed/no-op adapters (`{}`, `[]`, `null`) on Postgres/Drizzle branches while tests run only against `MemoryStore`.
+- **Complete Postgres parity**: Never ship stubbed/no-op adapters (`{}`, `[]`, `null`) on Drizzle paths; exercise real DB behavior via PGlite (`@strut/api/testing`) or `RUN_PG_TESTS=1`.
 - **Intact assertions**: Keep all assertions, strict types, and spec tests active — never skip tests or weaken checks to force a green run.
 - **Penetrating authorization tests**: Test service-layer privilege ceilings and ownership (e.g. `GroupsService`, `RbacService`) using an actor that **passes** route middleware (such as a delegated role with `groups:manage` and no `*:*`), asserting `403` on higher-privilege targets **and** `200` on targets within the actor's ceiling.
 - **Explicit runtime gaps**: When a live environment path (such as PostgreSQL without credentials) cannot be exercised, report it clearly as unverified at runtime instead of claiming a full pass.

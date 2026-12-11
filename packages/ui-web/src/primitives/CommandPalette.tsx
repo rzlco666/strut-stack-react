@@ -26,6 +26,51 @@ export interface CommandPaletteProps {
   disableGlobalShortcut?: boolean | undefined;
 }
 
+function CommandPaletteRow({
+  item,
+  active,
+  onHover,
+  onSelect,
+}: {
+  item: CommandItem;
+  active: boolean;
+  onHover: () => void;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onMouseEnter={onHover}
+      onClick={onSelect}
+      className={cn(
+        "flex h-9 w-full items-center justify-between gap-2 rounded-control px-2.5 text-left text-body transition-colors",
+        active
+          ? "bg-surface-secondary text-text-primary"
+          : "text-text-secondary hover:bg-surface-secondary/60",
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2.5">
+        {item.icon ? (
+          <span
+            className={cn(
+              "shrink-0",
+              active ? "text-accent" : "text-text-muted",
+            )}
+          >
+            {item.icon}
+          </span>
+        ) : null}
+        <span className="truncate font-medium">{item.label}</span>
+      </span>
+      {item.shortcut ? (
+        <Kbd>{item.shortcut}</Kbd>
+      ) : active ? (
+        <span className="text-[11px] text-text-muted">↵</span>
+      ) : null}
+    </button>
+  );
+}
+
 export function CommandPalette({
   items,
   open: controlledOpen,
@@ -152,44 +197,15 @@ export function CommandPalette({
                   <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-text-muted">
                     {groupName}
                   </p>
-                  {entries.map(({ item, idx }) => {
-                    const active = idx === activeIndex;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onMouseEnter={() => setActiveIndex(idx)}
-                        onClick={() => selectItem(item)}
-                        className={cn(
-                          "flex h-9 w-full items-center justify-between gap-2 rounded-control px-2.5 text-left text-body transition-colors",
-                          active
-                            ? "bg-surface-secondary text-text-primary"
-                            : "text-text-secondary hover:bg-surface-secondary/60",
-                        )}
-                      >
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          {item.icon ? (
-                            <span
-                              className={cn(
-                                "shrink-0",
-                                active ? "text-accent" : "text-text-muted",
-                              )}
-                            >
-                              {item.icon}
-                            </span>
-                          ) : null}
-                          <span className="truncate font-medium">
-                            {item.label}
-                          </span>
-                        </span>
-                        {item.shortcut ? (
-                          <Kbd>{item.shortcut}</Kbd>
-                        ) : active ? (
-                          <span className="text-[11px] text-text-muted">↵</span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
+                  {entries.map(({ item, idx }) => (
+                    <CommandPaletteRow
+                      key={item.id}
+                      item={item}
+                      active={idx === activeIndex}
+                      onHover={() => setActiveIndex(idx)}
+                      onSelect={() => selectItem(item)}
+                    />
+                  ))}
                 </div>
               ))
             )}

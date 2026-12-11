@@ -1,11 +1,13 @@
-import type {
-  NavigationBundle,
-  PersonalNavOverride,
-  Result,
-  WorkspaceNavConfig,
+import {
+  type NavigationBundle,
+  ok,
+  type PersonalNavOverride,
+  type Result,
+  type WorkspaceNavConfig,
 } from "@strut/core";
 import type { DomainError } from "../../../lib/domain-error";
 import type { AuditLogger, AuthContextUser } from "../../../shared/ports";
+import { logActorAudit } from "../../../shared/ports";
 import type { NavigationRepository } from "../domain/navigation.port";
 
 export class NavigationService {
@@ -28,10 +30,7 @@ export class NavigationService {
     const wsId = actor.activeWorkspaceId;
     const res = await this.repo.saveWorkspace(wsId, actor.id, config);
     if (!res.ok) return res;
-    await this.audit.log({
-      workspaceId: wsId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "navigation.workspace.update",
       resource: "navigation",
       targetId: wsId,
@@ -45,20 +44,17 @@ export class NavigationService {
 
   async resetWorkspace(
     actor: AuthContextUser,
-  ): Promise<Result<{ ok: true }, DomainError>> {
+  ): Promise<Result<void, DomainError>> {
     const wsId = actor.activeWorkspaceId;
     const res = await this.repo.resetWorkspace(wsId);
     if (!res.ok) return res;
-    await this.audit.log({
-      workspaceId: wsId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "navigation.workspace.reset",
       resource: "navigation",
       targetId: wsId,
       metadata: null,
     });
-    return { ok: true, data: { ok: true } };
+    return ok(undefined);
   }
 
   savePersonal(
@@ -72,9 +68,9 @@ export class NavigationService {
   async resetPersonal(
     workspaceId: string,
     userId: string,
-  ): Promise<Result<{ ok: true }, DomainError>> {
+  ): Promise<Result<void, DomainError>> {
     const res = await this.repo.resetPersonal(workspaceId, userId);
     if (!res.ok) return res;
-    return { ok: true, data: { ok: true } };
+    return ok(undefined);
   }
 }

@@ -17,34 +17,37 @@ export function createCorsMiddleware(webOrigin: string) {
 
 const MUTATION_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
+function isOriginAllowed(
+  c: Context,
+  webOrigin: string,
+  isProd: boolean,
+): boolean {
+  if (c.req.header("sec-fetch-site") === "cross-site") return false;
+  const origin = c.req.header("origin");
+  if (origin) return origin === webOrigin;
+  const referer = c.req.header("referer");
+  if (!referer) return !isProd;
+  try {
+    return new URL(referer).origin === webOrigin;
+  } catch {
+    return false;
+  }
+}
+
 export function createCsrfOriginGuard(
   webOrigin: string,
   isProd = false,
 ): MiddlewareHandler {
   return async (c, next) => {
     if (!MUTATION_METHODS.has(c.req.method)) return next();
-    const cookie = c.req.header("cookie");
-    if (!cookie) return next();
-    const deny = () =>
-      respondError(c, {
+    if (!c.req.header("cookie")) return next();
+    if (!isOriginAllowed(c, webOrigin, isProd)) {
+      return respondError(c, {
         type: "CSRF_ORIGIN_MISMATCH",
         message: "Request origin is not allowed",
       });
-    if (c.req.header("sec-fetch-site") === "cross-site") return deny();
-    const origin = c.req.header("origin");
-    if (origin) {
-      return origin !== webOrigin ? deny() : next();
     }
-    const referer = c.req.header("referer");
-    if (referer) {
-      try {
-        if (new URL(referer).origin !== webOrigin) return deny();
-      } catch {
-        return deny();
-      }
-      return next();
-    }
-    return isProd ? deny() : next();
+    return next();
   };
 }
 

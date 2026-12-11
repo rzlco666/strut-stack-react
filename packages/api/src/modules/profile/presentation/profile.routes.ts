@@ -6,8 +6,12 @@ import {
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
 import { createSimpleRateLimit } from "../../../lib/middleware";
-import { respondResult } from "../../../lib/respond";
-import { validate } from "../../../lib/validate";
+import {
+  actor,
+  respondResult,
+  respondVoidResult,
+  validate,
+} from "../../../lib/respond";
 import type { ProfileService } from "../application/profile.service";
 
 export function createProfileRoutes(service: ProfileService) {
@@ -25,10 +29,7 @@ export function createProfileRoutes(service: ProfileService) {
       async (c) =>
         respondResult(
           c,
-          await service.updateProfile(
-            c.get("authUser").id,
-            c.req.valid("json"),
-          ),
+          await service.updateProfile(actor(c).id, c.req.valid("json")),
         ),
     )
     .post(
@@ -38,49 +39,35 @@ export function createProfileRoutes(service: ProfileService) {
       validate("json", ChangePasswordInputSchema),
       async (c) => {
         const { currentPassword, newPassword } = c.req.valid("json");
-        const u = c.get("authUser");
+        const u = actor(c);
         const res = await service.changePassword(
+          u.activeWorkspaceId,
           u.id,
           currentPassword,
           newPassword,
           u.sessionId,
         );
-        return respondResult(
-          c,
-          res.ok ? { ok: true, data: { success: true } } : res,
-        );
+        return respondVoidResult(c, res);
       },
     )
     .get("/sessions", requirePermission("profile:manage"), async (c) => {
-      const u = c.get("authUser");
+      const u = actor(c);
       return respondResult(c, await service.listSessions(u.id, u.sessionId));
     })
     .delete("/sessions/:id", requirePermission("profile:manage"), async (c) => {
-      const res = await service.revokeSession(
-        c.get("authUser").id,
-        c.req.param("id"),
-      );
-      return respondResult(
-        c,
-        res.ok ? { ok: true, data: { success: true } } : res,
-      );
+      const res = await service.revokeSession(actor(c).id, c.req.param("id"));
+      return respondVoidResult(c, res);
     })
     .delete("/sessions", requirePermission("profile:manage"), async (c) => {
-      const u = c.get("authUser");
+      const u = actor(c);
       const res = await service.revokeOtherSessions(u.id, u.sessionId);
-      return respondResult(
-        c,
-        res.ok ? { ok: true, data: { success: true } } : res,
-      );
+      return respondVoidResult(c, res);
     })
     .get(
       "/notification-prefs",
       requirePermission("profile:manage"),
       async (c) =>
-        respondResult(
-          c,
-          await service.getNotificationPrefs(c.get("authUser").id),
-        ),
+        respondResult(c, await service.getNotificationPrefs(actor(c).id)),
     )
     .patch(
       "/notification-prefs",
@@ -90,7 +77,7 @@ export function createProfileRoutes(service: ProfileService) {
         respondResult(
           c,
           await service.updateNotificationPrefs(
-            c.get("authUser").id,
+            actor(c).id,
             c.req.valid("json"),
           ),
         ),

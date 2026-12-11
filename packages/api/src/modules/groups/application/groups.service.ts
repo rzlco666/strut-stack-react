@@ -6,13 +6,20 @@ import {
   type UpdateGroupInput,
 } from "@strut/core";
 import type { DomainError } from "../../../lib/domain-error";
-import { checkCanAssignRoles } from "../../../lib/privilege-guard";
-import type {
-  AuditLogger,
-  AuthContextUser,
-  NotificationDispatcher,
+import {
+  assertTenantAdminSurvives,
+  checkCanAssignRoles,
+  isTenantAdminRoleId,
+} from "../../../lib/privilege-guard";
+import {
+  type AuditLogger,
+  type AuthContextUser,
+  logActorAudit,
+  type NotificationDispatcher,
 } from "../../../shared/ports";
 import type { RbacRepository } from "../../rbac/domain/rbac.port";
+import type { UsersRepository } from "../../users/domain/users.port";
+import type { WorkspacesRepository } from "../../workspaces/domain/workspaces.port";
 import type { GroupsRepository } from "../domain/groups.port";
 
 export class GroupsService {
@@ -21,6 +28,8 @@ export class GroupsService {
     private readonly audit: AuditLogger,
     private readonly notifications: NotificationDispatcher,
     private readonly rbacRepo: RbacRepository,
+    private readonly usersRepo: UsersRepository,
+    private readonly workspacesRepo: WorkspacesRepository,
   ) {}
 
   list(workspaceId: string) {
@@ -31,10 +40,7 @@ export class GroupsService {
     const wsId = actor.activeWorkspaceId;
     const res = await this.repo.create(wsId, input);
     if (!res.ok) return res;
-    await this.audit.log({
-      workspaceId: wsId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "groups.create",
       resource: "groups",
       targetId: res.data.id,
@@ -57,12 +63,12 @@ export class GroupsService {
     id: string,
   ) {
     const wsId = actor.activeWorkspaceId;
-    const groupsRes = await this.repo.list(wsId);
-    if (!groupsRes.ok) return groupsRes;
-    const group = groupsRes.data.find((g) => g.id === id);
-    if (!group) {
+    const groupRes = await this.repo.findById(wsId, id);
+    if (!groupRes.ok) return groupRes;
+    if (!groupRes.data) {
       return err({ type: "NOT_FOUND", message: "Group not found" } as const);
     }
+    const group = groupRes.data;
     const rolesRes = await this.rbacRepo.list(wsId);
     if (!rolesRes.ok) return rolesRes;
     const check = checkCanAssignRoles(
@@ -80,20 +86,33 @@ export class GroupsService {
   ): Promise<Result<void, DomainError>> {
     const ceiling = await this.requireGroupPrivilegeCeiling(actor, id);
     if (!ceiling.ok) return ceiling;
-    const res = await this.repo.remove(actor.activeWorkspaceId, id);
+    const wsId = actor.activeWorkspaceId;
+    const { group, roles } = ceiling.data;
+    const hasGroupAdmin = group.roleIds.some((rid) =>
+      isTenantAdminRoleId(rid, roles),
+    );
+    if (hasGroupAdmin) {
+      const guard = await assertTenantAdminSurvives(
+        this.usersRepo,
+        wsId,
+        { groupRoleOverride: { groupId: id, roleIds: [] } },
+        "Cannot delete the group that holds the last active tenant admin",
+      );
+      if (!guard.ok) return guard;
+    }
+    const res = await this.repo.remove(wsId, id);
     if (!res.ok) return res;
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "Group not found" } as const);
     }
-    await this.audit.log({
-      workspaceId: actor.activeWorkspaceId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "groups.remove",
       resource: "groups",
       targetId: id,
       metadata: { name: ceiling.data.group.name },
     });
+    const bumpRes = await this.workspacesRepo.bumpAuthzVersion(wsId);
+    if (!bumpRes.ok) return bumpRes;
     return ok(undefined);
   }
 
@@ -101,20 +120,29 @@ export class GroupsService {
     const ceiling = await this.requireGroupPrivilegeCeiling(actor, id);
     if (!ceiling.ok) return ceiling;
     const wsId = actor.activeWorkspaceId;
+    const { group, roles } = ceiling.data;
+    if (group.roleIds.some((rid) => isTenantAdminRoleId(rid, roles))) {
+      const guard = await assertTenantAdminSurvives(
+        this.usersRepo,
+        wsId,
+        { groupMemberOverride: { groupId: id, memberIds: userIds } },
+        "Cannot remove the last active tenant admin from the group",
+      );
+      if (!guard.ok) return guard;
+    }
     const res = await this.repo.setMembers(wsId, id, userIds);
     if (!res.ok) return res;
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "Group not found" } as const);
     }
-    await this.audit.log({
-      workspaceId: wsId,
-      actorId: actor.id,
-      actorEmail: actor.email,
+    await logActorAudit(this.audit, actor, {
       action: "groups.setMembers",
       resource: "groups",
       targetId: res.data.id,
       metadata: { memberIds: res.data.memberIds },
     });
+    const bumpMembers = await this.workspacesRepo.bumpAuthzVersion(wsId);
+    if (!bumpMembers.ok) return bumpMembers;
     return ok(res.data);
   }
 
@@ -124,38 +152,51 @@ export class GroupsService {
     const wsId = actor.activeWorkspaceId;
     const roleCheck = checkCanAssignRoles(actor, roleIds, ceiling.data.roles);
     if (!roleCheck.ok) return roleCheck;
+    const { group, roles } = ceiling.data;
+    const hadGroupAdmin = group.roleIds.some((rid) =>
+      isTenantAdminRoleId(rid, roles),
+    );
+    const keepsGroupAdmin = roleIds.some((rid) =>
+      isTenantAdminRoleId(rid, roles),
+    );
+    if (hadGroupAdmin && !keepsGroupAdmin) {
+      const guard = await assertTenantAdminSurvives(
+        this.usersRepo,
+        wsId,
+        { groupRoleOverride: { groupId: id, roleIds } },
+        "Cannot remove tenant_admin from the last active admin",
+      );
+      if (!guard.ok) return guard;
+    }
     const res = await this.repo.setRoles(wsId, id, roleIds);
     if (!res.ok) return res;
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "Group not found" } as const);
     }
     const updated = res.data;
-    await Promise.all([
-      this.audit.log({
+    await logActorAudit(this.audit, actor, {
+      action: "groups.setRoles",
+      resource: "groups",
+      targetId: updated.id,
+      metadata: { roleIds: updated.roleIds },
+    });
+    for (const uid of updated.memberIds) {
+      await this.notifications.dispatch({
         workspaceId: wsId,
+        userId: uid,
+        titleKey: "notifications.groupRolesUpdated",
+        bodyParams: { groupName: updated.name },
+        type: "security",
+        category: "security",
         actorId: actor.id,
-        actorEmail: actor.email,
-        action: "groups.setRoles",
-        resource: "groups",
-        targetId: updated.id,
-        metadata: { roleIds: updated.roleIds },
-      }),
-      ...updated.memberIds.map((uid) =>
-        this.notifications.dispatch({
-          workspaceId: wsId,
-          userId: uid,
-          titleKey: "notifications.groupRolesUpdated",
-          bodyParams: { groupName: updated.name },
-          type: "security",
-          category: "security",
-          actorId: actor.id,
-          actorName: actor.name,
-          entityType: "group",
-          entityId: updated.id,
-          actionUrl: `/dashboard/groups?focus=${updated.id}`,
-        }),
-      ),
-    ]);
+        actorName: actor.name,
+        entityType: "group",
+        entityId: updated.id,
+        actionUrl: `/dashboard/groups?focus=${updated.id}`,
+      });
+    }
+    const bumpRes = await this.workspacesRepo.bumpAuthzVersion(wsId);
+    if (!bumpRes.ok) return bumpRes;
     return ok(updated);
   }
 }

@@ -1,8 +1,7 @@
-import { AuditQuerySchema } from "@strut/core";
+import { AuditQuerySchema } from "@strut/core/schemas";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
-import { respondResult } from "../../../lib/respond";
-import { validate } from "../../../lib/validate";
+import { respondResult, tenant, validate } from "../../../lib/respond";
 import type { AuditService } from "../application/audit.service";
 
 export function createAuditRoutes(service: AuditService) {
@@ -12,21 +11,9 @@ export function createAuditRoutes(service: AuditService) {
       requirePermission("audit:read"),
       validate("query", AuditQuerySchema),
       async (c) =>
-        respondResult(
-          c,
-          await service.list(
-            c.get("authUser").activeWorkspaceId,
-            c.req.valid("query"),
-          ),
-        ),
+        respondResult(c, await service.list(tenant(c), c.req.valid("query"))),
     )
     .get("/:id", requirePermission("audit:read"), async (c) =>
-      respondResult(
-        c,
-        await service.findById(
-          c.get("authUser").activeWorkspaceId,
-          c.req.param("id"),
-        ),
-      ),
+      respondResult(c, await service.findById(tenant(c), c.req.param("id"))),
     );
 }

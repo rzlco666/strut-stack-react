@@ -1,15 +1,26 @@
 import type {
   ApprovalItem,
+  ApprovalsListQuery,
   CreateApprovalInput,
   DecideApprovalInput,
   Result,
+  UpdateRecordInput,
 } from "@strut/core";
-import type { DbError } from "../../../lib/domain-error";
+import type { DbError, DomainError } from "../../../lib/domain-error";
+
+export type ApprovalDecideError =
+  | DbError
+  | Extract<DomainError, { type: "CONFLICT" | "NOT_FOUND" }>;
+
+export type ApprovalDecideRecordApply = {
+  recordId: string;
+  patch: UpdateRecordInput;
+};
 
 export interface ApprovalsRepository {
   list(
     workspaceId: string,
-    filters: { status?: string },
+    filters: ApprovalsListQuery,
   ): Promise<Result<ApprovalItem[], DbError>>;
   findById(
     workspaceId: string,
@@ -25,5 +36,6 @@ export interface ApprovalsRepository {
     id: string,
     input: DecideApprovalInput,
     decidedBy: string,
-  ): Promise<Result<ApprovalItem | null, DbError>>;
+    applyRecord?: ApprovalDecideRecordApply,
+  ): Promise<Result<ApprovalItem | null, ApprovalDecideError>>;
 }

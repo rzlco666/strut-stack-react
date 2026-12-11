@@ -17,6 +17,10 @@ describe("@strut/ui-web catalog & csv", () => {
     const indexSrc = await Bun.file(
       resolve(import.meta.dir, "../index.ts"),
     ).text();
+    const showcaseSrc = await Bun.file(
+      resolve(import.meta.dir, "../showcase/entry.ts"),
+    ).text();
+    const barrelSrc = `${indexSrc}\n${showcaseSrc}`;
     const names = new Set(catalog.components.map((c) => c.name));
     const expected = [
       "StrutLogo",
@@ -35,7 +39,6 @@ describe("@strut/ui-web catalog & csv", () => {
       "Switch",
       "Checkbox",
       "SegmentedControl",
-      "CommandPalette",
       "ThemeSwitcher",
       "AccentPicker",
       "LocaleSwitcher",
@@ -43,7 +46,6 @@ describe("@strut/ui-web catalog & csv", () => {
       "BentoGrid",
       "BentoCard",
       "TextReveal",
-      "DataTable",
       "LiquidGlass",
       "NotchToolbar",
       "StatusIsland",
@@ -51,7 +53,6 @@ describe("@strut/ui-web catalog & csv", () => {
       "DotMatrixLoader",
       "ColorSpecimenCard",
       "OpticalLens",
-      "ThemeCustomizerPanel",
       "Spinner",
       "Modal",
       "Drawer",
@@ -80,8 +81,6 @@ describe("@strut/ui-web catalog & csv", () => {
       "RangeSlider",
       "StatRing",
       "Sparkline",
-      "Banner",
-      "Carousel",
       "CalendarGrid",
       "ResizableSplit",
       "ShortcutList",
@@ -134,11 +133,43 @@ describe("@strut/ui-web catalog & csv", () => {
       "ReactionBar",
       "ChecklistCard",
     ];
-    expect(catalog.components.length).toBeGreaterThanOrEqual(150);
+    expect(catalog.components.length).toBeGreaterThanOrEqual(148);
+    const runtimeSubpathExports = new Set([
+      "AlertDialog",
+      "CommandPalette",
+      "DataTable",
+      "Dialog",
+      "Sheet",
+      "StatusIsland",
+      "ThemeCustomizerPanel",
+    ]);
     for (const name of expected) {
-      expect(indexSrc.includes(name)).toBe(true);
       expect(names.has(name)).toBe(true);
+      if (runtimeSubpathExports.has(name)) {
+        continue;
+      }
+      expect(barrelSrc.includes(name)).toBe(true);
     }
+  });
+
+  test("data-table and theme-customizer subpaths are built for code-split consumers", () => {
+    const pkgRoot = resolve(import.meta.dir, "../..");
+    expect(existsSync(resolve(pkgRoot, "dist/showcase/entry.js"))).toBe(true);
+    expect(existsSync(resolve(pkgRoot, "dist/showcase/demos/entry.js"))).toBe(
+      true,
+    );
+    expect(existsSync(resolve(pkgRoot, "dist/data-table/entry.js"))).toBe(true);
+    expect(
+      existsSync(resolve(pkgRoot, "dist/primitives/CommandPalette.js")),
+    ).toBe(true);
+    expect(
+      existsSync(resolve(pkgRoot, "dist/showcase/pro/ThemeCustomizerPanel.js")),
+    ).toBe(true);
+    expect(existsSync(resolve(pkgRoot, "dist/overlays/entry.js"))).toBe(true);
+    const names = new Set(catalog.components.map((c) => c.name));
+    expect(names.has("DataTable")).toBe(true);
+    expect(names.has("CommandPalette")).toBe(true);
+    expect(names.has("ThemeCustomizerPanel")).toBe(true);
   });
 
   test("sanitizeCsvCell prevents formula injection", () => {

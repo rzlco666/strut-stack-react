@@ -63,8 +63,26 @@ export function parseFieldsString(raw: string): FieldSpec[] {
   if (parts.length === 0) {
     throw new Error("At least one field is required (e.g. title:string).");
   }
-  const seen = new Set<string>();
-  return parts.map((part) => {
+  function parseEnumField(name: string, rawType: string): FieldSpec | null {
+    const enumMatch = /^enum\(([^)]+)\)$/.exec(rawType);
+    if (!enumMatch) return null;
+    const vals = Array.from(
+      new Set(
+        (enumMatch[1] ?? "")
+          .split("|")
+          .map((v) => v.trim())
+          .filter(Boolean),
+      ),
+    );
+    if (vals.length < 2 || vals.some((v) => !ENUM_VAL_RE.test(v))) {
+      throw new Error(
+        `Invalid enum "${rawType}" on "${name}". Need >=2 values matching /^[a-z][a-z0-9_-]{0,30}$/.`,
+      );
+    }
+    return { name, type: "enum", enumValues: vals };
+  }
+
+  function parseOneField(part: string, seen: Set<string>): FieldSpec {
     const colonIdx = part.indexOf(":");
     if (colonIdx <= 0) {
       throw new Error(`Invalid field "${part}". Expected name:type.`);
@@ -84,23 +102,8 @@ export function parseFieldsString(raw: string): FieldSpec[] {
     }
     seen.add(name);
 
-    const enumMatch = /^enum\(([^)]+)\)$/.exec(rawType);
-    if (enumMatch) {
-      const vals = Array.from(
-        new Set(
-          (enumMatch[1] ?? "")
-            .split("|")
-            .map((v) => v.trim())
-            .filter(Boolean),
-        ),
-      );
-      if (vals.length < 2 || vals.some((v) => !ENUM_VAL_RE.test(v))) {
-        throw new Error(
-          `Invalid enum "${rawType}" on "${name}". Need >=2 values matching /^[a-z][a-z0-9_-]{0,30}$/.`,
-        );
-      }
-      return { name, type: "enum", enumValues: vals };
-    }
+    const enumSpec = parseEnumField(name, rawType);
+    if (enumSpec) return enumSpec;
 
     if (
       rawType === "string" ||
@@ -114,7 +117,10 @@ export function parseFieldsString(raw: string): FieldSpec[] {
     throw new Error(
       `Unsupported type "${rawType}" on "${name}". Use string|number|money|boolean|date|enum(a|b).`,
     );
-  });
+  }
+
+  const seen = new Set<string>();
+  return parts.map((part) => parseOneField(part, seen));
 }
 
 export function slugToPascal(slug: string): string {

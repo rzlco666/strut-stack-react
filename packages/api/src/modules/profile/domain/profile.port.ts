@@ -8,10 +8,9 @@ import type {
 import type { DomainError } from "../../../lib/domain-error";
 
 export interface ProfileRepository {
-  updateName(
+  updateProfile(
     userId: string,
-    name: string,
-    extra?: Pick<UpdateProfileInput, "department" | "jobTitle">,
+    body: UpdateProfileInput,
   ): Promise<Result<{ id: string; name: string; email: string }, DomainError>>;
   changePassword(
     userId: string,

@@ -1,12 +1,13 @@
 import {
+  err,
   type NotificationListQuery,
   type NotificationPrefs,
   type NotificationSnoozeInput,
   ok,
   type Result,
 } from "@strut/core";
-import type { DbError } from "../../../lib/domain-error";
-import { getTenantContext } from "../../../lib/tenant-context";
+import type { DomainError } from "../../../lib/domain-error";
+import { resolveScopedWorkspaceId } from "../../../lib/tenant-context";
 import type {
   NotificationDispatcher,
   NotificationDispatchInput,
@@ -16,7 +17,7 @@ import type { NotificationsRepository } from "../domain/notifications.port";
 export interface NotificationPrefsReader {
   getNotificationPrefs(
     userId: string,
-  ): Promise<Result<NotificationPrefs, DbError>>;
+  ): Promise<Result<NotificationPrefs, DomainError>>;
 }
 
 function resolvePrefKey(
@@ -52,8 +53,13 @@ export class NotificationsService implements NotificationDispatcher {
   }
 
   async dispatch(input: NotificationDispatchInput) {
-    const workspaceId =
-      input.workspaceId ?? getTenantContext()?.workspaceId ?? "ws_acme";
+    const workspaceId = resolveScopedWorkspaceId(input.workspaceId);
+    if (!workspaceId) {
+      return err({
+        type: "VALIDATION_ERROR",
+        message: "Workspace context is required for notifications",
+      } as const);
+    }
 
     if (this.prefsReader) {
       const prefKey = resolvePrefKey(input);

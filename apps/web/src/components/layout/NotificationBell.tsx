@@ -9,6 +9,7 @@ import {
   Thunderbolt,
   Xmark,
 } from "@gravity-ui/icons";
+import { useNotificationNavigator } from "@strut/admin-ui/runtime";
 import { isTranslationKey, type NotificationItem } from "@strut/core";
 import { Button, Popover, SegmentedControl, useToast } from "@strut/ui-web";
 import { Link } from "@tanstack/react-router";
@@ -16,7 +17,6 @@ import { useState } from "react";
 import { strutHooks } from "../../lib/api-client";
 import { useHasPermission } from "../../lib/permissions";
 import { useT } from "../../lib/preferences";
-import { useNotificationNavigator } from "../../lib/use-deeplink";
 
 function CategoryIcon({
   category,

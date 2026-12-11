@@ -1,4 +1,5 @@
-import { Button, DitherBackground, TextReveal } from "@strut/ui-web";
+import { Button } from "@strut/ui-web";
+import { DitherBackground, TextReveal } from "@strut/ui-web/showcase";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../lib/preferences";
 import { WorkspacePreviewPane } from "./WorkspacePreviewPane";

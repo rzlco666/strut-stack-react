@@ -23,9 +23,29 @@
       "types": "./dist/primitives/CommandPalette.d.ts",
       "import": "./dist/primitives/CommandPalette.js"
     },
+    "./status-island": {
+      "types": "./dist/primitives/StatusIsland.d.ts",
+      "import": "./dist/primitives/StatusIsland.js"
+    },
+    "./overlays": {
+      "types": "./dist/overlays/entry.d.ts",
+      "import": "./dist/overlays/entry.js"
+    },
     "./data-table": {
-      "types": "./dist/data-table/DataTable.d.ts",
-      "import": "./dist/data-table/DataTable.js"
+      "types": "./dist/data-table/entry.d.ts",
+      "import": "./dist/data-table/entry.js"
+    },
+    "./theme-customizer": {
+      "types": "./dist/showcase/pro/ThemeCustomizerPanel.d.ts",
+      "import": "./dist/showcase/pro/ThemeCustomizerPanel.js"
+    },
+    "./showcase": {
+      "types": "./dist/showcase/entry.d.ts",
+      "import": "./dist/showcase/entry.js"
+    },
+    "./showcase/demos": {
+      "types": "./dist/showcase/demos/entry.d.ts",
+      "import": "./dist/showcase/demos/entry.js"
     },
     "./catalog.json": "./catalog.json"
   },
@@ -50,7 +70,7 @@
     "react-dom": "^19.3.0"
   },
   "scripts": {
-    "build": "bun build ./src/index.ts ./src/primitives/CommandPalette.tsx ./src/data-table/DataTable.tsx --outdir ./dist --root ./src --target=browser --format=esm --packages=external --splitting && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build": "bun build ./src/index.ts ./src/showcase/entry.ts ./src/showcase/demos/entry.ts ./src/primitives/CommandPalette.tsx ./src/primitives/StatusIsland.tsx ./src/data-table/entry.ts ./src/showcase/pro/ThemeCustomizerPanel.tsx --outdir ./dist --root ./src --target=browser --format=esm --packages=external --splitting && bun build ./src/overlays/entry.ts --outdir ./dist --root ./src --target=browser --format=esm --packages=external && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   }

@@ -172,7 +172,7 @@ export class MemoryQueue implements QueuePort {
   async scheduleCron(
     options: CronScheduleOptions,
   ): Promise<Result<{ cronKey: string; scheduled: boolean }, DomainError>> {
-    if (!options.cronKey.trim() || !options.name.trim()) {
+    if (!(options.cronKey.trim() && options.name.trim())) {
       return err({
         type: "VALIDATION_ERROR",
         message: "cronKey and job name are required",
@@ -402,7 +402,7 @@ export class PgQueue implements QueuePort {
   async scheduleCron(
     options: CronScheduleOptions,
   ): Promise<Result<{ cronKey: string; scheduled: boolean }, DomainError>> {
-    if (!options.cronKey.trim() || !options.name.trim()) {
+    if (!(options.cronKey.trim() && options.name.trim())) {
       return err({
         type: "VALIDATION_ERROR",
         message: "cronKey and job name are required",
@@ -419,6 +419,63 @@ export class PgQueue implements QueuePort {
     });
     if (!enqRes.ok) return enqRes;
     return ok({ cronKey: options.cronKey, scheduled: true });
+  }
+
+  private async releaseMissingHandler(jobId: string): Promise<void> {
+    await dbTry(() =>
+      this.db.execute(sql`
+        UPDATE strut_jobs
+        SET status = 'pending',
+            attempts = GREATEST(attempts - 1, 0),
+            locked_at = NULL,
+            locked_by = NULL,
+            updated_at = NOW()
+        WHERE id = ${jobId}
+      `),
+    );
+  }
+
+  private async handleJobFailure(
+    job: JobRecord,
+    error: unknown,
+    now: Date,
+    summary: ProcessPendingResult,
+  ): Promise<Result<void, DomainError>> {
+    const message = error instanceof Error ? error.message : String(error);
+    if (job.attempts >= job.maxAttempts) {
+      const deadRes = await dbTry(() =>
+        this.db.execute(sql`
+          UPDATE strut_jobs
+          SET status = 'dead',
+              locked_at = NULL,
+              locked_by = NULL,
+              last_error = ${message},
+              updated_at = NOW()
+          WHERE id = ${job.id}
+        `),
+      );
+      if (!deadRes.ok) return deadRes;
+      summary.dead += 1;
+      return ok(undefined);
+    }
+    const nextRunAt = new Date(
+      now.getTime() + computeBackoffMs(job.attempts, this.baseBackoffMs),
+    );
+    const retryRes = await dbTry(() =>
+      this.db.execute(sql`
+        UPDATE strut_jobs
+        SET status = 'pending',
+            run_at = ${nextRunAt},
+            locked_at = NULL,
+            locked_by = NULL,
+            last_error = ${message},
+            updated_at = NOW()
+        WHERE id = ${job.id}
+      `),
+    );
+    if (!retryRes.ok) return retryRes;
+    summary.retried += 1;
+    return ok(undefined);
   }
 
   async processPending(
@@ -463,17 +520,7 @@ export class PgQueue implements QueuePort {
     for (const job of claimedRes.data) {
       const handler = this.handlers.get(job.name);
       if (!handler) {
-        await dbTry(() =>
-          this.db.execute(sql`
-            UPDATE strut_jobs
-            SET status = 'pending',
-                attempts = GREATEST(attempts - 1, 0),
-                locked_at = NULL,
-                locked_by = NULL,
-                updated_at = NOW()
-            WHERE id = ${job.id}
-          `),
-        );
+        await this.releaseMissingHandler(job.id);
         continue;
       }
 
@@ -494,40 +541,8 @@ export class PgQueue implements QueuePort {
         if (!doneRes.ok) return doneRes;
         summary.completed += 1;
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (job.attempts >= job.maxAttempts) {
-          const deadRes = await dbTry(() =>
-            this.db.execute(sql`
-              UPDATE strut_jobs
-              SET status = 'dead',
-                  locked_at = NULL,
-                  locked_by = NULL,
-                  last_error = ${message},
-                  updated_at = NOW()
-              WHERE id = ${job.id}
-            `),
-          );
-          if (!deadRes.ok) return deadRes;
-          summary.dead += 1;
-        } else {
-          const nextRunAt = new Date(
-            now.getTime() + computeBackoffMs(job.attempts, this.baseBackoffMs),
-          );
-          const retryRes = await dbTry(() =>
-            this.db.execute(sql`
-              UPDATE strut_jobs
-              SET status = 'pending',
-                  run_at = ${nextRunAt},
-                  locked_at = NULL,
-                  locked_by = NULL,
-                  last_error = ${message},
-                  updated_at = NOW()
-              WHERE id = ${job.id}
-            `),
-          );
-          if (!retryRes.ok) return retryRes;
-          summary.retried += 1;
-        }
+        const failRes = await this.handleJobFailure(job, error, now, summary);
+        if (!failRes.ok) return failRes;
       }
     }
 

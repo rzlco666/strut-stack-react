@@ -2,6 +2,12 @@ import { ArrowDown, ArrowUp, ChevronsExpandVertical } from "@gravity-ui/icons";
 import { flexRender, type HeaderGroup } from "@tanstack/react-table";
 import { cn } from "../foundation/cn";
 
+function SortIcon({ sorted }: { sorted: false | "asc" | "desc" }) {
+  if (sorted === "asc") return <ArrowUp className="h-3 w-3 text-accent" />;
+  if (sorted === "desc") return <ArrowDown className="h-3 w-3 text-accent" />;
+  return <ChevronsExpandVertical className="h-3 w-3 opacity-45" />;
+}
+
 export function DataTableHeader<TData>({
   headerGroups,
 }: {
@@ -36,13 +42,7 @@ export function DataTableHeader<TData>({
                       header.column.columnDef.header,
                       header.getContext(),
                     )}
-                    {sorted === "asc" ? (
-                      <ArrowUp className="h-3 w-3 text-accent" />
-                    ) : sorted === "desc" ? (
-                      <ArrowDown className="h-3 w-3 text-accent" />
-                    ) : (
-                      <ChevronsExpandVertical className="h-3 w-3 opacity-45" />
-                    )}
+                    <SortIcon sorted={sorted} />
                   </button>
                 ) : (
                   <div className="inline-flex items-center gap-1">

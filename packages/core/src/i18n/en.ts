@@ -48,7 +48,6 @@ export const en = {
   "error.LAST_SUPER_ADMIN_PROTECTED":
     "Cannot remove or suspend the last active super admin",
   "error.SYSTEM_ROLE_PROTECTED": "System role cannot be modified or deleted",
-  "error.RECORD_NOT_FOUND": "Record not found",
   "error.NOT_FOUND": "Resource not found",
   "error.CONFLICT": "Resource already exists",
   "error.VALIDATION_ERROR": "Validation failed",
@@ -190,9 +189,12 @@ export const en = {
   "landing.pillar3Title": "Generate a full-stack CRUD slice in one command",
   "landing.pillar3Body":
     "Run bun run gen:crud to scaffold 11 typed files across core, Drizzle PG, Hono API, tests, and React UI, wired automatically into 8 project markers.",
+  "landing.urlCardTitle": "Shareable query state",
+  "landing.urlCardBody":
+    "Reload, bookmark, or copy the link—filters, sorting, and page cursor stay intact.",
   "landing.componentsTitle": "Primitives built for dense product work",
   "landing.componentsBody":
-    "Every control shares one height ladder, one radius scale, and tactile elevation across light, dark, and five accents.",
+    "Every control shares one height ladder, one radius scale, and tactile elevation across light, dark, and 11 accents.",
   "overview.portfolioValue": "Portfolio value",
   "overview.velocity": "Velocity",
   "overview.statusMix": "By status",
@@ -278,6 +280,7 @@ export const en = {
   "settings.defaultSignupRole": "Default sign-up role",
   "nav.workspaces": "Workspaces",
   "nav.approvals": "Approvals",
+  "nav.analytics": "Analytics",
   "nav.webhooks": "Webhooks",
   "nav.section.operations": "Operations",
   "nav.section.platform": "Platform",
@@ -318,6 +321,8 @@ export const en = {
   "error.QUOTA_EXCEEDED": "Workspace resource quota exceeded.",
   "error.WORKSPACE_SUSPENDED":
     "This workspace is suspended. Switch workspaces or contact a platform admin.",
+  "error.MAINTENANCE_MODE":
+    "This workspace is in maintenance mode. Try again later or contact an administrator.",
   "error.TENANT_MISMATCH":
     "Active workspace changed in another tab. Context refreshed.",
   "error.NO_WORKSPACE_ACCESS":
@@ -327,6 +332,9 @@ export const en = {
   "workspaces.suspendedBannerTitle": "Workspace suspended",
   "workspaces.suspendedBannerDesc":
     "Mutations are locked while this workspace is suspended.",
+  "workspaces.maintenanceBannerTitle": "Maintenance mode",
+  "workspaces.maintenanceBannerDesc":
+    "Most workspace APIs are unavailable until an administrator turns maintenance off.",
   "workspaces.suspend": "Suspend workspace",
   "workspaces.activate": "Activate workspace",
   "workspaces.activeBadge": "Active",

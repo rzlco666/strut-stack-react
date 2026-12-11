@@ -77,32 +77,44 @@ export function extractTenantTablesFromSchema(schemaContent: string): string[] {
   return Array.from(tables);
 }
 
+const STRUT_SYSTEM_ROLE = "strut_system";
+
+function tenantIsolationPredicate(column: string): string {
+  return `"${column}" = nullif(current_setting('app.tenant_id', true), '')`;
+}
+
 export function buildRlsStatements(
   tables: readonly string[],
   roleName = "strut_app",
 ): string[] {
   assertSafeIdentifier(roleName, "role name");
+  assertSafeIdentifier(STRUT_SYSTEM_ROLE, "role name");
   const statements: string[] = [];
 
   for (const table of tables) {
     assertSafeIdentifier(table, "table name");
     const column = table === "app_settings" ? "id" : "workspace_id";
+    const predicate = tenantIsolationPredicate(column);
     statements.push(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;`);
     statements.push(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;`);
     statements.push(
       `DROP POLICY IF EXISTS "${table}_tenant_isolation" ON "${table}";`,
     );
     statements.push(
-      `CREATE POLICY "${table}_tenant_isolation" ON "${table}" AS PERMISSIVE FOR ALL TO public USING (coalesce(current_setting('app.bypass_rls', true), '') = 'on' OR "${column}" = nullif(current_setting('app.tenant_id', true), '')) WITH CHECK (coalesce(current_setting('app.bypass_rls', true), '') = 'on' OR "${column}" = nullif(current_setting('app.tenant_id', true), ''));`,
+      `CREATE POLICY "${table}_tenant_isolation" ON "${table}" AS PERMISSIVE FOR ALL TO public USING (${predicate}) WITH CHECK (${predicate});`,
     );
   }
 
   statements.push(
-    `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${roleName}') THEN CREATE ROLE "${roleName}" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; END IF; END $$;`,
+    `DO $$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${roleName}') THEN\n    CREATE ROLE "${roleName}" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;\n  END IF;\n  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${STRUT_SYSTEM_ROLE}') THEN\n    CREATE ROLE "${STRUT_SYSTEM_ROLE}" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS;\n  END IF;\n  EXECUTE format('GRANT %I TO %I', '${roleName}', current_user);\n  EXECUTE format('GRANT %I TO %I', '${STRUT_SYSTEM_ROLE}', current_user);\nEND\n$$;`,
   );
   statements.push(`GRANT USAGE ON SCHEMA public TO "${roleName}";`);
   statements.push(
     `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${roleName}";`,
+  );
+  statements.push(`GRANT USAGE ON SCHEMA public TO "${STRUT_SYSTEM_ROLE}";`);
+  statements.push(
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${STRUT_SYSTEM_ROLE}";`,
   );
 
   return statements;

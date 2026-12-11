@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialWithAtLeastOneField } from "./query-coercion";
 
 export const NAV_ICON_NAMES = [
   "house",
@@ -154,15 +155,21 @@ export const NavSectionConfigSchema = z.object({
 });
 export type NavSectionConfig = z.infer<typeof NavSectionConfigSchema>;
 
-export const WorkspaceNavConfigSchema = z.object({
+export const WorkspaceNavConfigFieldsSchema = z.object({
   version: z.literal(1).default(1),
   sections: z.array(NavSectionConfigSchema).max(20),
+});
+
+export const WorkspaceNavConfigSchema = WorkspaceNavConfigFieldsSchema.extend({
   updatedAt: z.string().optional(),
   updatedBy: z.string().optional(),
 });
 export type WorkspaceNavConfig = z.infer<typeof WorkspaceNavConfigSchema>;
 
-export const PersonalNavOverrideSchema = z.object({
+/** PUT /api/navigation/workspace — server sets `updatedAt` / `updatedBy`. */
+export const UpdateWorkspaceNavConfigSchema = WorkspaceNavConfigFieldsSchema;
+
+export const PersonalNavOverrideFieldsSchema = z.object({
   sectionOrder: z.array(navIdSchema).max(20).optional(),
   itemOrderBySection: z
     .record(navIdSchema, z.array(navIdSchema).max(40))
@@ -172,9 +179,19 @@ export const PersonalNavOverrideSchema = z.object({
   collapsedSectionIds: z.array(navIdSchema).max(20).optional(),
   collapsedFolderIds: z.array(navIdSchema).max(40).optional(),
   pinnedIds: z.array(navIdSchema).max(20).optional(),
-  updatedAt: z.string().optional(),
 });
+
+export const PersonalNavOverrideSchema = PersonalNavOverrideFieldsSchema.extend(
+  {
+    updatedAt: z.string().optional(),
+  },
+);
 export type PersonalNavOverride = z.infer<typeof PersonalNavOverrideSchema>;
+
+/** PUT /api/navigation/personal — client cannot set `updatedAt` or send noop bodies. */
+export const UpdatePersonalNavOverrideSchema = partialWithAtLeastOneField(
+  PersonalNavOverrideFieldsSchema,
+);
 
 export const NavigationBundleSchema = z.object({
   workspaceConfig: WorkspaceNavConfigSchema,

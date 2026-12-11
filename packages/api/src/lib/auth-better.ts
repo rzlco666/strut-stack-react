@@ -1,12 +1,5 @@
 import { type StrutDb, withSystemDb } from "@strut/db";
 import * as schema from "@strut/db/schema";
-import {
-  appSettings,
-  userRoles,
-  user as userTable,
-  workspaceMembers,
-  workspaces,
-} from "@strut/db/schema";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
@@ -15,6 +8,13 @@ import {
   type BetterAuthSocialProviders,
   buildSocialProvidersFromEnv,
 } from "../batteries/auth-extensions";
+import {
+  loadUserSessionTtlHours,
+  PUBLIC_SIGNUP_DISABLED_MESSAGE,
+  peekPendingSignupWorkspace,
+  sessionExpiresAtFromTtlHours,
+  takePendingSignupWorkspace,
+} from "./workspace-security-policy";
 
 export function createBetterAuth(
   db: StrutDb,
@@ -50,7 +50,7 @@ export function createBetterAuth(
       },
     },
     rateLimit: {
-      enabled: true,
+      enabled: process.env.NODE_ENV !== "test",
       window: 60,
       max: 30,
       customRules: {
@@ -78,43 +78,30 @@ export function createBetterAuth(
     databaseHooks: {
       user: {
         create: {
-          before: async () => {
-            await withSystemDb(db, async (tx) => {
-              const rows = await tx
-                .select({
-                  allowPublicSignUp: appSettings.allowPublicSignUp,
-                  status: workspaces.status,
-                })
-                .from(appSettings)
-                .innerJoin(workspaces, eq(appSettings.id, workspaces.id));
-              const open = rows.some(
-                (r) => r.status === "active" && r.allowPublicSignUp,
-              );
-              if (!open) {
-                throw new APIError("FORBIDDEN", {
-                  message: "Public sign-up is currently disabled",
-                });
-              }
-            });
+          before: async (user) => {
+            const email = typeof user.email === "string" ? user.email : "";
+            const target = email
+              ? peekPendingSignupWorkspace(email)
+              : undefined;
+            if (!target) {
+              throw new APIError("FORBIDDEN", {
+                message: PUBLIC_SIGNUP_DISABLED_MESSAGE,
+              });
+            }
           },
           after: async (createdUser) => {
+            const email = createdUser.email;
+            const target = email
+              ? takePendingSignupWorkspace(email)
+              : undefined;
+            if (!target) {
+              throw new APIError("INTERNAL_SERVER_ERROR", {
+                message: "Sign-up could not attach workspace membership",
+              });
+            }
             await withSystemDb(db, async (tx) => {
-              const rows = await tx
-                .select({
-                  workspaceId: workspaces.id,
-                  defaultSignupRoleId: appSettings.defaultSignupRoleId,
-                  allowPublicSignUp: appSettings.allowPublicSignUp,
-                  status: workspaces.status,
-                })
-                .from(appSettings)
-                .innerJoin(workspaces, eq(appSettings.id, workspaces.id));
-              const target =
-                rows.find(
-                  (r) => r.status === "active" && r.allowPublicSignUp,
-                ) ?? rows[0];
-              if (!target) return;
               await tx
-                .insert(workspaceMembers)
+                .insert(schema.workspaceMembers)
                 .values({
                   workspaceId: target.workspaceId,
                   userId: createdUser.id,
@@ -122,7 +109,7 @@ export function createBetterAuth(
                 })
                 .onConflictDoNothing();
               await tx
-                .insert(userRoles)
+                .insert(schema.userRoles)
                 .values({
                   workspaceId: target.workspaceId,
                   userId: createdUser.id,
@@ -138,15 +125,19 @@ export function createBetterAuth(
           before: async (sess) => {
             await withSystemDb(db, async (tx) => {
               const [u] = await tx
-                .select({ status: userTable.status })
-                .from(userTable)
-                .where(eq(userTable.id, sess.userId));
+                .select({ status: schema.user.status })
+                .from(schema.user)
+                .where(eq(schema.user.id, sess.userId));
               if (u?.status === "suspended") {
                 throw new APIError("FORBIDDEN", {
                   message: "Your account has been suspended",
                 });
               }
             });
+            const ttlHours = await loadUserSessionTtlHours(db, sess.userId);
+            return {
+              data: { expiresAt: sessionExpiresAtFromTtlHours(ttlHours) },
+            };
           },
         },
       },

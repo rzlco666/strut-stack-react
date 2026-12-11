@@ -136,6 +136,7 @@ export const userRoles = pgTable(
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.userId, t.roleId] }),
     index("user_roles_role_idx").on(t.workspaceId, t.roleId),
+    index("user_roles_user_idx").on(t.userId, t.workspaceId),
     tenantRlsPolicy("user_roles", t.workspaceId),
   ],
 ).enableRLS();

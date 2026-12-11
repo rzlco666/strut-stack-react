@@ -1,4 +1,5 @@
-import { DitherBackground, StatusIsland } from "@strut/ui-web";
+import { DitherBackground } from "@strut/ui-web/showcase";
+import { StatusIsland } from "@strut/ui-web/status-island";
 import { useT } from "../../lib/preferences";
 
 export function LoginShowcasePanel() {

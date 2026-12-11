@@ -16,7 +16,6 @@ export function renderWebPage(spec: CrudSpec): string {
     "Button",
     "Checkbox",
     "DataTable",
-    "Dialog",
     "useToast",
   ].join(", ");
   const coreImports = [
@@ -43,6 +42,7 @@ export function renderWebPage(spec: CrudSpec): string {
 
   return `import { ${coreImports} } from "@strut/core";
 import { ${uiImports} } from "@strut/ui-web";
+import { Dialog } from "@strut/ui-web/overlays";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Pencil, Plus, TrashBin } from "@gravity-ui/icons";

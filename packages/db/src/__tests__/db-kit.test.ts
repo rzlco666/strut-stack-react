@@ -14,6 +14,19 @@ import {
   TENANT_SCOPED_TABLE_COLS,
   TENANT_SCOPED_TABLES,
 } from "../index";
+import { seedLoginFor } from "../seed-data";
+
+describe("seed demo logins", () => {
+  test("seedLoginFor resolves canonical demo credentials by alias", () => {
+    expect(seedLoginFor("novaManager")).toEqual({
+      email: "nova.manager@strut.dev",
+      password: "Member123!",
+    });
+    expect(seedLoginFor("platformAdmin").email).toBe(
+      "platform.admin@strut.dev",
+    );
+  });
+});
 
 describe("db-kit: RLS runner", () => {
   test("applyRlsPolicies dryRun generates deterministic SQL without DB connection", async () => {
@@ -24,8 +37,8 @@ describe("db-kit: RLS runner", () => {
     });
 
     expect(result.applied).toBe(false);
-    // 3 unique tables * 4 statements + 3 role/grant statements = 15
-    expect(result.statements).toHaveLength(15);
+    // 3 unique tables * 4 statements + 5 role/grant statements = 17
+    expect(result.statements).toHaveLength(17);
     expect(result.statements[0]).toBe(
       'ALTER TABLE "records" ENABLE ROW LEVEL SECURITY',
     );
@@ -40,6 +53,7 @@ describe("db-kit: RLS runner", () => {
     expect(result.statements[7]).toContain('"id" = nullif');
     // custom role name applied
     expect(result.statements[12]).toContain("rolname = 'custom_app_role'");
+    expect(result.statements[12]).toContain("strut_system");
     expect(result.statements[13]).toBe(
       'GRANT USAGE ON SCHEMA public TO "custom_app_role"',
     );
@@ -88,7 +102,7 @@ describe("db-kit: RLS runner", () => {
   test("buildRlsStatements works with CORE_TENANT_TABLES composition", () => {
     const composed = [...CORE_TENANT_TABLES, "invoices"];
     const statements = buildRlsStatements(composed);
-    expect(statements.length).toBe(composed.length * 4 + 3);
+    expect(statements.length).toBe(composed.length * 4 + 5);
     expect(
       statements.some((s) =>
         s.includes('ALTER TABLE "invoices" ENABLE ROW LEVEL SECURITY'),

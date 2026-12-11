@@ -70,6 +70,38 @@ export type SidebarWidth = (typeof SIDEBAR_WIDTHS)[number];
 export const LOCALES = ["en", "id"] as const;
 export type Locale = (typeof LOCALES)[number];
 
+function isMemberOf<const T extends readonly string[]>(
+  allowed: T,
+  value: unknown,
+): value is T[number] {
+  return (
+    typeof value === "string" && (allowed as readonly string[]).includes(value)
+  );
+}
+
+export const isThemeMode = (v: unknown): v is ThemeMode =>
+  isMemberOf(THEMES, v);
+export const isThemePreset = (v: unknown): v is ThemePreset =>
+  isMemberOf(THEME_PRESETS, v);
+export const isGlassIntensity = (v: unknown): v is GlassIntensity =>
+  isMemberOf(GLASS_MODES, v);
+export const isAccentName = (v: unknown): v is AccentName =>
+  isMemberOf(ACCENTS, v);
+export const isRadiusScale = (v: unknown): v is RadiusScale =>
+  isMemberOf(RADIUS_SCALES, v);
+export const isDensityScale = (v: unknown): v is DensityScale =>
+  isMemberOf(DENSITY_SCALES, v);
+export const isFontPairing = (v: unknown): v is FontPairing =>
+  isMemberOf(FONT_PAIRINGS, v);
+export const isSidebarVariant = (v: unknown): v is SidebarVariant =>
+  isMemberOf(SIDEBAR_VARIANTS, v);
+export const isSidebarSide = (v: unknown): v is SidebarSide =>
+  isMemberOf(SIDEBAR_SIDES, v);
+export const isSidebarCollapsible = (v: unknown): v is SidebarCollapsible =>
+  isMemberOf(SIDEBAR_COLLAPSIBLES, v);
+export const isSidebarWidth = (v: unknown): v is SidebarWidth =>
+  isMemberOf(SIDEBAR_WIDTHS, v);
+
 export type AccentGroup = "vivid" | "editorial" | "pastel";
 
 export const accentPalettes: Record<

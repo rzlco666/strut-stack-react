@@ -89,6 +89,30 @@ try {
     result: { content: { text: string }[] };
   };
   assert.ok(btnRes.result.content[0]?.text.includes("export function Button"));
+  assert.ok(btnRes.result.content[0]?.text.includes("@strut/ui-web"));
+
+  send({
+    jsonrpc: "2.0",
+    id: 54,
+    method: "tools/call",
+    params: { name: "get_design_guidelines", arguments: {} },
+  });
+  const guideRes = (await readLineJson()) as {
+    result: { content: { text: string }[] };
+  };
+  assert.ok(guideRes.result.content[0]?.text.includes("createStrutApp"));
+  assert.ok(guideRes.result.content[0]?.text.includes("agentsMd"));
+
+  send({
+    jsonrpc: "2.0",
+    id: 55,
+    method: "tools/call",
+    params: { name: "get_ui_code", arguments: { componentName: "DataTable" } },
+  });
+  const dtRes = (await readLineJson()) as {
+    result: { content: { text: string }[] };
+  };
+  assert.ok(dtRes.result.content[0]?.text.includes("@strut/ui-web/data-table"));
 
   send({
     jsonrpc: "2.0",

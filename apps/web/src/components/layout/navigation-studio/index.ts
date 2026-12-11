@@ -1,3 +1,4 @@
+export { LazyNavigationStudio } from "./LazyNavigationStudio";
 export {
   NavigationStudio,
   type NavigationStudioProps,

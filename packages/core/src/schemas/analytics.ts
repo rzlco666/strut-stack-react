@@ -2,6 +2,10 @@ import { z } from "zod";
 
 export const AnalyticsRangeSchema = z.enum(["7d", "30d", "90d", "all"]);
 
+export const AnalyticsOverviewQuerySchema = z.object({
+  range: AnalyticsRangeSchema.default("30d"),
+});
+
 export const OverviewAnalyticsSchema = z.object({
   range: AnalyticsRangeSchema,
   workspaceId: z.string(),

@@ -54,6 +54,58 @@ export function validateSlug(raw: string): string {
   return slug;
 }
 
+function parseFieldPart(part: string, seen: Set<string>): FieldSpec {
+  const colonIdx = part.indexOf(":");
+  if (colonIdx <= 0) {
+    throw new Error(`Invalid field "${part}". Expected name:type.`);
+  }
+  const name = part.slice(0, colonIdx).trim();
+  const rawType = part.slice(colonIdx + 1).trim();
+  if (!FIELD_RE.test(name)) {
+    throw new Error(
+      `Invalid field name "${name}". Must match /^[a-z][a-zA-Z0-9]{0,30}$/.`,
+    );
+  }
+  if (RESERVED_FIELDS.has(name)) {
+    throw new Error(`Field name "${name}" is reserved.`);
+  }
+  if (seen.has(name)) {
+    throw new Error(`Duplicate field "${name}".`);
+  }
+  seen.add(name);
+
+  const enumMatch = /^enum\(([^)]+)\)$/.exec(rawType);
+  if (enumMatch) {
+    const vals = Array.from(
+      new Set(
+        (enumMatch[1] ?? "")
+          .split("|")
+          .map((v) => v.trim())
+          .filter(Boolean),
+      ),
+    );
+    if (vals.length < 2 || vals.some((v) => !ENUM_VAL_RE.test(v))) {
+      throw new Error(
+        `Invalid enum "${rawType}" on "${name}". Need >=2 values matching /^[a-z][a-z0-9_-]{0,30}$/.`,
+      );
+    }
+    return { name, type: "enum", enumValues: vals };
+  }
+
+  if (
+    rawType === "string" ||
+    rawType === "number" ||
+    rawType === "money" ||
+    rawType === "boolean" ||
+    rawType === "date"
+  ) {
+    return { name, type: rawType };
+  }
+  throw new Error(
+    `Unsupported type "${rawType}" on "${name}". Use string|number|money|boolean|date|enum(a|b).`,
+  );
+}
+
 export function parseFieldsString(raw: string): FieldSpec[] {
   const parts = raw
     .split(",")
@@ -63,57 +115,7 @@ export function parseFieldsString(raw: string): FieldSpec[] {
     throw new Error("At least one field is required (e.g. title:string).");
   }
   const seen = new Set<string>();
-  return parts.map((part) => {
-    const colonIdx = part.indexOf(":");
-    if (colonIdx <= 0) {
-      throw new Error(`Invalid field "${part}". Expected name:type.`);
-    }
-    const name = part.slice(0, colonIdx).trim();
-    const rawType = part.slice(colonIdx + 1).trim();
-    if (!FIELD_RE.test(name)) {
-      throw new Error(
-        `Invalid field name "${name}". Must match /^[a-z][a-zA-Z0-9]{0,30}$/.`,
-      );
-    }
-    if (RESERVED_FIELDS.has(name)) {
-      throw new Error(`Field name "${name}" is reserved.`);
-    }
-    if (seen.has(name)) {
-      throw new Error(`Duplicate field "${name}".`);
-    }
-    seen.add(name);
-
-    const enumMatch = /^enum\(([^)]+)\)$/.exec(rawType);
-    if (enumMatch) {
-      const vals = Array.from(
-        new Set(
-          (enumMatch[1] ?? "")
-            .split("|")
-            .map((v) => v.trim())
-            .filter(Boolean),
-        ),
-      );
-      if (vals.length < 2 || vals.some((v) => !ENUM_VAL_RE.test(v))) {
-        throw new Error(
-          `Invalid enum "${rawType}" on "${name}". Need >=2 values matching /^[a-z][a-z0-9_-]{0,30}$/.`,
-        );
-      }
-      return { name, type: "enum", enumValues: vals };
-    }
-
-    if (
-      rawType === "string" ||
-      rawType === "number" ||
-      rawType === "money" ||
-      rawType === "boolean" ||
-      rawType === "date"
-    ) {
-      return { name, type: rawType };
-    }
-    throw new Error(
-      `Unsupported type "${rawType}" on "${name}". Use string|number|money|boolean|date|enum(a|b).`,
-    );
-  });
+  return parts.map((part) => parseFieldPart(part, seen));
 }
 
 export function parseSpecJson(raw: string): CrudSpec {

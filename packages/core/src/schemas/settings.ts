@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { scopedIdSchema, withAtLeastOneField } from "./query-coercion";
 
 export const AppSettingsSchema = z.object({
   appName: z.string(),
@@ -24,13 +25,13 @@ export const PublicAppSettingsSchema = AppSettingsSchema.pick({
 });
 export type PublicAppSettings = z.infer<typeof PublicAppSettingsSchema>;
 
-export const UpdateAppSettingsInputSchema = z.object({
+export const UpdateAppSettingsInputSchema = withAtLeastOneField({
   appName: z.string().trim().min(2).max(80).optional(),
   tagline: z.string().trim().min(2).max(160).optional(),
   supportEmail: z.email().optional(),
   glassIntensity: z.enum(["subtle", "liquid", "spatial"]).optional(),
   allowPublicSignUp: z.boolean().optional(),
-  defaultSignupRoleId: z.string().min(1).optional(),
+  defaultSignupRoleId: scopedIdSchema.optional(),
   minPasswordLength: z.number().int().min(6).max(32).optional(),
   sessionTtlHours: z.number().int().min(1).max(720).optional(),
   maintenanceMode: z.boolean().optional(),
@@ -54,7 +55,7 @@ export type ApiKeyDto = z.infer<typeof ApiKeyDtoSchema>;
 
 export const CreateApiKeyInputSchema = z.object({
   name: z.string().trim().min(2).max(60),
-  scopes: z.array(z.string()).min(1).max(10),
+  scopes: z.array(scopedIdSchema).min(1).max(10),
 });
 export type CreateApiKeyInput = z.infer<typeof CreateApiKeyInputSchema>;
 

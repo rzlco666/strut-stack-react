@@ -14,7 +14,8 @@ import {
   user as userTable,
 } from "@strut/db/schema";
 import { and, desc, eq, gt, ne } from "drizzle-orm";
-import { type DomainError, dbTry } from "../../../lib/domain-error";
+import type { DomainError } from "../../../lib/domain-error";
+import { systemDbRead } from "../../../lib/tenant-write";
 import type { ProfileRepository } from "../domain/profile.port";
 
 const DEFAULT_PREFS: NotificationPrefs = {
@@ -27,22 +28,19 @@ const DEFAULT_PREFS: NotificationPrefs = {
 export class DrizzleProfileRepository implements ProfileRepository {
   constructor(private readonly db: StrutDb) {}
 
-  async updateName(
+  async updateProfile(
     userId: string,
-    name: string,
-    extra?: Pick<UpdateProfileInput, "department" | "jobTitle">,
+    body: UpdateProfileInput,
   ): Promise<Result<{ id: string; name: string; email: string }, DomainError>> {
-    const res = await dbTry(async () => {
-      const [u] = await this.db
+    const res = await systemDbRead(this.db, async (tx) => {
+      const [u] = await tx
         .update(userTable)
         .set({
-          name,
-          ...(extra?.department !== undefined
-            ? { department: extra.department }
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          ...(body.department !== undefined
+            ? { department: body.department }
             : {}),
-          ...(extra?.jobTitle !== undefined
-            ? { jobTitle: extra.jobTitle }
-            : {}),
+          ...(body.jobTitle !== undefined ? { jobTitle: body.jobTitle } : {}),
           updatedAt: new Date(),
         })
         .where(eq(userTable.id, userId))
@@ -66,8 +64,8 @@ export class DrizzleProfileRepository implements ProfileRepository {
     next: string,
     currentSessionId?: string,
   ): Promise<Result<void, DomainError>> {
-    const accRes = await dbTry(async () => {
-      const [acc] = await this.db
+    const accRes = await systemDbRead(this.db, async (tx) => {
+      const [acc] = await tx
         .select({ id: account.id, password: account.password })
         .from(account)
         .where(
@@ -77,7 +75,9 @@ export class DrizzleProfileRepository implements ProfileRepository {
     });
     if (!accRes.ok) return accRes;
     const acc = accRes.data;
-    if (!acc?.password || !(await Bun.password.verify(current, acc.password))) {
+    if (
+      !(acc?.password && (await Bun.password.verify(current, acc.password)))
+    ) {
       return err({
         type: "UNAUTHORIZED",
         message: "Current password is incorrect",
@@ -87,8 +87,8 @@ export class DrizzleProfileRepository implements ProfileRepository {
       algorithm: "bcrypt",
       cost: 10,
     });
-    const updRes = await dbTry(async () => {
-      await this.db
+    const updRes = await systemDbRead(this.db, async (tx) => {
+      await tx
         .update(account)
         .set({ password: hash, updatedAt: new Date() })
         .where(eq(account.id, acc.id));
@@ -101,8 +101,8 @@ export class DrizzleProfileRepository implements ProfileRepository {
   }
 
   async listSessions(userId: string, currentSessionId: string) {
-    return dbTry(async () => {
-      const rows = await this.db
+    return systemDbRead(this.db, async (tx) => {
+      const rows = await tx
         .select({
           id: session.id,
           ipAddress: session.ipAddress,
@@ -128,16 +128,16 @@ export class DrizzleProfileRepository implements ProfileRepository {
   }
 
   async revokeSession(userId: string, sessionId: string) {
-    return dbTry(async () => {
-      await this.db
+    return systemDbRead(this.db, async (tx) => {
+      await tx
         .delete(session)
         .where(and(eq(session.id, sessionId), eq(session.userId, userId)));
     });
   }
 
   async revokeOtherSessions(userId: string, currentSessionId: string) {
-    return dbTry(async () => {
-      await this.db
+    return systemDbRead(this.db, async (tx) => {
+      await tx
         .delete(session)
         .where(
           and(eq(session.userId, userId), ne(session.id, currentSessionId)),
@@ -146,8 +146,8 @@ export class DrizzleProfileRepository implements ProfileRepository {
   }
 
   async getNotificationPrefs(userId: string) {
-    return dbTry(async () => {
-      const [row] = await this.db
+    return systemDbRead(this.db, async (tx) => {
+      const [row] = await tx
         .select()
         .from(notificationPrefs)
         .where(eq(notificationPrefs.userId, userId));
@@ -174,8 +174,8 @@ export class DrizzleProfileRepository implements ProfileRepository {
       roleChanges: input.roleChanges ?? curRes.data.roleChanges,
       systemDigest: input.systemDigest ?? curRes.data.systemDigest,
     };
-    return dbTry(async () => {
-      await this.db
+    return systemDbRead(this.db, async (tx) => {
+      await tx
         .insert(notificationPrefs)
         .values({ userId, ...next })
         .onConflictDoUpdate({

@@ -27,14 +27,7 @@ export function Breadcrumb({ items, className }: BreadcrumbProps) {
         return (
           <Fragment key={item.label}>
             {idx > 0 ? (
-              <ChevronRight
-                className={cn(
-                  "h-3.5 w-3.5 shrink-0 text-text-muted",
-                  items.length > 1 && !item.current
-                    ? "hidden sm:block"
-                    : "hidden sm:block",
-                )}
-              />
+              <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-text-muted sm:block" />
             ) : null}
             {item.onClick && !item.current ? (
               <button

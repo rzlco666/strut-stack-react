@@ -22,6 +22,17 @@ export interface WorkspaceBuilderPaneProps {
   }) => void;
 }
 
+function WorkspaceItemBadge({ item }: { item: NavNode }) {
+  if (item.kind === "folder" || !item.badge) return null;
+  return (
+    <Badge
+      tone={item.badge.tone === "danger" ? "destructive" : item.badge.tone}
+    >
+      {item.badge.text}
+    </Badge>
+  );
+}
+
 export function WorkspaceBuilderPane({
   draftWs,
   catalogById,
@@ -170,17 +181,7 @@ export function WorkspaceBuilderPane({
                       <span className="truncate text-text-primary">
                         {nodeLabel(item)}
                       </span>
-                      {item.kind !== "folder" && item.badge ? (
-                        <Badge
-                          tone={
-                            item.badge.tone === "danger"
-                              ? "destructive"
-                              : item.badge.tone
-                          }
-                        >
-                          {item.badge.text}
-                        </Badge>
-                      ) : null}
+                      <WorkspaceItemBadge item={item} />
                     </span>
                     <div className="flex shrink-0 items-center gap-0.5 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
                       <Button

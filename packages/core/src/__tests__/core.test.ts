@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { resolveErrorMessage, StrutHttpError } from "../hooks/fetch-client";
 import {
+  buildTenantSystemRoles,
   createPreferencesStore,
   createTranslator,
   en,
@@ -10,9 +12,56 @@ import {
   PREFERENCE_KEYS,
   RecordsQuerySchema,
   resolveEffectivePermissions,
+  TENANT_ROLE_TEMPLATES,
 } from "../index";
+import { RecordsQuerySchema as RecordsQuerySchemaSubpath } from "../schemas/index";
+import {
+  UpdatePersonalNavOverrideSchema,
+  UpdateWorkspaceNavConfigSchema,
+} from "../schemas/navigation";
+import { REFERENCE_NAV_SPECS } from "../schemas/reference-nav";
 
 describe("@strut/core", () => {
+  test("resolveErrorMessage uses API message for NOT_FOUND", () => {
+    const t = (key: keyof typeof en) => en[key];
+    expect(
+      resolveErrorMessage(
+        new StrutHttpError(404, "NOT_FOUND", "Record not found"),
+        t,
+      ),
+    ).toBe("Record not found");
+  });
+
+  test("schemas subpath matches root export", () => {
+    expect(RecordsQuerySchemaSubpath).toBe(RecordsQuerySchema);
+  });
+
+  test("UpdateWorkspaceNavConfigSchema is fields-only (no client metadata)", () => {
+    const parsed = UpdateWorkspaceNavConfigSchema.safeParse({
+      version: 1,
+      sections: [],
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      updatedBy: "usr_evil",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data).toEqual({ version: 1, sections: [] });
+    }
+  });
+
+  test("UpdatePersonalNavOverrideSchema rejects noop PUT body", () => {
+    expect(UpdatePersonalNavOverrideSchema.safeParse({}).success).toBe(false);
+    expect(
+      UpdatePersonalNavOverrideSchema.safeParse({
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }).success,
+    ).toBe(false);
+    expect(
+      UpdatePersonalNavOverrideSchema.safeParse({ pinnedIds: ["nav_home"] })
+        .success,
+    ).toBe(true);
+  });
+
   test("100% i18n key parity between en and id", () => {
     const enKeys = Object.keys(en).sort();
     const idKeys = Object.keys(id).sort();
@@ -43,22 +92,40 @@ describe("@strut/core", () => {
 
   test("RecordsQuerySchema falls back cleanly on invalid values", () => {
     const parsed = RecordsQuerySchema.parse({
-      page: "-5",
-      pageSize: "999",
       sort: "evil.drop,title.asc",
       status: "active,unknown",
-      dateFrom: "not-a-date",
     });
     expect(parsed.page).toBe(1);
     expect(parsed.pageSize).toBe(15);
+    expect(RecordsQuerySchema.safeParse({ pageSize: "999" }).success).toBe(
+      false,
+    );
+    expect(RecordsQuerySchema.safeParse({ status: "bogus" }).success).toBe(
+      false,
+    );
+    expect(RecordsQuerySchema.safeParse({ sort: "evil.drop" }).success).toBe(
+      false,
+    );
     expect(parsed.sort).toEqual(["title.asc"]);
     expect(parsed.status).toEqual(["active"]);
-    expect(parsed.dateFrom).toBeUndefined();
+    expect(RecordsQuerySchema.safeParse({ page: "-5" }).success).toBe(false);
+    expect(RecordsQuerySchema.safeParse({ page: "abc" }).success).toBe(false);
+    expect(
+      RecordsQuerySchema.safeParse({ dateFrom: "not-a-date" }).success,
+    ).toBe(false);
+    expect(RecordsQuerySchema.safeParse({ dateTo: "2026-02-30" }).success).toBe(
+      false,
+    );
 
     const arrSort = RecordsQuerySchema.parse({
       sort: ["code.asc", "title.desc"],
     });
     expect(arrSort.sort).toEqual(["code.asc", "title.desc"]);
+
+    expect(
+      "workspaceId" in
+        RecordsQuerySchema.parse({ workspaceId: "ws_nova", page: "1" }),
+    ).toBe(false);
   });
 
   test("createPreferencesStore uses injected storage adapter", () => {
@@ -98,8 +165,72 @@ describe("@strut/core", () => {
       tId("notifications.bulkComplete", { action: "delete", count: 1 }),
     ).toBe("Aksi massal delete selesai (1 rekaman)");
     expect(isTranslationKey("notifications.unknown")).toBe(false);
+    expect(isTranslationKey("toString")).toBe(false);
     expect(
       Reflect.apply(tEn, undefined, ["notifications.unknown", { count: 1 }]),
     ).toBe("notifications.unknown");
+  });
+
+  test("reference nav specs stay tenant-dashboard aligned", () => {
+    const keys = new Set(REFERENCE_NAV_SPECS.map((spec) => spec.key));
+    expect(keys.size).toBe(REFERENCE_NAV_SPECS.length);
+    for (const spec of REFERENCE_NAV_SPECS) {
+      if (spec.dashboardPath) {
+        expect(spec.dashboardPath.startsWith("/dashboard")).toBe(true);
+      }
+      if (spec.adminPath) {
+        expect(spec.adminPath.startsWith("/admin")).toBe(true);
+      }
+      if (spec.webOnly && spec.adminOnly) {
+        throw new Error(`invalid nav spec: ${spec.key}`);
+      }
+    }
+    expect(REFERENCE_NAV_SPECS.some((spec) => spec.key === "records")).toBe(
+      true,
+    );
+    expect(
+      REFERENCE_NAV_SPECS.some(
+        (spec) => spec.key === "analytics" && spec.adminOnly,
+      ),
+    ).toBe(true);
+  });
+
+  test("tenant system role templates match expected permission sets", () => {
+    const manager = TENANT_ROLE_TEMPLATES.find((t) => t.slug === "manager");
+    const member = TENANT_ROLE_TEMPLATES.find((t) => t.slug === "member");
+    expect(manager?.permissions).toEqual([
+      "records:read",
+      "records:create",
+      "records:update",
+      "records:delete",
+      "users:read",
+      "groups:read",
+      "audit:read",
+      "settings:read",
+      "notifications:read",
+      "notifications:manage",
+      "profile:manage",
+      "workspaces:read",
+      "approvals:read",
+      "approvals:create",
+      "approvals:decide",
+      "webhooks:read",
+    ]);
+    expect(member?.permissions).toEqual([
+      "records:read",
+      "records:create",
+      "records:update",
+      "notifications:read",
+      "notifications:manage",
+      "profile:manage",
+      "workspaces:read",
+      "approvals:read",
+      "approvals:create",
+    ]);
+    expect(buildTenantSystemRoles("ws_demo").map((r) => r.id)).toEqual([
+      "role_demo_tenant_admin",
+      "role_demo_manager",
+      "role_demo_member",
+    ]);
   });
 });

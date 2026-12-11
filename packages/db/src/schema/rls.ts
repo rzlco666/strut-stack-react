@@ -1,14 +1,19 @@
 import { sql } from "drizzle-orm";
 import { type AnyPgColumn, pgPolicy } from "drizzle-orm/pg-core";
 
+export const STRUT_TENANT_ROLE = "strut_app";
+export const STRUT_SYSTEM_ROLE = "strut_system";
+
+export function tenantRlsPolicySql(column: string): string {
+  return `"${column}" = nullif(current_setting('app.tenant_id', true), '')`;
+}
+
 export function tenantRlsPolicy(
   tableName: string,
   workspaceIdCol: AnyPgColumn,
 ) {
   const col = workspaceIdCol.name;
-  const predicate = sql.raw(
-    `coalesce(current_setting('app.bypass_rls', true), '') = 'on' OR "${col}" = nullif(current_setting('app.tenant_id', true), '')`,
-  );
+  const predicate = sql.raw(tenantRlsPolicySql(col));
   return pgPolicy(`${tableName}_tenant_isolation`, {
     as: "permissive",
     for: "all",

@@ -1,24 +1,12 @@
-import {
-  Bell,
-  CircleCheck,
-  Database,
-  FileText,
-  Folder,
-  Gear,
-  House,
-  Layers,
-  Palette,
-  Person,
-  Persons,
-  PlugConnection,
-  Shield,
-} from "@gravity-ui/icons";
 import type { TranslationKey } from "@strut/core";
+import { DASHBOARD_SECTION_ORDER, REFERENCE_NAV_SPECS } from "@strut/core";
+import type { NavIconComponent } from "./nav-icons";
+import { NAV_ICON_MAP } from "./nav-icons";
 
 export interface NavItem {
   to: string;
   labelKey: TranslationKey;
-  icon: typeof House;
+  icon: NavIconComponent;
   permission?: string;
 }
 
@@ -27,93 +15,43 @@ export interface NavSection {
   items: NavItem[];
 }
 
-export const NAV_SECTIONS: NavSection[] = [
-  {
-    titleKey: "nav.section.operations",
-    items: [
-      { to: "/dashboard", labelKey: "nav.overview", icon: House },
-      {
-        to: "/dashboard/data",
-        labelKey: "nav.records",
-        icon: Database,
-        permission: "records:read",
-      },
-      {
-        to: "/dashboard/approvals",
-        labelKey: "nav.approvals",
-        icon: CircleCheck,
-        permission: "approvals:read",
-      },
-      {
-        to: "/dashboard/notifications",
-        labelKey: "nav.notifications",
-        icon: Bell,
-        permission: "notifications:read",
-      },
-      // @strut:gen:web-nav
-    ],
-  },
-  {
-    titleKey: "nav.section.platform",
-    items: [
-      {
-        to: "/dashboard/workspaces",
-        labelKey: "nav.workspaces",
-        icon: Layers,
-        permission: "workspaces:read",
-      },
-      {
-        to: "/dashboard/webhooks",
-        labelKey: "nav.webhooks",
-        icon: PlugConnection,
-        permission: "webhooks:read",
-      },
-    ],
-  },
-  {
-    titleKey: "nav.section.governance",
-    items: [
-      {
-        to: "/dashboard/users",
-        labelKey: "nav.users",
-        icon: Persons,
-        permission: "users:read",
-      },
-      {
-        to: "/dashboard/groups",
-        labelKey: "nav.groups",
-        icon: Folder,
-        permission: "groups:read",
-      },
-      {
-        to: "/dashboard/rbac",
-        labelKey: "nav.rbac",
-        icon: Shield,
-        permission: "rbac:read",
-      },
-      {
-        to: "/dashboard/audit",
-        labelKey: "nav.audit",
-        icon: FileText,
-        permission: "audit:read",
-      },
-      {
-        to: "/dashboard/settings",
-        labelKey: "nav.settings",
-        icon: Gear,
-        permission: "settings:read",
-      },
-    ],
-  },
-  {
-    titleKey: "nav.section.system",
-    items: [
-      { to: "/dashboard/profile", labelKey: "nav.profile", icon: Person },
-      {
-        to: "/dashboard/design-system",
-        labelKey: "nav.designSystem",
-        icon: Palette,
-      },
-    ],
-  },
-];
+function specToNavItem(
+  spec: (typeof REFERENCE_NAV_SPECS)[number],
+): NavItem | null {
+  if (spec.adminOnly || spec.dashboardPath === undefined) {
+    return null;
+  }
+  return {
+    to: spec.dashboardPath,
+    labelKey: spec.labelKey,
+    icon: NAV_ICON_MAP[spec.icon],
+    ...(spec.permission !== undefined ? { permission: spec.permission } : {}),
+  };
+}
+
+function itemsForSection(sectionKey: TranslationKey): NavItem[] {
+  const items: NavItem[] = [];
+  for (const spec of REFERENCE_NAV_SPECS) {
+    if (spec.adminOnly || spec.dashboardSectionKey !== sectionKey) {
+      continue;
+    }
+    const item = specToNavItem(spec);
+    if (item) {
+      items.push(item);
+    }
+  }
+  return items;
+}
+
+export const NAV_SECTIONS: NavSection[] = DASHBOARD_SECTION_ORDER.map(
+  (titleKey) => ({
+    titleKey,
+    items:
+      titleKey === "nav.section.operations"
+        ? [
+            ...itemsForSection(titleKey),
+            // @strut:gen:web-nav
+          ]
+        : itemsForSection(titleKey),
+  }),
+).filter((section) => section.items.length > 0);

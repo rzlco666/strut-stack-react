@@ -151,29 +151,20 @@ export type HealthProbe = () => Promise<boolean>;
 export function createHealthHandler(dbProbe?: HealthProbe) {
   const startedAt = Date.now();
   return async (c: Context) => {
-    const uptimeSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
-    const timestamp = new Date().toISOString();
+    const meta = {
+      uptimeSec: Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
+      timestamp: new Date().toISOString(),
+    };
     if (!dbProbe) {
       return c.json(
-        {
-          status: "ok" as const,
-          db: "memory" as const,
-          uptimeSec,
-          timestamp,
-        },
+        { status: "ok" as const, db: "none" as const, ...meta },
         200,
       );
     }
     try {
-      const okProbe = await dbProbe();
-      if (okProbe) {
+      if (await dbProbe()) {
         return c.json(
-          {
-            status: "ok" as const,
-            db: "ok" as const,
-            uptimeSec,
-            timestamp,
-          },
+          { status: "ok" as const, db: "ok" as const, ...meta },
           200,
         );
       }
@@ -181,12 +172,7 @@ export function createHealthHandler(dbProbe?: HealthProbe) {
       // Probe failure maps cleanly to 503 degraded below.
     }
     return c.json(
-      {
-        status: "degraded" as const,
-        db: "error" as const,
-        uptimeSec,
-        timestamp,
-      },
+      { status: "degraded" as const, db: "error" as const, ...meta },
       503,
     );
   };

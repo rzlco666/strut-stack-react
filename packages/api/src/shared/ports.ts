@@ -4,7 +4,7 @@ import type {
   Result,
   WorkspaceMembershipSummary,
 } from "@strut/core";
-import type { DbError } from "../lib/domain-error";
+import type { DomainError } from "../lib/domain-error";
 
 export interface AuthContextUser {
   id: string;
@@ -19,8 +19,16 @@ export interface AuthContextUser {
   groups: { id: string; name: string }[];
   effectiveRoleIds?: string[];
   permissions: string[];
+  maintenanceMode: boolean;
   sessionId: string;
 }
+
+export type AuthEnv = {
+  Variables: {
+    authUser: AuthContextUser;
+    requestId?: string;
+  };
+};
 
 export interface AuditLogger {
   log(
@@ -31,7 +39,7 @@ export interface AuditLogger {
       workspaceId?: string;
       severity?: AuditLogEntry["severity"];
     },
-  ): Promise<Result<void, DbError>>;
+  ): Promise<Result<void, DomainError>>;
 }
 
 export interface NotificationDispatchInput {
@@ -51,7 +59,9 @@ export interface NotificationDispatchInput {
 }
 
 export interface NotificationDispatcher {
-  dispatch(input: NotificationDispatchInput): Promise<Result<void, DbError>>;
+  dispatch(
+    input: NotificationDispatchInput,
+  ): Promise<Result<void, DomainError>>;
 }
 
 export interface WebhookEmitter {
@@ -60,4 +70,28 @@ export interface WebhookEmitter {
     eventType: string,
     payload: Record<string, unknown>,
   ): Promise<void>;
+}
+
+export function logActorAudit(
+  audit: AuditLogger,
+  actor: AuthContextUser,
+  entry: {
+    workspaceId?: string;
+    action: string;
+    resource: string;
+    targetId: string | null;
+    severity?: AuditLogEntry["severity"];
+    metadata: Record<string, unknown> | null;
+  },
+) {
+  return audit.log({
+    workspaceId: entry.workspaceId ?? actor.activeWorkspaceId,
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: entry.action,
+    resource: entry.resource,
+    targetId: entry.targetId,
+    ...(entry.severity !== undefined ? { severity: entry.severity } : {}),
+    metadata: entry.metadata,
+  });
 }

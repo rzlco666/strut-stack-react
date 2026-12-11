@@ -13,6 +13,7 @@ export interface SettingsRepository {
   update(
     workspaceId: string,
     input: UpdateAppSettingsInput,
+    knownCurrent?: AppSettings,
   ): Promise<Result<AppSettings, DbError>>;
   listApiKeys(workspaceId: string): Promise<Result<ApiKeyDto[], DbError>>;
   createApiKey(

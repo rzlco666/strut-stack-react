@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { scopedIdSchema } from "./query-coercion";
 
 export const ApprovalStatusSchema = z.enum([
   "pending",
@@ -6,6 +7,8 @@ export const ApprovalStatusSchema = z.enum([
   "rejected",
   "changes_requested",
 ]);
+
+export type ApprovalStatus = z.infer<typeof ApprovalStatusSchema>;
 
 export const ApprovalPrioritySchema = z.enum([
   "low",
@@ -38,11 +41,10 @@ export const ApprovalItemSchema = z.object({
 });
 
 export const CreateApprovalSchema = z.object({
-  workspaceId: z.string().default("ws_core"),
   title: z.string().trim().min(3).max(140),
   type: z.string().trim().min(2).max(60).default("record.release"),
   priority: ApprovalPrioritySchema.default("medium"),
-  assigneeRoleId: z.string().default("role_admin"),
+  assigneeRoleId: scopedIdSchema.optional(),
   targetResource: z.string().trim().min(2).max(60).default("records"),
   targetId: z.string().trim().min(1).max(80),
   payloadBefore: z.record(z.string(), z.unknown()).optional(),
@@ -54,6 +56,12 @@ export const DecideApprovalSchema = z.object({
   decision: z.enum(["approved", "rejected", "changes_requested"]),
   decisionNote: z.string().trim().max(500).optional(),
 });
+
+export const ApprovalsListQuerySchema = z.object({
+  status: ApprovalStatusSchema.optional(),
+});
+
+export type ApprovalsListQuery = z.infer<typeof ApprovalsListQuerySchema>;
 
 export type ApprovalItem = z.infer<typeof ApprovalItemSchema>;
 export type CreateApprovalInput = z.infer<typeof CreateApprovalSchema>;

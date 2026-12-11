@@ -1,33 +1,32 @@
 import {
   CreateApiKeyInputSchema,
   UpdateAppSettingsInputSchema,
-} from "@strut/core";
+} from "@strut/core/schemas";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
-import { respondResult } from "../../../lib/respond";
-import { validate } from "../../../lib/validate";
+import {
+  actor,
+  respondResult,
+  respondVoidResult,
+  tenant,
+  validate,
+} from "../../../lib/respond";
 import type { SettingsService } from "../application/settings.service";
 
 export function createSettingsRoutes(service: SettingsService) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("settings:read"), async (c) =>
-      respondResult(c, await service.get(c.get("authUser").activeWorkspaceId)),
+      respondResult(c, await service.get(tenant(c))),
     )
     .patch(
       "/",
       requirePermission("settings:manage"),
       validate("json", UpdateAppSettingsInputSchema),
       async (c) =>
-        respondResult(
-          c,
-          await service.update(c.get("authUser"), c.req.valid("json")),
-        ),
+        respondResult(c, await service.update(actor(c), c.req.valid("json"))),
     )
     .get("/api-keys", requirePermission("settings:read"), async (c) =>
-      respondResult(
-        c,
-        await service.listApiKeys(c.get("authUser").activeWorkspaceId),
-      ),
+      respondResult(c, await service.listApiKeys(tenant(c))),
     )
     .post(
       "/api-keys",
@@ -36,14 +35,14 @@ export function createSettingsRoutes(service: SettingsService) {
       async (c) =>
         respondResult(
           c,
-          await service.createApiKey(c.get("authUser"), c.req.valid("json")),
+          await service.createApiKey(actor(c), c.req.valid("json")),
           201,
         ),
     )
     .delete("/api-keys/:id", requirePermission("settings:manage"), async (c) =>
-      respondResult(
+      respondVoidResult(
         c,
-        await service.revokeApiKey(c.get("authUser"), c.req.param("id")),
+        await service.revokeApiKey(actor(c), c.req.param("id")),
       ),
     );
 }

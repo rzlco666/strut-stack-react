@@ -1,10 +1,6 @@
-import { ShieldExclamation } from "@gravity-ui/icons";
 import { hasPermission } from "@strut/core";
-import { Button } from "@strut/ui-web";
-import { Link } from "@tanstack/react-router";
 import { createContext, type ReactNode, use, useMemo, useState } from "react";
 import { strutHooks } from "./api-client";
-import { useT } from "./preferences";
 
 interface RolePreviewState {
   previewRole: { id: string; name: string; permissions: string[] } | null;
@@ -38,24 +34,4 @@ export function useHasPermission(permission: string): boolean {
   return hasPermission(perms, permission);
 }
 
-export function ForbiddenView() {
-  const { t } = useT();
-  return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center">
-      <div className="mb-3 rounded-2xl bg-destructive-soft p-3 text-destructive">
-        <ShieldExclamation className="h-6 w-6" />
-      </div>
-      <h2 className="text-lg font-semibold text-text-primary">
-        {t("common.forbiddenTitle")}
-      </h2>
-      <p className="mt-1 max-w-sm text-sm text-text-muted">
-        {t("common.forbiddenDesc")}
-      </p>
-      <Link to="/dashboard" className="mt-4">
-        <Button variant="secondary" size="sm">
-          {t("common.backToDashboard")}
-        </Button>
-      </Link>
-    </div>
-  );
-}
+export { AdminForbiddenView as ForbiddenView } from "@strut/admin-ui/runtime";

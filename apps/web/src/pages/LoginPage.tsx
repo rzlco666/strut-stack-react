@@ -24,13 +24,96 @@ import {
   extractAuthErrorCode,
   useAuthSession,
 } from "../lib/auth-client";
+import { loadDisplayFonts } from "../lib/font-loader";
 import { usePreferences, useT } from "../lib/preferences";
 
 export function LoginPage() {
   return <LoginForm />;
 }
 
+function resolveAuthError(
+  authErr: { code?: string | undefined; message?: string | undefined },
+  t: ReturnType<typeof useT>["t"],
+) {
+  const code = extractAuthErrorCode(authErr);
+  const key = `error.${code}`;
+  if (isTranslationKey(key)) return t(key);
+  return authErr.message || t("error.UNAUTHORIZED");
+}
+
+function useLoginRedirect(
+  isSessionPending: boolean,
+  hasUser: boolean,
+  redirectedRef: React.RefObject<boolean>,
+) {
+  const { t } = useT();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (isSessionPending || !hasUser || redirectedRef.current) return;
+    redirectedRef.current = true;
+    toast({
+      title: t("auth.alreadySignedIn"),
+      description: t("auth.alreadySignedInDesc"),
+    });
+    void navigate({ to: "/dashboard", replace: true });
+  }, [isSessionPending, hasUser, redirectedRef, navigate, toast, t]);
+}
+
+function useQuickSignIn(
+  completeAuth: (title: string) => Promise<void>,
+  setQuickError: (msg: string | null) => void,
+  setQuickPending: (v: boolean) => void,
+) {
+  const { t } = useT();
+  const { toast } = useToast();
+  return async (targetEmail: string, targetPassword: string) => {
+    setQuickError(null);
+    setQuickPending(true);
+    try {
+      const res = await authClient.signIn.email({
+        email: targetEmail,
+        password: targetPassword,
+      });
+      if (res.error) {
+        const msg = resolveAuthError(res.error, t);
+        setQuickError(msg);
+        toast({ title: t("common.errorTitle"), description: msg });
+        return;
+      }
+      await completeAuth(t("auth.welcomeBack"));
+    } catch {
+      const msg = t("error.INTERNAL_ERROR");
+      setQuickError(msg);
+      toast({ title: t("common.errorTitle"), description: msg });
+    } finally {
+      setQuickPending(false);
+    }
+  };
+}
+
+function resolveSubmitLabel(
+  pending: boolean,
+  activeTab: "signin" | "signup",
+  t: ReturnType<typeof useT>["t"],
+) {
+  if (pending) {
+    return activeTab === "signin"
+      ? t("auth.signingIn")
+      : t("auth.creatingAccount");
+  }
+  return activeTab === "signin" ? t("auth.signIn") : t("auth.signUp");
+}
+
+function PasswordEyeIcon({ show }: { show: boolean }) {
+  return show ? <EyeSlash className="h-4 w-4" /> : <Eye className="h-4 w-4" />;
+}
+
 function LoginForm() {
+  useEffect(() => {
+    void loadDisplayFonts();
+  }, []);
+
   const { theme, setTheme, locale, setLocale } = usePreferences();
   const { t } = useT();
   const { toast } = useToast();
@@ -38,17 +121,9 @@ function LoginForm() {
   const { data: settings } = strutHooks.usePublicSettings();
   const { data: session, isPending: isSessionPending } = useAuthSession();
   const redirectedRef = useRef(false);
-  const allowSignUp = settings?.allowPublicSignUp ?? true;
+  const allowSignUp = settings?.allowPublicSignUp ?? false;
 
-  useEffect(() => {
-    if (isSessionPending || !session?.user || redirectedRef.current) return;
-    redirectedRef.current = true;
-    toast({
-      title: t("auth.alreadySignedIn"),
-      description: t("auth.alreadySignedInDesc"),
-    });
-    void navigate({ to: "/dashboard", replace: true });
-  }, [isSessionPending, session, navigate, toast, t]);
+  useLoginRedirect(isSessionPending, Boolean(session?.user), redirectedRef);
 
   const [tab, setTab] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
@@ -69,15 +144,7 @@ function LoginForm() {
     await navigate({ to: "/dashboard" });
   };
 
-  const resolveAuthError = (authErr: {
-    code?: string | undefined;
-    message?: string | undefined;
-  }) => {
-    const code = extractAuthErrorCode(authErr);
-    const key = `error.${code}`;
-    if (isTranslationKey(key)) return t(key);
-    return authErr.message || t("error.UNAUTHORIZED");
-  };
+  // resolved at module scope via resolveAuthError(err, t)
 
   const [actionError, formAction, isActionPending] = useActionState<
     string | null,
@@ -90,7 +157,7 @@ function LoginForm() {
           ? await authClient.signIn.email({ email, password })
           : await authClient.signUp.email({ name, email, password });
       if (res.error) {
-        const msg = resolveAuthError(res.error);
+        const msg = resolveAuthError(res.error, t);
         toast({ title: t("common.errorTitle"), description: msg });
         return msg;
       }
@@ -110,29 +177,11 @@ function LoginForm() {
   const pending = isActionPending || quickPending;
   const error = actionError ?? quickError;
 
-  const signInWith = async (targetEmail: string, targetPassword: string) => {
-    setQuickError(null);
-    setQuickPending(true);
-    try {
-      const res = await authClient.signIn.email({
-        email: targetEmail,
-        password: targetPassword,
-      });
-      if (res.error) {
-        const msg = resolveAuthError(res.error);
-        setQuickError(msg);
-        toast({ title: t("common.errorTitle"), description: msg });
-        return;
-      }
-      await completeAuth(t("auth.welcomeBack"));
-    } catch {
-      const msg = t("error.INTERNAL_ERROR");
-      setQuickError(msg);
-      toast({ title: t("common.errorTitle"), description: msg });
-    } finally {
-      setQuickPending(false);
-    }
-  };
+  const signInWith = useQuickSignIn(
+    completeAuth,
+    setQuickError,
+    setQuickPending,
+  );
 
   if (isSessionPending || session?.user) {
     return null;
@@ -263,11 +312,7 @@ function LoginForm() {
                   }
                   className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-text-muted transition-colors hover:text-text-primary"
                 >
-                  {showPassword ? (
-                    <EyeSlash className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  <PasswordEyeIcon show={showPassword} />
                 </button>
               </div>
             </div>
@@ -284,13 +329,7 @@ function LoginForm() {
               disabled={pending}
               className="w-full"
             >
-              {pending
-                ? activeTab === "signin"
-                  ? t("auth.signingIn")
-                  : t("auth.creatingAccount")
-                : activeTab === "signin"
-                  ? t("auth.signIn")
-                  : t("auth.signUp")}
+              {resolveSubmitLabel(pending, activeTab, t)}
             </Button>
           </form>
 

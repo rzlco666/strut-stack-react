@@ -1,4 +1,15 @@
 import { z } from "zod";
+import {
+  csvEnumQuery,
+  listPageQuery,
+  optionalIsoDateQuery,
+  optionalSearchQuery,
+  partialWithAtLeastOneField,
+  recordsPageSizeQuery,
+  refineIsoDateRange,
+  scopedIdSchema,
+  sortQuery,
+} from "./query-coercion";
 
 export const RECORD_STATUSES = ["draft", "active", "archived"] as const;
 export const RECORD_PRIORITIES = ["low", "medium", "high", "critical"] as const;
@@ -30,59 +41,19 @@ const SORT_ALLOWLIST = new Set([
   "createdAt.desc",
 ]);
 
-function parseCsvEnum<T extends readonly string[]>(allowed: T) {
-  const allowedSet = new Set<string>(allowed);
-  return z
-    .union([z.string(), z.array(z.string())])
-    .optional()
-    .transform((val) => {
-      if (!val) return undefined;
-      const parts = (Array.isArray(val) ? val : val.split(","))
-        .map((s) => s.trim())
-        .filter((s) => allowedSet.has(s));
-      return parts.length > 0 ? (parts as T[number][]) : undefined;
-    })
-    .catch(undefined);
-}
-
-function parseSort(raw: string | undefined): string[] {
-  if (!raw) return ["createdAt.desc"];
-  const valid = raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => SORT_ALLOWLIST.has(s));
-  return valid.length > 0 ? valid : ["createdAt.desc"];
-}
-
-export const RecordsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).catch(1).default(1),
-  pageSize: z.coerce
-    .number()
-    .int()
-    .refine((n) => n === 10 || n === 15 || n === 25 || n === 50)
-    .catch(15)
-    .default(15),
-  search: z.string().trim().max(120).optional().catch(undefined),
-  sort: z
-    .union([z.string(), z.array(z.string())])
-    .optional()
-    .transform((v) => parseSort(Array.isArray(v) ? v.join(",") : v))
-    .catch(["createdAt.desc"]),
-  status: parseCsvEnum(RECORD_STATUSES),
-  priority: parseCsvEnum(RECORD_PRIORITIES),
-  category: parseCsvEnum(RECORD_CATEGORIES),
-  workspaceId: z.string().optional().catch(undefined),
-  dateFrom: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .catch(undefined),
-  dateTo: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .catch(undefined),
-});
+export const RecordsQuerySchema = z
+  .object({
+    page: listPageQuery,
+    pageSize: recordsPageSizeQuery,
+    search: optionalSearchQuery,
+    sort: sortQuery(SORT_ALLOWLIST),
+    status: csvEnumQuery(RECORD_STATUSES),
+    priority: csvEnumQuery(RECORD_PRIORITIES),
+    category: csvEnumQuery(RECORD_CATEGORIES),
+    dateFrom: optionalIsoDateQuery,
+    dateTo: optionalIsoDateQuery,
+  })
+  .superRefine(refineIsoDateRange);
 
 export type RecordsQuery = z.infer<typeof RecordsQuerySchema>;
 
@@ -106,12 +77,11 @@ export const StrutRecordSchema = z.object({
 
 export type StrutRecord = z.infer<typeof StrutRecordSchema>;
 
-export const CreateRecordInputSchema = z.object({
-  workspaceId: z.string().optional(),
+const RecordMutableFieldsSchema = z.object({
   title: z.string().trim().min(2).max(160),
-  status: RecordStatusSchema.default("draft"),
-  priority: RecordPrioritySchema.default("medium"),
-  category: RecordCategorySchema.default("operations"),
+  status: RecordStatusSchema,
+  priority: RecordPrioritySchema,
+  category: RecordCategorySchema,
   amountCents: z.number().int().min(0).max(1_000_000_000),
   ownerName: z.string().trim().min(2).max(100),
   department: z.string().trim().min(1).max(80).optional(),
@@ -120,11 +90,17 @@ export const CreateRecordInputSchema = z.object({
   notes: z.string().trim().max(1000).nullable().optional(),
 });
 
+export const CreateRecordInputSchema = RecordMutableFieldsSchema.extend({
+  status: RecordStatusSchema.default("draft"),
+  priority: RecordPrioritySchema.default("medium"),
+  category: RecordCategorySchema.default("operations"),
+});
+
 export type CreateRecordInput = z.infer<typeof CreateRecordInputSchema>;
 
-export const UpdateRecordInputSchema = CreateRecordInputSchema.omit({
-  workspaceId: true,
-}).partial();
+export const UpdateRecordInputSchema = partialWithAtLeastOneField(
+  RecordMutableFieldsSchema,
+);
 export type UpdateRecordInput = z.infer<typeof UpdateRecordInputSchema>;
 
 export const RecordCommentSchema = z.object({
@@ -164,11 +140,17 @@ export const ImportRecordsInputSchema = z.object({
 });
 export type ImportRecordsInput = z.infer<typeof ImportRecordsInputSchema>;
 
-export const BulkRecordActionInputSchema = z.object({
-  ids: z.array(z.string().min(1)).min(1).max(100),
-  action: z.enum(["archive", "delete", "setStatus"]),
-  status: RecordStatusSchema.optional(),
-});
+const bulkRecordIds = z.array(scopedIdSchema).min(1).max(100);
+
+export const BulkRecordActionInputSchema = z.discriminatedUnion("action", [
+  z.object({ ids: bulkRecordIds, action: z.literal("archive") }),
+  z.object({ ids: bulkRecordIds, action: z.literal("delete") }),
+  z.object({
+    ids: bulkRecordIds,
+    action: z.literal("setStatus"),
+    status: RecordStatusSchema,
+  }),
+]);
 
 export type BulkRecordActionInput = z.infer<typeof BulkRecordActionInputSchema>;
 

@@ -7,6 +7,7 @@ import {
   readDesignGuidelines,
   readTokens,
   sanitizeToolText,
+  uiComponentImportStatement,
 } from "./data";
 import { loadUiCatalog, resolveWhitelistedUiFile } from "./paths";
 
@@ -73,6 +74,7 @@ export function registerStrutTools(server: McpServer, root: string) {
           ({
             name,
             category: cat,
+            filePath,
             group,
             replacesNative,
             summary,
@@ -80,6 +82,7 @@ export function registerStrutTools(server: McpServer, root: string) {
           }) => ({
             name,
             category: cat,
+            importFrom: uiComponentImportStatement(name, filePath),
             ...(group ? { group } : {}),
             ...(replacesNative ? { replacesNative } : {}),
             summary,
@@ -123,7 +126,7 @@ export function registerStrutTools(server: McpServer, root: string) {
       const source = sanitizeToolText(readFileSync(fullPath, "utf8"));
       return jsonText({
         name: entry.name,
-        importStatement: `import { ${entry.name} } from "@strut/ui-web";`,
+        importStatement: uiComponentImportStatement(entry.name, entry.filePath),
         filePath: entry.filePath,
         ...(entry.group ? { group: entry.group } : {}),
         ...(entry.replacesNative

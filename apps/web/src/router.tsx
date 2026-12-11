@@ -1,3 +1,4 @@
+import { parseRecordsSearch } from "@strut/admin-ui/runtime";
 import { strutKeys } from "@strut/core/hooks";
 import { MotionProvider, ToastProvider } from "@strut/ui-web";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -15,7 +16,6 @@ import {
 } from "./components/common/RouteFallbacks";
 import { queryClient, strutApiClient } from "./lib/api-client";
 import { PreferencesProvider } from "./lib/preferences";
-import { parseRecordsSearch } from "./lib/records-search";
 import { parseBaseEntitySearch } from "./lib/route-search";
 
 const rootRoute = createRootRoute({
@@ -79,7 +79,7 @@ const overviewRoute = createRoute({
   path: "/",
   validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
-    () => import("./pages/OverviewPage"),
+    () => import("@strut/admin-ui/pages/OverviewPage"),
     "OverviewPage",
   ),
 });
@@ -89,7 +89,7 @@ const dataRoute = createRoute({
   path: "/data",
   validateSearch: parseRecordsSearch,
   component: lazyRouteComponent(
-    () => import("./pages/RecordsPage"),
+    () => import("@strut/admin-ui/pages/RecordsPage"),
     "RecordsPage",
   ),
 });
@@ -98,7 +98,10 @@ const usersRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/users",
   validateSearch: parseBaseEntitySearch,
-  component: lazyRouteComponent(() => import("./pages/UsersPage"), "UsersPage"),
+  component: lazyRouteComponent(
+    () => import("@strut/admin-ui/pages/UsersPage"),
+    "UsersPage",
+  ),
 });
 
 const groupsRoute = createRoute({
@@ -106,7 +109,7 @@ const groupsRoute = createRoute({
   path: "/groups",
   validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
-    () => import("./pages/GroupsPage"),
+    () => import("@strut/admin-ui/pages/GroupsPage"),
     "GroupsPage",
   ),
 });
@@ -115,7 +118,10 @@ const rbacRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/rbac",
   validateSearch: parseBaseEntitySearch,
-  component: lazyRouteComponent(() => import("./pages/RbacPage"), "RbacPage"),
+  component: lazyRouteComponent(
+    () => import("@strut/admin-ui/pages/RbacPage"),
+    "RbacPage",
+  ),
 });
 
 const profileRoute = createRoute({
@@ -123,7 +129,7 @@ const profileRoute = createRoute({
   path: "/profile",
   validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
-    () => import("./pages/ProfilePage"),
+    () => import("@strut/admin-ui/pages/ProfilePage"),
     "ProfilePage",
   ),
 });
@@ -132,7 +138,10 @@ const auditRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: "/audit",
   validateSearch: parseBaseEntitySearch,
-  component: lazyRouteComponent(() => import("./pages/AuditPage"), "AuditPage"),
+  component: lazyRouteComponent(
+    () => import("@strut/admin-ui/pages/AuditPage"),
+    "AuditPage",
+  ),
 });
 
 const settingsRoute = createRoute({
@@ -140,7 +149,7 @@ const settingsRoute = createRoute({
   path: "/settings",
   validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
-    () => import("./pages/SettingsPage"),
+    () => import("@strut/admin-ui/pages/SettingsPage"),
     "SettingsPage",
   ),
 });
@@ -150,7 +159,7 @@ const notificationsRoute = createRoute({
   path: "/notifications",
   validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
-    () => import("./pages/NotificationsPage"),
+    () => import("@strut/admin-ui/pages/NotificationsPage"),
     "NotificationsPage",
   ),
 });
@@ -169,7 +178,7 @@ const workspacesRoute = createRoute({
   path: "/workspaces",
   validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
-    () => import("./pages/WorkspacesPage"),
+    () => import("@strut/admin-ui/pages/WorkspacesPage"),
     "WorkspacesPage",
   ),
 });
@@ -179,7 +188,7 @@ const approvalsRoute = createRoute({
   path: "/approvals",
   validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
-    () => import("./pages/ApprovalsPage"),
+    () => import("@strut/admin-ui/pages/ApprovalsPage"),
     "ApprovalsPage",
   ),
 });
@@ -189,7 +198,7 @@ const webhooksRoute = createRoute({
   path: "/webhooks",
   validateSearch: parseBaseEntitySearch,
   component: lazyRouteComponent(
-    () => import("./pages/WebhooksPage"),
+    () => import("@strut/admin-ui/pages/WebhooksPage"),
     "WebhooksPage",
   ),
 });

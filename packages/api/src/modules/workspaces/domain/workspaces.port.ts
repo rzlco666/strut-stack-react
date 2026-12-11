@@ -21,4 +21,5 @@ export interface WorkspacesRepository {
     sessionId: string,
     workspaceId: string,
   ): Promise<Result<void, DbError>>;
+  bumpAuthzVersion(workspaceId: string): Promise<Result<void, DbError>>;
 }

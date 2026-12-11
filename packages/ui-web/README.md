@@ -1,12 +1,15 @@
 # `@strut/ui-web`
 
-Accessible React 19 UI component library for Strut Framework built on `@base-ui/react`, `@tanstack/react-table` v8, `@gravity-ui/icons`, `motion`, and `@strut/tokens`. Ships 150 cataloged components (`catalog.json`) covering primitives, overlays, data tables, AI UI blocks, and motion helpers.
+Accessible React 19 UI component library for Strut Framework built on `@base-ui/react`, `@tanstack/react-table` v8, `@gravity-ui/icons`, `motion`, and `@strut/tokens`. Ships 148 cataloged components (`catalog.json`) covering primitives, overlays, data tables, AI UI blocks, and motion helpers.
 
 ## Exports
 
-- `@strut/ui-web` — Full component and prop-type barrel (primitives, forms, navigation, feedback, AI blocks, CSV export helpers).
-- `@strut/ui-web/command-palette` — Code-split `CommandPalette` subpath export.
-- `@strut/ui-web/data-table` — Code-split `DataTable` v8 subpath export.
+- `@strut/ui-web` — Production barrel (primitives, forms, navigation, feedback, charts, enterprise layout; not design-system-only blocks).
+- `@strut/ui-web/showcase` — AI, editorial, SaaS collab, surface frames, telemetry, and design-system-only pro blocks (specimens, `CodeBlock`, `OpticalLens`, etc.; not on the root barrel).
+- `@strut/ui-web/showcase/demos` — Lazy design-system workbench (`WorkbenchMidBundle`); reference apps import this instead of vendoring demo TSX.
+- `@strut/ui-web/command-palette` — Code-split `CommandPalette` subpath export (not re-exported from the root barrel).
+- `@strut/ui-web/data-table` — Code-split data table kit (`DataTable`, pagination, facets, CSV export; not on the root barrel).
+- `@strut/ui-web/theme-customizer` — Code-split `ThemeCustomizerPanel` subpath export (not re-exported from the root barrel).
 - `@strut/ui-web/catalog.json` — Machine-readable component catalog consumed by `@strut/mcp-server`.
 
 ## Peer Dependencies

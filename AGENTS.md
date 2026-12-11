@@ -8,7 +8,7 @@ Strut is a versioned, Laravel-style full-stack TypeScript agency framework (Bun 
 
 - **8 publishable `@strut/*` packages (`packages/*`):**
   - `@strut/tokens` — OKLCH CSS variables (`tokens.css`), 5 presets, 11 accents, radii, springs, typography.
-  - `@strut/ui-web` — 150 cataloged components (`catalog.json`), Base UI primitives, DataTable v8, motion blocks.
+  - `@strut/ui-web` — 148 cataloged components (`catalog.json`), Base UI primitives, DataTable v8, motion blocks.
   - `@strut/core` — Zod v4 schemas, `Result<T, E>`, `ERROR_CODES`, branded IDs, RBAC helpers, extensible EN/ID `createI18n()`, Zustand store; React Query hooks live strictly on `@strut/core/hooks`.
   - `@strut/db` — Drizzle PG schema (core + battery tables), `withTenantDb`/`withSystemDb`, `CORE_TENANT_TABLES`, `runMigrations`, `applyRlsPolicies`.
   - `@strut/api` — Hono kernel (`createStrutApp`, `StrutModule`), 4-layer Clean Architecture modules (`@strut/api/modules`), 7 PG-default production batteries (`@strut/api/batteries`), typed RPC (`@strut/api/rpc`).
@@ -16,11 +16,12 @@ Strut is a versioned, Laravel-style full-stack TypeScript agency framework (Bun 
   - `@strut/cli` — Consumer CLI (`create-strut`, `strut gen:crud`, `strut db:rls`, `strut eject`, `strut upgrade`).
   - `@strut/mcp-server` — Standalone stdio MCP server (`strut-mcp`) serving tokens, UI catalog, and recipes.
 - **Apps & starter:** `apps/web` (`@strut/web`, private reference app) and `templates/client-app` (thin upgradable consumer skeleton).
+- **Consumer upgrade path (external repos):** scaffold with `bunx create-strut <dir>` (thin `templates/client-app` layout); roll forward packages with `bun update @strut/*`, then always `bun run db:generate` → `db:migrate` → `db:rls` when `@strut/db` changes; for breaking releases use `bunx strut upgrade` (`--dry-run` first). Longer walkthrough: README § “Creating & Upgrading External Client Apps”; skill `.agents/skills/strut-client-app/SKILL.md`.
 - **Strict DAG (import downward only):** `tokens -> core -> db -> api -> web`; `tokens -> ui-web -> admin-ui` (`core -> admin-ui`); `cli` and `mcp-server` stay standalone. Never import `@strut/core/hooks` in `@strut/api` or `@strut/db`.
 
 ## 2. Native Setup & Verification Commands
 
-- **Install / Dev:** `bun install` | `bun run dev` (Web `:5173`, API `:3001`; defaults to `USE_MEMORY_REPO=true`)
+- **Install / Dev:** `bun install` | `bun run dev` (Web `:5173`, API `:3001`; API embeds PGlite when `DATABASE_URL` is unset)
 - **Build packages:** `bun run build:packages` (emits `dist/` + `.d.ts` for all `@strut/*` packages)
 - **Full verification gate (all must pass with 0 errors and 0 warnings):** `bun run check:all`
   - Runs: `bun run lint` | `bun run typecheck` | `bun run check:hex` | `bun run check:security` | `bun test` | `bun run mcp:test` | `bun run build`
@@ -40,8 +41,8 @@ Strut is a versioned, Laravel-style full-stack TypeScript agency framework (Bun 
 
 ### API Clean Architecture, Multi-Tenancy & Security
 
-- Keep 4 layers per API module (`domain/*.port.ts`, `application/*.service.ts`, `infrastructure/*.{memory,drizzle}.ts`, `presentation/*.routes.ts`) with zero `MemoryStore` references in Postgres paths.
-- Compose apps via `createStrutApp` + `StrutModule` and configure batteries behind Clean Architecture ports (PG-only default; Redis optional; Memory for dev/test).
+- Keep 4 layers per API module (`domain/*.port.ts`, `application/*.service.ts`, `infrastructure/*.drizzle.ts`, `presentation/*.routes.ts`) with Drizzle/Postgres adapters only.
+- Compose apps via `createStrutApp` + `StrutModule` and configure batteries behind Clean Architecture ports (PGlite or PostgreSQL default; Redis optional).
 - Enforce 3-layer multi-tenant Defense-in-Depth across tenant tables (`profile` stays user-global): `workspaceId` on repo ports, `WHERE workspace_id = ?`, and PG Native RLS (`.enableRLS()` + `pgPolicy` using `sql.raw` column names + `FORCE ROW LEVEL SECURITY` via `db:rls`).
 - Execute tenant queries inside `withTenantDb()` (`SET LOCAL app.tenant_id`) and **always `await` sequentially on `tx`** (reserve `Promise.all` for independent pool queries only). Restrict `withSystemDb()` to bootstrap, auth/session resolution, and seeding.
 - Bind active tenant to `session.activeWorkspaceId` via `POST /api/workspaces/switch`; enforce `X-Workspace-Id` guard (`409 TENANT_MISMATCH`), tenant quotas (`409 QUOTA_EXCEEDED`), and suspended lock (`403 WORKSPACE_SUSPENDED`).
@@ -54,7 +55,7 @@ Strut is a versioned, Laravel-style full-stack TypeScript agency framework (Bun 
 - Write Sentence case for all UI copy. Pass `nested` on inner `<Dialog>`; put `@gravity-ui/icons` + `separatorBefore` on `DropdownMenu`/`ContextMenu` items; replace native `confirm`/select/spinners with `@strut/ui-web` primitives.
 - Motion: 80% CSS transitions / 20% `LazyMotion` strict (`m.*` only, `reducedMotion="user"`).
 - i18n: maintain 100% EN/ID key parity in `packages/core/src/i18n/{en,id}.ts`, guard runtime keys with `isTranslationKey()`, use `useT()` in web and `labels?` in `ui-web`. Clear `apps/web/node_modules/.vite` and restart `bun run dev` after editing `@strut/core` i18n files.
-- React 19 & bundle hygiene: propagate `AbortSignal` in React Query hooks, debounce search filters (`useDebouncedValue`), gate modal queries with `enabled`, wrap `useActionState` in `try/catch`, use `<Context value>`/`use()`, `matchMedia` single-branch mounting, `useRef` cleanup, granular Zustand selectors, `hydratedRef`/`key={id}`, pure `ThemeSwitcher`/`AccentPicker`, hoisted `<ToastProvider>`, module-scope `Intl.*` formatters (`date-utils.ts`), subpath exports (`./command-palette`, `./data-table`), `lazyRouteComponent`, Dialog-gated sign-out, and production-only CSP (`apply: "build"` + `/theme-init.js`).
+- React 19 & bundle hygiene: propagate `AbortSignal` in React Query hooks, debounce search filters (`useDebouncedValue`), gate modal queries with `enabled`, wrap `useActionState` in `try/catch`, use `<Context value>`/`use()`, `matchMedia` single-branch mounting, `useRef` cleanup, granular Zustand selectors, `hydratedRef`/`key={id}`, pure `ThemeSwitcher`/`AccentPicker`, hoisted `<ToastProvider>`, module-scope `Intl.*` formatters (`date-utils.ts`), subpath exports (`./showcase`, `./showcase/demos`, `./command-palette`, `./data-table`, `./theme-customizer`), `lazyRouteComponent`, Dialog-gated sign-out, and production-only CSP (`apply: "build"` + `/theme-init.js`).
 
 ### MCP Server & Consumer Upgrade Model
 

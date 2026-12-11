@@ -37,6 +37,67 @@ export function isNavLeafActive(item: ResolvedNavLeaf, pathname: string) {
     : pathname.startsWith(item.to);
 }
 
+function NavItemTrailing({
+  item,
+  count,
+}: {
+  item: SidebarNavItemProps["item"];
+  count: number | undefined;
+}) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {item.badge ? (
+        <Badge
+          tone={item.badge.tone === "danger" ? "destructive" : item.badge.tone}
+        >
+          {item.badge.text}
+        </Badge>
+      ) : null}
+      {count !== undefined ? (
+        <span className="text-meta tabular-nums text-text-muted">{count}</span>
+      ) : null}
+      {item.kind === "external" ? (
+        <ArrowUpRightFromSquare className="h-3 w-3 text-text-muted" />
+      ) : null}
+    </span>
+  );
+}
+
+function NavItemLink({
+  item,
+  baseClass,
+  onCloseMobile,
+  children,
+}: {
+  item: SidebarNavItemProps["item"];
+  baseClass: string;
+  onCloseMobile: () => void;
+  children: React.ReactNode;
+}) {
+  if (item.kind === "external") {
+    return (
+      <a
+        href={item.href ?? "#"}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={onCloseMobile}
+        className={baseClass}
+      >
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link
+      to={item.to ?? "/dashboard"}
+      onClick={onCloseMobile}
+      className={baseClass}
+    >
+      {children}
+    </Link>
+  );
+}
+
 export function SidebarNavItem({
   item,
   pathname,
@@ -57,13 +118,14 @@ export function SidebarNavItem({
   const { t } = useT();
   const active = isNavLeafActive(item, pathname);
   const label = item.label;
+  const activeClass = active
+    ? "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)]"
+    : "text-text-muted hover:bg-surface-elevated/70 hover:text-text-primary";
 
   const baseClass = cn(
     "flex h-9 flex-1 min-w-0 items-center justify-between rounded-control px-2.5 text-body font-medium transition-[background-color,color,box-shadow] duration-150 ease-out-strong",
     collapsed && "justify-center px-0",
-    active
-      ? "bg-surface-elevated text-text-primary shadow-[var(--strut-shadow-button)]"
-      : "text-text-muted hover:bg-surface-elevated/70 hover:text-text-primary",
+    activeClass,
   );
 
   const inner = (
@@ -75,50 +137,19 @@ export function SidebarNavItem({
         />
         {!collapsed ? <span className="truncate">{label}</span> : null}
       </span>
-      {!collapsed ? (
-        <span className="flex shrink-0 items-center gap-1.5">
-          {item.badge ? (
-            <Badge
-              tone={
-                item.badge.tone === "danger" ? "destructive" : item.badge.tone
-              }
-            >
-              {item.badge.text}
-            </Badge>
-          ) : null}
-          {count !== undefined ? (
-            <span className="text-meta tabular-nums text-text-muted">
-              {count}
-            </span>
-          ) : null}
-          {item.kind === "external" ? (
-            <ArrowUpRightFromSquare className="h-3 w-3 text-text-muted" />
-          ) : null}
-        </span>
-      ) : null}
+      {!collapsed ? <NavItemTrailing item={item} count={count} /> : null}
     </>
   );
 
-  const linkEl =
-    item.kind === "external" ? (
-      <a
-        href={item.href ?? "#"}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={onCloseMobile}
-        className={baseClass}
-      >
-        {inner}
-      </a>
-    ) : (
-      <Link
-        to={item.to ?? "/dashboard"}
-        onClick={onCloseMobile}
-        className={baseClass}
-      >
-        {inner}
-      </Link>
-    );
+  const linkEl = (
+    <NavItemLink
+      item={item}
+      baseClass={baseClass}
+      onCloseMobile={onCloseMobile}
+    >
+      {inner}
+    </NavItemLink>
+  );
 
   const wrapped = collapsed ? (
     <Tooltip content={label}>{linkEl}</Tooltip>

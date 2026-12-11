@@ -9,7 +9,7 @@ Instead of copy-pasting a monolithic starter into every client project, client a
 | Package / Directory                                  | Version  | Purpose                                                                | Subpath Exports / Bins                                                    |
 | :--------------------------------------------------- | :------- | :--------------------------------------------------------------------- | :------------------------------------------------------------------------ |
 | [`@strut/tokens`](packages/tokens/README.md)         | `0.2.0`  | OKLCH CSS variables, 5 presets, 11 accents, radii, springs, typography | `.`, `./tokens.css`                                                       |
-| [`@strut/ui-web`](packages/ui-web/README.md)         | `0.2.0`  | 150 cataloged React 19 / Base UI components, DataTable v8, motion      | `.`, `./command-palette`, `./data-table`, `./catalog.json`                |
+| [`@strut/ui-web`](packages/ui-web/README.md)         | `0.2.0`  | 148 cataloged React 19 / Base UI components, DataTable v8, motion      | `.`, `./command-palette`, `./data-table`, `./catalog.json`                |
 | [`@strut/core`](packages/core/README.md)             | `0.2.0`  | Zod v4 schemas, `Result<T, E>`, RBAC, branded IDs, `createI18n()`      | `.`, `./hooks` (client-only)                                              |
 | [`@strut/db`](packages/db/README.md)                 | `0.2.0`  | Composed Drizzle PG schema, RLS helpers, migrator, seeds               | `.`, `./schema`, `./rls`, `./migrate`, `./seed-data`, `./seed-enterprise` |
 | [`@strut/api`](packages/api/README.md)               | `0.2.0`  | Hono kernel (`createStrutApp`), Clean Arch modules, 7 batteries, RPC   | `.`, `./modules`, `./batteries`, `./rpc`                                  |
@@ -23,22 +23,23 @@ Instead of copy-pasting a monolithic starter into every client project, client a
 
 ## Quick Start: Framework Development (Monorepo)
 
-### Instant Memory Mode (default, no PostgreSQL required)
+### Local dev (embedded PGlite, no Docker Postgres required)
 
 ```powershell
 bun install
 bun run dev
 ```
 
+When `DATABASE_URL` is unset, the API boots **embedded PGlite** (migrated, RLS-applied, seeded).
+
 - **Web:** `http://localhost:5173` (proxies `/api` to `http://localhost:3001`)
 - **API:** `http://localhost:3001`
-- **Seed accounts (`USE_MEMORY_REPO=true`):**
-  - Admin (`*:*`): `admin@strut.dev` / `Admin123!`
-  - Member: `member@strut.dev` / `Member123!`
+- **Seed accounts (PGlite / Postgres):**
+  - Platform admin: `platform.admin@strut.dev` / `Admin123!`
 
-### PostgreSQL Mode
+### PostgreSQL Mode (production / CI)
 
-Set `USE_MEMORY_REPO=false`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` in `.env`, then push schema, apply Native RLS policies, and seed:
+Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` in `.env`, then push schema, apply Native RLS policies, and seed:
 
 ```powershell
 bun run db:push

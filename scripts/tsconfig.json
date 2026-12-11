@@ -2,7 +2,12 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022"],
-    "types": ["bun"]
+    "types": ["bun"],
+    "paths": {
+      "@strut/db": ["../packages/db/src/index.ts"],
+      "@strut/db/schema": ["../packages/db/src/schema/index.ts"],
+      "@strut/db/seed-data": ["../packages/db/src/seed-data.ts"]
+    }
   },
   "include": ["."]
 }

@@ -4,16 +4,12 @@ import {
   ok,
   type Result,
 } from "@strut/core";
-import {
-  notifications,
-  type StrutDb,
-  withSystemDb,
-  withTenantDb,
-} from "@strut/db";
+import { notifications, type StrutDb, type StrutTx } from "@strut/db";
 import {
   and,
   desc,
   eq,
+  getTableColumns,
   inArray,
   isNotNull,
   isNull,
@@ -21,12 +17,25 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { type DbError, dbTry } from "../../../lib/domain-error";
+import type { DbError } from "../../../lib/domain-error";
+import {
+  listPageOffset,
+  mapPaginatedWindowRows,
+} from "../../../lib/sql-helpers";
+import { systemDbRead, tenantDbRead } from "../../../lib/tenant-write";
 import type { NotificationDispatchInput } from "../../../shared/ports";
 import type {
   NotificationListResult,
   NotificationsRepository,
 } from "../domain/notifications.port";
+
+function ownedWhere(workspaceId: string, userId: string, id: string) {
+  return and(
+    eq(notifications.id, id),
+    eq(notifications.userId, userId),
+    eq(notifications.workspaceId, workspaceId),
+  );
+}
 
 function mapRow(r: typeof notifications.$inferSelect): NotificationItem {
   return {
@@ -64,8 +73,7 @@ export class DrizzleNotificationsRepository implements NotificationsRepository {
     }
 
     const now = new Date();
-    type Tx = Parameters<Parameters<typeof withTenantDb>[2]>[0];
-    const runQuery = async (tx: Tx) => {
+    const runQuery = async (tx: StrutTx) => {
       const scopeCond =
         query.scope === "all"
           ? inArray(notifications.workspaceId, allowedWorkspaceIds)
@@ -77,133 +85,120 @@ export class DrizzleNotificationsRepository implements NotificationsRepository {
         lte(notifications.snoozedUntil, now),
       );
 
-      const [unreadRow] = await tx
+      const unreadWhere = and(
+        ...baseConds,
+        isNull(notifications.readAt),
+        isNull(notifications.archivedAt),
+        activeSnoozeCond,
+      );
+
+      const listConds = [
+        ...baseConds,
+        ...(query.includeArchived
+          ? []
+          : [isNull(notifications.archivedAt), activeSnoozeCond]),
+        ...(query.category ? [eq(notifications.category, query.category)] : []),
+        ...(query.unreadOnly ? [isNull(notifications.readAt)] : []),
+      ];
+
+      const cols = getTableColumns(notifications);
+      const listWhere = and(...listConds);
+      type NotificationListRow = typeof notifications.$inferSelect & {
+        total: number;
+        unreadCount: number;
+      };
+
+      const pageRows = await tx
         .select({
-          unreadCount: sql<number>`count(*)::int`,
+          ...cols,
+          total: sql<number>`count(*) over()::int`,
+          unreadCount: sql<number>`(select count(*)::int from ${notifications} where ${unreadWhere})`,
         })
         .from(notifications)
-        .where(
-          and(
-            ...baseConds,
-            isNull(notifications.readAt),
-            isNull(notifications.archivedAt),
-            activeSnoozeCond,
-          ),
-        );
-
-      const listConds = [...baseConds];
-      if (!query.includeArchived) {
-        listConds.push(isNull(notifications.archivedAt));
-        if (activeSnoozeCond) listConds.push(activeSnoozeCond);
-      }
-      if (query.category) {
-        listConds.push(eq(notifications.category, query.category));
-      }
-      if (query.unreadOnly) {
-        listConds.push(isNull(notifications.readAt));
-      }
-
-      const [totalRow] = await tx
-        .select({ total: sql<number>`count(*)::int` })
-        .from(notifications)
-        .where(and(...listConds));
-
-      const rows = await tx
-        .select()
-        .from(notifications)
-        .where(and(...listConds))
-        .orderBy(desc(notifications.createdAt))
+        .where(listWhere)
+        .orderBy(desc(notifications.createdAt), desc(notifications.id))
         .limit(query.pageSize)
-        .offset((query.page - 1) * query.pageSize);
+        .offset(listPageOffset(query.page, query.pageSize));
 
+      if (pageRows.length === 0) {
+        const metrics = await tx.execute(sql`
+          select
+            (select count(*)::int from ${notifications} where ${listWhere}) as total,
+            (select count(*)::int from ${notifications} where ${unreadWhere}) as unread_count
+        `);
+        const row = metrics.rows[0];
+        return {
+          items: [],
+          total: Number(row?.total ?? 0),
+          unreadCount: Number(row?.unread_count ?? 0),
+        };
+      }
+
+      const listed = await mapPaginatedWindowRows(
+        pageRows,
+        async () => undefined,
+        (r) => {
+          const { unreadCount: _skip, ...row } = r as NotificationListRow;
+          return mapRow(row);
+        },
+      );
       return {
-        items: rows.map(mapRow),
-        total: totalRow?.total ?? 0,
-        unreadCount: unreadRow?.unreadCount ?? 0,
+        ...listed,
+        unreadCount: pageRows[0]?.unreadCount ?? 0,
       };
     };
 
-    return dbTry(() =>
-      query.scope === "all"
-        ? withSystemDb(this.db, runQuery)
-        : withTenantDb(this.db, workspaceId, runQuery),
-    );
+    if (query.scope === "all") {
+      return systemDbRead(this.db, runQuery);
+    }
+    return tenantDbRead(this.db, workspaceId, runQuery);
   }
 
-  create(
-    workspaceId: string,
-    input: NotificationDispatchInput,
-  ): Promise<Result<void, DbError>> {
-    return dbTry(async () => {
-      await withTenantDb(this.db, workspaceId, (tx) =>
-        tx.insert(notifications).values({
-          id: `ntf_${crypto.randomUUID().slice(0, 8)}`,
-          workspaceId,
-          userId: input.userId,
-          titleKey: input.titleKey,
-          bodyParams: input.bodyParams,
-          type: input.type,
-          category: input.category ?? "system",
-          actorId: input.actorId ?? null,
-          actorName: input.actorName ?? null,
-          entityType: input.entityType ?? null,
-          entityId: input.entityId ?? null,
-          actionUrl: input.actionUrl ?? null,
-          actionMeta: input.actionMeta ?? null,
-        }),
-      );
+  create(workspaceId: string, input: NotificationDispatchInput) {
+    return tenantDbRead(this.db, workspaceId, async (tx) => {
+      await tx.insert(notifications).values({
+        id: `ntf_${crypto.randomUUID().slice(0, 8)}`,
+        workspaceId,
+        userId: input.userId,
+        titleKey: input.titleKey,
+        bodyParams: input.bodyParams,
+        type: input.type,
+        category: input.category ?? "system",
+        actorId: input.actorId ?? null,
+        actorName: input.actorName ?? null,
+        entityType: input.entityType ?? null,
+        entityId: input.entityId ?? null,
+        actionUrl: input.actionUrl ?? null,
+        actionMeta: input.actionMeta ?? null,
+      });
     });
   }
 
-  markRead(
-    workspaceId: string,
-    userId: string,
-    id: string,
-  ): Promise<Result<void, DbError>> {
-    return dbTry(async () => {
-      await withTenantDb(this.db, workspaceId, (tx) =>
-        tx
-          .update(notifications)
-          .set({ readAt: new Date() })
-          .where(
-            and(eq(notifications.id, id), eq(notifications.userId, userId)),
-          ),
-      );
+  markRead(workspaceId: string, userId: string, id: string) {
+    return tenantDbRead(this.db, workspaceId, async (tx) => {
+      await tx
+        .update(notifications)
+        .set({ readAt: new Date() })
+        .where(ownedWhere(workspaceId, userId, id));
     });
   }
 
-  markUnread(
-    workspaceId: string,
-    userId: string,
-    id: string,
-  ): Promise<Result<void, DbError>> {
-    return dbTry(async () => {
-      await withTenantDb(this.db, workspaceId, (tx) =>
-        tx
-          .update(notifications)
-          .set({ readAt: null })
-          .where(
-            and(eq(notifications.id, id), eq(notifications.userId, userId)),
-          ),
-      );
+  markUnread(workspaceId: string, userId: string, id: string) {
+    return tenantDbRead(this.db, workspaceId, async (tx) => {
+      await tx
+        .update(notifications)
+        .set({ readAt: null })
+        .where(ownedWhere(workspaceId, userId, id));
     });
   }
 
-  archive(
-    workspaceId: string,
-    userId: string,
-    id: string,
-  ): Promise<Result<void, DbError>> {
-    return dbTry(async () => {
-      const now = new Date();
-      await withTenantDb(this.db, workspaceId, (tx) =>
-        tx
-          .update(notifications)
-          .set({ archivedAt: now, readAt: now })
-          .where(
-            and(eq(notifications.id, id), eq(notifications.userId, userId)),
-          ),
-      );
+  archive(workspaceId: string, userId: string, id: string) {
+    const now = new Date();
+    return tenantDbRead(this.db, workspaceId, async (tx) => {
+      await tx
+        .update(notifications)
+        .set({ archivedAt: now, readAt: now })
+        .where(ownedWhere(workspaceId, userId, id));
     });
   }
 
@@ -212,71 +207,47 @@ export class DrizzleNotificationsRepository implements NotificationsRepository {
     userId: string,
     id: string,
     snoozedUntil: string,
-  ): Promise<Result<void, DbError>> {
-    return dbTry(async () => {
-      await withTenantDb(this.db, workspaceId, (tx) =>
-        tx
-          .update(notifications)
-          .set({ snoozedUntil: new Date(snoozedUntil) })
-          .where(
-            and(eq(notifications.id, id), eq(notifications.userId, userId)),
-          ),
-      );
+  ) {
+    return tenantDbRead(this.db, workspaceId, async (tx) => {
+      await tx
+        .update(notifications)
+        .set({ snoozedUntil: new Date(snoozedUntil) })
+        .where(ownedWhere(workspaceId, userId, id));
     });
   }
 
-  markAllRead(
-    workspaceId: string,
-    userId: string,
-  ): Promise<Result<void, DbError>> {
-    return dbTry(async () => {
-      await withTenantDb(this.db, workspaceId, (tx) =>
-        tx
-          .update(notifications)
-          .set({ readAt: new Date() })
-          .where(
-            and(
-              eq(notifications.workspaceId, workspaceId),
-              eq(notifications.userId, userId),
-              isNull(notifications.readAt),
-            ),
+  markAllRead(workspaceId: string, userId: string) {
+    return tenantDbRead(this.db, workspaceId, async (tx) => {
+      await tx
+        .update(notifications)
+        .set({ readAt: new Date() })
+        .where(
+          and(
+            eq(notifications.workspaceId, workspaceId),
+            eq(notifications.userId, userId),
+            isNull(notifications.readAt),
           ),
-      );
+        );
     });
   }
 
-  clearRead(
-    workspaceId: string,
-    userId: string,
-  ): Promise<Result<void, DbError>> {
-    return dbTry(async () => {
-      await withTenantDb(this.db, workspaceId, (tx) =>
-        tx
-          .delete(notifications)
-          .where(
-            and(
-              eq(notifications.workspaceId, workspaceId),
-              eq(notifications.userId, userId),
-              isNotNull(notifications.readAt),
-            ),
+  clearRead(workspaceId: string, userId: string) {
+    return tenantDbRead(this.db, workspaceId, async (tx) => {
+      await tx
+        .delete(notifications)
+        .where(
+          and(
+            eq(notifications.workspaceId, workspaceId),
+            eq(notifications.userId, userId),
+            isNotNull(notifications.readAt),
           ),
-      );
+        );
     });
   }
 
-  remove(
-    workspaceId: string,
-    userId: string,
-    id: string,
-  ): Promise<Result<void, DbError>> {
-    return dbTry(async () => {
-      await withTenantDb(this.db, workspaceId, (tx) =>
-        tx
-          .delete(notifications)
-          .where(
-            and(eq(notifications.id, id), eq(notifications.userId, userId)),
-          ),
-      );
+  remove(workspaceId: string, userId: string, id: string) {
+    return tenantDbRead(this.db, workspaceId, async (tx) => {
+      await tx.delete(notifications).where(ownedWhere(workspaceId, userId, id));
     });
   }
 }

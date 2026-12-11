@@ -60,9 +60,9 @@ function resolveTemplateDir(override?: string): string {
     return abs;
   }
   const candidates = [
-    resolve(import.meta.dir, "../../templates/client-app"),
     resolve(import.meta.dir, "../templates/client-app"),
     resolve(import.meta.dir, "../../../../templates/client-app"),
+    resolve(import.meta.dir, "../../templates/client-app"),
   ];
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
@@ -156,6 +156,23 @@ function rewritePackageJsonForLocalTarballs(
   return `${JSON.stringify(parsed, null, 2)}\n`;
 }
 
+function rewriteBunfig(
+  content: string,
+  offlineMode: boolean,
+  registryUrl?: string,
+): string {
+  if (offlineMode) {
+    const stripped = content
+      .replace(/\n?# Scoped registry[\s\S]*?\[install\.scopes\][\s\S]*$/m, "")
+      .replace(/\[install\.scopes\][\s\S]*$/m, "")
+      .trimEnd();
+    return `${stripped}\n\n# Offline local tarball mode — @strut packages resolved via file: tarballs.\n`;
+  }
+  return registryUrl
+    ? content.replace("https://npm.pkg.github.com", registryUrl)
+    : content;
+}
+
 export function createStrutAppProject(
   options: CreateStrutAppOptions,
 ): CreateStrutAppResult {
@@ -198,21 +215,7 @@ export function createStrutAppProject(
       content = rewritePackageJsonForLocalTarballs(content, localTarballs);
     }
     if (normalizedRel === "bunfig.toml") {
-      if (offlineMode) {
-        const stripped = content
-          .replace(
-            /\n?# Scoped registry[\s\S]*?\[install\.scopes\][\s\S]*$/m,
-            "",
-          )
-          .replace(/\[install\.scopes\][\s\S]*$/m, "")
-          .trimEnd();
-        content = `${stripped}\n\n# Offline local tarball mode — @strut packages resolved via file: tarballs.\n`;
-      } else if (options.registryUrl) {
-        content = content.replace(
-          "https://npm.pkg.github.com",
-          options.registryUrl,
-        );
-      }
+      content = rewriteBunfig(content, offlineMode, options.registryUrl);
     }
 
     writeFileSync(dstPath, content, "utf8");

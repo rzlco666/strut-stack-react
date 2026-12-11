@@ -4,7 +4,8 @@ import {
   type NavBadgeTone,
   type NavIconName,
 } from "@strut/core";
-import { Button, Dialog, Input, Select } from "@strut/ui-web";
+import { Button, Input, Select } from "@strut/ui-web";
+import { Dialog } from "@strut/ui-web/overlays";
 import { useEffect, useState } from "react";
 import { strutHooks } from "../../../lib/api-client";
 import { IconPickerPopover } from "./IconPickerPopover";
@@ -45,6 +46,22 @@ const TONE_OPTIONS: { value: NavBadgeTone; label: string }[] = [
   { value: "danger", label: "Danger" },
 ];
 
+function validateNavEditor(
+  mode: NavEditorMode,
+  label: string,
+  to: string,
+  url: string,
+): string | null {
+  if (!label) return "Label is required";
+  if (mode === "link" && !isSafeInternalNavPath(to)) {
+    return "Path must start with /dashboard";
+  }
+  if (mode === "external" && !isSafeExternalNavUrl(url)) {
+    return "URL must be a valid https:// address";
+  }
+  return null;
+}
+
 export function NavItemEditorDialog({
   open,
   onOpenChange,
@@ -70,7 +87,7 @@ export function NavItemEditorDialog({
   });
 
   useEffect(() => {
-    if (!open || !initialValue) return;
+    if (!(open && initialValue)) return;
     setLabel(initialValue.label);
     setTo(initialValue.to ?? "/dashboard");
     setUrl(initialValue.url ?? "https://");
@@ -82,23 +99,23 @@ export function NavItemEditorDialog({
   }, [open, initialValue, mode]);
 
   const handleSave = () => {
-    if (!label.trim()) return setError("Label is required");
-    if (mode === "link" && !isSafeInternalNavPath(to.trim())) {
-      return setError("Path must start with /dashboard");
+    const trimmedLabel = label.trim();
+    const trimmedTo = to.trim();
+    const trimmedUrl = url.trim();
+    const err = validateNavEditor(mode, trimmedLabel, trimmedTo, trimmedUrl);
+    if (err) return setError(err);
+    const trimmedBadge = badgeText.trim();
+    const next: NavEditorValue = { mode, label: trimmedLabel };
+    if (initialValue?.id) next.id = initialValue.id;
+    if (mode === "link") next.to = trimmedTo;
+    if (mode === "external") next.url = trimmedUrl;
+    if (mode !== "section") next.icon = icon;
+    if (trimmedBadge) {
+      next.badgeText = trimmedBadge;
+      next.badgeTone = badgeTone;
     }
-    if (mode === "external" && !isSafeExternalNavUrl(url.trim())) {
-      return setError("URL must be a valid https:// address");
-    }
-    onSave({
-      mode,
-      ...(initialValue?.id ? { id: initialValue.id } : {}),
-      label: label.trim(),
-      ...(mode === "link" ? { to: to.trim() } : {}),
-      ...(mode === "external" ? { url: url.trim() } : {}),
-      ...(mode !== "section" ? { icon } : {}),
-      ...(badgeText.trim() ? { badgeText: badgeText.trim(), badgeTone } : {}),
-      ...(permission ? { permission } : {}),
-    });
+    if (permission) next.permission = permission;
+    onSave(next);
     onOpenChange(false);
   };
 

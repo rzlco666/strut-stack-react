@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@strut/tokens/tokens.css";
 @source "../../../packages/ui-web/src";
+@source "../../../packages/admin-ui/src";
 
 @layer base {
   body {

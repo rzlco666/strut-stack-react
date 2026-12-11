@@ -2,25 +2,34 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { resolveTokensSourceFiles } from "./paths";
 
+function isPrintableCode(code: number): boolean {
+  return (
+    code === 9 ||
+    code === 10 ||
+    code === 13 ||
+    (code >= 32 && code !== 127 && (code < 128 || code > 159))
+  );
+}
+
+function skipAnsiEscape(input: string, start: number): number {
+  let i = start + 2;
+  while (i < input.length) {
+    const c = input.charCodeAt(i);
+    if (c >= 64 && c <= 126) break;
+    i++;
+  }
+  return i;
+}
+
 function stripControlChars(input: string): string {
   let out = "";
   for (let i = 0; i < input.length; i++) {
     const code = input.charCodeAt(i);
     if (code === 27 && input[i + 1] === "[") {
-      i += 2;
-      while (i < input.length) {
-        const c = input.charCodeAt(i);
-        if (c >= 64 && c <= 126) break;
-        i++;
-      }
+      i = skipAnsiEscape(input, i);
       continue;
     }
-    if (
-      code === 9 ||
-      code === 10 ||
-      code === 13 ||
-      (code >= 32 && code !== 127 && (code < 128 || code > 159))
-    ) {
+    if (isPrintableCode(code)) {
       out += input[i] ?? "";
     }
   }
@@ -53,47 +62,33 @@ const RESERVED_SLUGS = [
 
 export function readDesignGuidelines(root: string) {
   const agentsPath = path.join(root, "AGENTS.md");
-  const agentsMd = existsSync(agentsPath)
-    ? sanitizeToolText(readFileSync(agentsPath, "utf8"))
-    : null;
+  if (!existsSync(agentsPath)) {
+    throw new Error("Invalid STRUT_ROOT: AGENTS.md not found");
+  }
   return {
-    design:
-      "Hybrid Solid Tactile content + opt-in Liquid Glass Optics on floating chrome only; semantic --strut-* OKLCH tokens only (0 hardcoded hex), concentric outer/padding/inner radii",
-    layersArchitecture: [
-      "Layer 1: Foundations (OKLCH ramps, concentric radii, springs)",
-      "Layer 2: Theme Presets (strut, flexoki, stone, pastel, monochrome)",
-      "Layer 3: Semantic Tokens (--strut-surface, --strut-accent, --strut-text-*)",
-      "Layer 4: Surface & Optics Layers (tactile-card vs glass-sidebar / LiquidGlass)",
-    ],
-    antiSlopRules: [
-      "Never use raw #FFFFFF, #000000, or uncalibrated AI purple-blue gradients",
-      "Max 2 font families per view; Sentence case on all UI copy",
-      "Solid Tactile surfaces for data tables/forms; Liquid Glass strictly on floating chrome",
-    ],
-    nativeReplacementPolicy: {
-      "<select>": "Select or Combobox",
-      "<input type='time'>": "TimePicker",
-      "<input type='color'>": "ColorPicker (OKLCH, zero hex)",
-      "<input type='password'>": "PasswordInput",
-      "<details> / <summary>": "Collapsible",
-      "<meter>": "Meter",
-      "<progress>": "ProgressBar",
-      "<dialog>": "Modal, Dialog, or Drawer",
-      "native spinner": "Spinner or DotMatrixLoader",
-    },
-    motion:
-      "80% CSS transitions / 20% LazyMotion strict (m.* only, never full motion.*), reducedMotion=user",
-    architecture:
-      "Clean Architecture in packages/api/src/modules/<slug>/{domain,application,infrastructure,presentation}",
-    i18n: "100% EN/ID key parity in packages/core/src/i18n/{en,id}.ts, useT() in web, labels? prop in ui-web",
-    rbac: "requirePermission('<slug>:<action>') on every API route; anti-self-lockout & LAST_SUPER_ADMIN_PROTECTED",
-    agentsMd,
+    contract:
+      "AGENTS.md is authoritative for tokens, UI, API security, i18n, and verification gates.",
+    agentsMd: sanitizeToolText(readFileSync(agentsPath, "utf8")),
+    mcpUi:
+      "Call search_ui then get_ui_code; importFrom uses subpaths for split @strut/ui-web exports.",
+    mcpCrud:
+      "bun run gen:crud wires all @strut:gen:* markers for tenant CRUD slices.",
   };
 }
 
 function readOptionalTokenFile(filePath: string | null): string | undefined {
   if (!filePath) return undefined;
   return sanitizeToolText(readFileSync(filePath, "utf8"));
+}
+
+function uniqueDataAttrs(css: string, name: string): string[] {
+  return Array.from(
+    new Set(
+      Array.from(
+        css.matchAll(new RegExp(`\\[data-${name}="([^"]+)"\\]`, "g")),
+      ).map((m) => m[1]),
+    ),
+  ).filter((v): v is string => Boolean(v));
 }
 
 export function readTokens(root: string, includeValues: boolean) {
@@ -105,24 +100,19 @@ export function readTokens(root: string, includeValues: boolean) {
   const semanticVars = Array.from(
     new Set(Array.from(css.matchAll(/--strut-[a-z0-9-]+/g)).map((m) => m[0])),
   );
-  const themePresets = ["strut", "flexoki", "stone", "pastel", "monochrome"];
-  const accents = [
-    "indigo",
-    "blue",
-    "emerald",
-    "orange",
-    "graphite",
-    "coral",
-    "sage",
-    "amber",
-    "lavender",
-    "sky",
-    "rose",
-  ];
-  const glassModes = ["solid", "subtle", "liquid", "spatial"];
-  const radiusScales = ["sharp", "crisp", "rounded", "pill"];
-  const densityScales = ["compact", "comfortable", "spacious"];
-  const fontPairings = ["geist", "editorial", "geometric", "technical"];
+  const themePresets = uniqueDataAttrs(css, "preset");
+  if (!themePresets.includes("strut")) themePresets.unshift("strut");
+  const accents = uniqueDataAttrs(css, "accent");
+  const glassModes = uniqueDataAttrs(css, "glass");
+  const radiusScales = uniqueDataAttrs(css, "radius");
+  const densityScales = uniqueDataAttrs(css, "density");
+  if (!densityScales.includes("comfortable")) {
+    densityScales.unshift("comfortable");
+  }
+  const fontPairings = uniqueDataAttrs(css, "font");
+  if (!fontPairings.includes("geist")) {
+    fontPairings.unshift("geist");
+  }
   const radiusVars = ["--radius-outer", "--radius-padding", "--radius-inner"];
   const springPresets = ["snappy", "fluid", "gentle"];
 
@@ -164,49 +154,28 @@ export function readTokens(root: string, includeValues: boolean) {
 const RECIPES = {
   landing: {
     file: "apps/web/src/pages/LandingPage.tsx",
-    structure: ["TextReveal hero", "BentoGrid + BentoCard"],
+    structure: "TextReveal hero; BentoGrid + BentoCard",
   },
   "dashboard-shell": {
     file: "apps/web/src/components/layout/DashboardShell.tsx",
-    structure: [
-      "ToastProvider",
-      "Collapsible glass aside",
-      "NAV_SECTIONS filtered by hasPermission",
-      "Header with NotificationBell, AccentPicker, ThemeSwitcher, LocaleSwitcher",
-      "CommandPalette (Ctrl+K)",
-    ],
+    structure:
+      "ToastProvider; glass aside; NAV_SECTIONS + hasPermission; header chrome; LazyCommandPalette (Ctrl+K)",
   },
   "data-table-page": {
     file: "apps/web/src/pages/RecordsPage.tsx",
-    structure: [
-      "useHasPermission guard + ForbiddenView",
-      "URL-synced TanStack Router search",
-      "DataTable with facets, date range, bulkActions",
-      "Sheet form + Dialog delete confirm",
-    ],
+    structure:
+      "ForbiddenView guard; URL-synced search; @strut/ui-web/data-table; sheet form; Dialog confirm",
   },
   "clean-api-module": {
     dir: "packages/api/src/modules/<slug>/",
-    layers: [
-      "domain/<slug>.port.ts",
-      "application/<slug>.service.ts",
-      "infrastructure/<slug>.{memory,drizzle}.ts",
-      "presentation/<slug>.routes.ts",
-      "index.ts (mount<Pascal>Module)",
-    ],
+    layers:
+      "domain/*.port.ts → application/*.service.ts → infrastructure/*.drizzle.ts → presentation/*.routes.ts",
   },
   "rbac-module": {
-    files: [
-      "packages/core/src/rbac/permissions.ts",
-      "packages/api/src/lib/auth-middleware.ts",
-      "packages/api/src/modules/rbac/",
-    ],
-    invariants: [
-      "WILDCARD_PERMISSION (*:*)",
-      "SYSTEM_ROLE_PROTECTED",
-      "LAST_SUPER_ADMIN_PROTECTED",
-      "SELF_ACTION_FORBIDDEN",
-    ],
+    files:
+      "packages/core/src/rbac/permissions.ts; packages/api/src/lib/auth-middleware.ts; packages/api/src/modules/rbac/",
+    invariants:
+      "*:* wildcard; SYSTEM_ROLE_PROTECTED; LAST_SUPER_ADMIN_PROTECTED; SELF_ACTION_FORBIDDEN",
   },
 } as const;
 
@@ -233,9 +202,41 @@ export function getCrudGeneratorGuide() {
       "packages/core/src/i18n/en.ts -> // @strut:gen:i18n-en",
       "packages/core/src/i18n/id.ts -> // @strut:gen:i18n-id",
       "packages/db/src/schema/index.ts -> // @strut:gen:db-schema",
-      "packages/api/src/app.ts -> // @strut:gen:api-modules",
+      "packages/api/src/modules/registry.ts -> // @strut:gen:api-modules",
       "apps/web/src/router.tsx -> // @strut:gen:web-routes",
       "apps/web/src/components/layout/nav-config.ts -> // @strut:gen:web-nav",
     ],
   };
+}
+
+const UI_SUBPATH_PACKAGES: Readonly<Record<string, string>> = {
+  AlertDialog: "@strut/ui-web/overlays",
+  CommandPalette: "@strut/ui-web/command-palette",
+  DataTable: "@strut/ui-web/data-table",
+  Dialog: "@strut/ui-web/overlays",
+  Sheet: "@strut/ui-web/overlays",
+  StatusIsland: "@strut/ui-web/status-island",
+  ThemeCustomizerPanel: "@strut/ui-web/theme-customizer",
+};
+
+const SHOWCASE_CATALOG_PATH = /^src\/(ai|editorial|saas|surfaces|telemetry)\//;
+const SHOWCASE_PRO_SOURCE =
+  /^src\/pro\/(ActionBar|CodeBlock|FileTree|OpticalLens|ResizableSplit|ShortcutList|SpecimenCard)\.tsx$/;
+
+function isShowcaseUiCatalogPath(filePath: string): boolean {
+  return (
+    SHOWCASE_CATALOG_PATH.test(filePath) || SHOWCASE_PRO_SOURCE.test(filePath)
+  );
+}
+
+export function uiComponentImportStatement(
+  componentName: string,
+  catalogFilePath?: string,
+): string {
+  const pkg =
+    UI_SUBPATH_PACKAGES[componentName] ??
+    (catalogFilePath && isShowcaseUiCatalogPath(catalogFilePath)
+      ? "@strut/ui-web/showcase"
+      : "@strut/ui-web");
+  return `import { ${componentName} } from "${pkg}";`;
 }

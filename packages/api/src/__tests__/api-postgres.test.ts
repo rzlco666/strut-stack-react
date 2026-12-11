@@ -1,109 +1,132 @@
 import { describe, expect, test } from "bun:test";
+import { seedLoginFor } from "@strut/db/seed-data";
 import { createApp } from "../app";
+import {
+  apiExpectMaintenanceBlocksSeedMember,
+  apiExpectStandardWriteValidation,
+  apiExpectWorkspaceHeaderGuards,
+  apiJson,
+  extractCookie,
+  signInSeed,
+  switchWorkspace,
+} from "../testing/test-kit";
 
 const runPg =
   process.env.RUN_PG_TESTS === "1" && Boolean(process.env.DATABASE_URL);
 
+function pgApp() {
+  return createApp({
+    env: {
+      NODE_ENV: "test",
+      PORT: 3001,
+      WEB_ORIGIN: "http://localhost:5173",
+      DATABASE_URL: process.env.DATABASE_URL ?? "",
+      BETTER_AUTH_SECRET:
+        process.env.BETTER_AUTH_SECRET ?? "test-secret-key-at-least-32-chars!!",
+      BETTER_AUTH_URL: "http://localhost:3001",
+    },
+  });
+}
+
 describe.skipIf(!runPg)("@strut/api live PostgreSQL 18 integration", () => {
   test("full end-to-end flow against real Drizzle Postgres + Better Auth", async () => {
-    const app = createApp({
-      env: {
-        NODE_ENV: "test",
-        USE_MEMORY_REPO: false,
-        PORT: 3001,
-        WEB_ORIGIN: "http://localhost:5173",
-        DATABASE_URL: process.env.DATABASE_URL ?? "",
-        BETTER_AUTH_SECRET:
-          process.env.BETTER_AUTH_SECRET ??
-          "test-secret-key-at-least-32-chars!!",
-        BETTER_AUTH_URL: "http://localhost:3001",
-      },
-    });
+    const app = pgApp();
 
-    const health = await app.request("/api/health");
-    expect(health.status).toBe(200);
+    await apiJson(app, "/api/health", { expectStatus: 200 });
+    const { data: publicSettings } = await apiJson<{
+      allowPublicSignUp: boolean;
+    }>(app, "/api/settings/public", { expectStatus: 200 });
+    expect(publicSettings.allowPublicSignUp).toBe(true);
 
-    const pub = await app.request("/api/settings/public");
-    expect(pub.status).toBe(200);
-
-    const signIn = await app.request("/api/auth/sign-in/email", {
+    await apiJson(app, "/api/auth/sign-up/email", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: "platform.admin@strut.dev",
-        password: "Admin123!",
-      }),
+      body: { name: "PG Gate", password: "Password123!" },
+      expectStatus: 400,
     });
-    expect(signIn.status).toBe(200);
-    const cookie = (signIn.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+
+    const { email, password } = seedLoginFor("platformAdmin");
+    const { res: signInRes } = await apiJson(app, "/api/auth/sign-in/email", {
+      method: "POST",
+      body: { email, password },
+      expectStatus: 200,
+    });
+    const cookie = extractCookie(signInRes);
     expect(cookie).toContain("better-auth.session_token=");
 
-    const me = await app.request("/api/me", { headers: { cookie } });
-    expect(me.status).toBe(200);
+    await apiJson(app, "/api/me", { cookie, expectStatus: 200 });
 
-    const [
-      recordsRes,
-      usersRes,
-      groupsRes,
-      rbacRes,
-      wsRes,
-      approvalsRes,
-      webhooksRes,
-      auditRes,
-      notifsRes,
-      analyticsRes,
-    ] = await Promise.all([
-      app.request("/api/records?page=1&pageSize=10", { headers: { cookie } }),
-      app.request("/api/users?page=1&pageSize=10", { headers: { cookie } }),
-      app.request("/api/groups", { headers: { cookie } }),
-      app.request("/api/rbac", { headers: { cookie } }),
-      app.request("/api/workspaces", { headers: { cookie } }),
-      app.request("/api/approvals", { headers: { cookie } }),
-      app.request("/api/webhooks", { headers: { cookie } }),
-      app.request("/api/audit?page=1&pageSize=10", { headers: { cookie } }),
-      app.request("/api/notifications", { headers: { cookie } }),
-      app.request("/api/analytics/overview?range=30d", {
-        headers: { cookie },
-      }),
-    ]);
+    const listPaths = [
+      "/api/records?page=1&pageSize=10",
+      "/api/users?page=1&pageSize=10",
+      "/api/groups",
+      "/api/rbac",
+      "/api/workspaces",
+      "/api/approvals",
+      "/api/webhooks",
+      "/api/audit?page=1&pageSize=10",
+      "/api/notifications",
+      "/api/analytics/overview?range=30d",
+    ] as const;
+    await Promise.all(
+      listPaths.map((path) =>
+        apiJson(app, path, { cookie, expectStatus: 200 }),
+      ),
+    );
 
-    for (const res of [
-      recordsRes,
-      usersRes,
-      groupsRes,
-      rbacRes,
-      wsRes,
-      approvalsRes,
-      webhooksRes,
-      auditRes,
-      notifsRes,
-      analyticsRes,
-    ]) {
-      expect(res.status).toBe(200);
-    }
+    await switchWorkspace(app, cookie, "ws_acme", 200);
 
-    const createRec = await app.request("/api/records", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", cookie },
-      body: JSON.stringify({
-        title: "PG Integration Record",
-        status: "active",
-        priority: "high",
-        category: "engineering",
-        amountCents: 12500,
-        ownerName: "Admin",
-      }),
+    await apiJson(app, "/api/settings", {
+      method: "PATCH",
+      cookie,
+      body: { sessionTtlHours: 1 },
+      expectStatus: 200,
     });
-    expect(createRec.status).toBe(201);
-    const created = (await createRec.json()) as { id: string; code: string };
+    await apiJson(app, "/api/settings", {
+      method: "PATCH",
+      cookie,
+      body: { sessionTtlHours: 168 },
+      expectStatus: 200,
+    });
+
+    await apiExpectStandardWriteValidation(app, cookie);
+
+    const mtCookie = await signInSeed(app, "multiTenant");
+    await switchWorkspace(app, mtCookie, "ws_acme", 200);
+    await apiExpectWorkspaceHeaderGuards(app, mtCookie);
+
+    const acmeAdminCookie = await signInSeed(app, "acmeAdmin");
+    await apiExpectMaintenanceBlocksSeedMember(
+      app,
+      acmeAdminCookie,
+      "dimasMember",
+      { restorePublicSignUp: true },
+    );
+
+    const { data: created } = await apiJson<{ id: string; code: string }>(
+      app,
+      "/api/records",
+      {
+        method: "POST",
+        cookie,
+        expectStatus: 201,
+        body: {
+          title: "PG Integration Record",
+          status: "active",
+          priority: "high",
+          category: "engineering",
+          amountCents: 12500,
+          ownerName: "Admin",
+        },
+      },
+    );
     expect(created.code).toMatch(/^ACM-\d+$/);
 
-    const delRec = await app.request("/api/records/bulk", {
+    await apiJson(app, "/api/records/bulk", {
       method: "POST",
-      headers: { "Content-Type": "application/json", cookie },
-      body: JSON.stringify({ ids: [created.id], action: "delete" }),
+      cookie,
+      expectStatus: 200,
+      body: { ids: [created.id], action: "delete" },
     });
-    expect(delRec.status).toBe(200);
   });
 
   test("PostgreSQL native RLS enforces default-deny & tenant isolation for strut_app", async () => {

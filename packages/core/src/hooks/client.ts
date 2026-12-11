@@ -25,6 +25,7 @@ import type {
   ImportRecordsInput,
   NavigationBundle,
   NotificationItem,
+  NotificationListQuery,
   NotificationPrefs,
   OverviewAnalytics,
   PermissionDto,
@@ -70,6 +71,7 @@ export interface StrutMeResponse {
   roles: { id: string; slug: string; name: string }[];
   groups: { id: string; name: string }[];
   permissions: string[];
+  maintenanceMode: boolean;
 }
 
 export interface RequestOpts {
@@ -123,7 +125,7 @@ export interface StrutApiClient {
   getSettings(opts?: RequestOpts): Promise<AppSettings>;
   updateSettings(input: UpdateAppSettingsInput): Promise<AppSettings>;
   listNotifications(
-    query?: Partial<import("../schemas/notifications").NotificationListQuery>,
+    query?: Partial<NotificationListQuery>,
     opts?: RequestOpts,
   ): Promise<{
     items: NotificationItem[];

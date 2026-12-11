@@ -136,7 +136,7 @@ export function renderApiRoutes(spec: CrudSpec): string {
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
 import { respondResult } from "../../../lib/respond";
-import { validate } from "../../../lib/validate";
+import { validate } from "../../../lib/respond";
 import type { ${pascal}Service } from "../application/${s}.service";
 
 export function create${pascal}Routes(service: ${pascal}Service) {
@@ -164,21 +164,16 @@ export function renderApiIndex(spec: CrudSpec): string {
   const pascal = slugToPascal(spec.slug);
   const s = spec.slug;
   return `import type { StrutDb } from "@strut/db";
-import type { MemoryStore } from "../../shared/memory-store";
 import type { AuditLogger } from "../../shared/ports";
 import { ${pascal}Service } from "./application/${s}.service";
 import { Drizzle${pascal}Repository } from "./infrastructure/${s}.drizzle";
-import { Memory${pascal}Repository } from "./infrastructure/${s}.memory";
 import { create${pascal}Routes } from "./presentation/${s}.routes";
 
 export function mount${pascal}Module(deps: {
-  db: StrutDb | null;
-  store: MemoryStore;
+  db: StrutDb;
   auditService: AuditLogger;
 }) {
-  const repo = deps.db
-    ? new Drizzle${pascal}Repository(deps.db)
-    : new Memory${pascal}Repository(deps.store);
+  const repo = new Drizzle${pascal}Repository(deps.db);
   return create${pascal}Routes(new ${pascal}Service(repo, deps.auditService));
 }
 `;

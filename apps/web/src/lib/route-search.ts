@@ -8,6 +8,16 @@ export interface BaseEntitySearch {
   targetId?: string;
 }
 
+const ROUTE_SEARCH_KEYS = [
+  "ws",
+  "focus",
+  "tab",
+  "deliveryId",
+  "status",
+  "search",
+  "targetId",
+] as const satisfies readonly (keyof BaseEntitySearch)[];
+
 function optStr(v: unknown): string | undefined {
   return typeof v === "string" && v.trim().length > 0 ? v.trim() : undefined;
 }
@@ -15,20 +25,10 @@ function optStr(v: unknown): string | undefined {
 export function parseBaseEntitySearch(
   raw: Record<string, unknown>,
 ): BaseEntitySearch {
-  const ws = optStr(raw.ws);
-  const focus = optStr(raw.focus);
-  const tab = optStr(raw.tab);
-  const deliveryId = optStr(raw.deliveryId);
-  const status = optStr(raw.status);
-  const search = optStr(raw.search);
-  const targetId = optStr(raw.targetId);
-  return {
-    ...(ws ? { ws } : {}),
-    ...(focus ? { focus } : {}),
-    ...(tab ? { tab } : {}),
-    ...(deliveryId ? { deliveryId } : {}),
-    ...(status ? { status } : {}),
-    ...(search ? { search } : {}),
-    ...(targetId ? { targetId } : {}),
-  };
+  const out: BaseEntitySearch = {};
+  for (const key of ROUTE_SEARCH_KEYS) {
+    const v = optStr(raw[key]);
+    if (v) out[key] = v;
+  }
+  return out;
 }

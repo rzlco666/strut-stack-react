@@ -7,6 +7,9 @@
       "devDependencies": {
         "@biomejs/biome": "^2.6.0",
         "@types/bun": "^1.4.0",
+        "@types/pg": "^8.16.0",
+        "drizzle-orm": "0.45.4",
+        "pg": "^8.16.0",
         "turbo": "^2.11.0",
         "typescript": "^5.8.0",
       },
@@ -24,6 +27,7 @@
         "@fontsource-variable/source-serif-4": "^5.3.1",
         "@fontsource/instrument-serif": "^5.3.0",
         "@gravity-ui/icons": "^2.7.0",
+        "@strut/admin-ui": "workspace:*",
         "@strut/core": "workspace:*",
         "@strut/tokens": "workspace:*",
         "@strut/ui-web": "workspace:*",
@@ -52,18 +56,26 @@
       "name": "@strut/admin-ui",
       "version": "0.2.0",
       "devDependencies": {
+        "@gravity-ui/icons": "^2.7.0",
         "@strut/core": "workspace:*",
         "@strut/tokens": "workspace:*",
         "@strut/ui-web": "workspace:*",
+        "@tanstack/react-query": "^5.108.0",
+        "@tanstack/react-router": "^1.133.0",
+        "@tanstack/react-table": "^8.21.0",
         "@types/react": "^19.3.0",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
         "typescript": "^5.8.0",
       },
       "peerDependencies": {
+        "@gravity-ui/icons": "^2.7.0",
         "@strut/core": "^0.2.0",
         "@strut/tokens": "^0.2.0",
         "@strut/ui-web": "^0.2.0",
+        "@tanstack/react-query": "^5.108.0",
+        "@tanstack/react-router": "^1.133.0",
+        "@tanstack/react-table": "^8.21.0",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
       },
@@ -104,6 +116,7 @@
       "name": "@strut/core",
       "version": "0.2.0",
       "dependencies": {
+        "@strut/tokens": "workspace:*",
         "zustand": "^5.1.0",
       },
       "devDependencies": {
@@ -126,6 +139,7 @@
       "name": "@strut/db",
       "version": "0.2.0",
       "dependencies": {
+        "@electric-sql/pglite": "^0.6.1",
         "@strut/core": "workspace:*",
       },
       "devDependencies": {
@@ -178,6 +192,9 @@
         "react-dom": "^19.0.0",
       },
     },
+  },
+  "overrides": {
+    "drizzle-orm": "0.45.4",
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
@@ -265,6 +282,8 @@
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.9", "", { "os": "win32", "cpu": "x64" }, "sha512-mwarNc4GEg5JknsRaJDyJDFr4kICD7snsGM8yYFOoIHimSU1ekWNbcZ44QDa6/30fUZC9077wbBpXE8fp03aug=="],
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
+
+    "@electric-sql/pglite": ["@electric-sql/pglite@0.6.1", "", {}, "sha512-vdKk6mgzw8uqouCyPa20eNhPafF1OI5LXTvdWBj2plJhDHT2j5ohDdVdZUClJrWwU5MZZB018z68qZec/JmjRw=="],
 
     "@esbuild-kit/core-utils": ["@esbuild-kit/core-utils@3.3.2", "", { "dependencies": { "esbuild": "~0.18.20", "source-map-support": "^0.5.21" } }, "sha512-sPRAnw9CdSsRmEtnsl2WXWdyquogVpB3yZ3dgwJfe8zrOzTsV7cJvmwrKVa+0ma5BoiGJ+BoqkMvawbayKUsqQ=="],
 

@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches:
-      - main
+      - master
   pull_request:
 
 concurrency:
@@ -11,23 +11,112 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Verify
+  static:
+    name: Static checks
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.5"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run check:hex
+      - run: bun run check:security
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    needs: static
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            .turbo/cache
+          key: turbo-test-${{ runner.os }}-${{ hashFiles('bun.lock', 'packages/**', 'apps/**') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build:packages
+      - run: bun run test
+      - run: bun run mcp:test
 
-      - name: Build workspace packages
-        run: bun run build:packages
+  build:
+    name: Build and typecheck
+    runs-on: ubuntu-latest
+    needs: static
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            .turbo/cache
+          key: turbo-build-${{ runner.os }}-${{ hashFiles('bun.lock', 'packages/**', 'apps/**') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build:packages
+      - run: bun run typecheck
+      - run: bun run build
 
-      - name: Run verification suite
-        run: bun run check:all
+  postgres:
+    name: PostgreSQL RLS tests
+    runs-on: ubuntu-latest
+    needs: static
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: strut
+          POSTGRES_PASSWORD: strut
+          POSTGRES_DB: strut_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U strut -d strut_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://strut:strut@localhost:5432/strut_test
+      BETTER_AUTH_SECRET: test-secret-key-at-least-32-chars!!
+      BETTER_AUTH_URL: http://localhost:3001
+      RUN_PG_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build:packages
+      - run: bun run db:push
+      - run: bun run --filter @strut/db db:rls
+      - run: bun run db:seed
+      - run: bun --env-file=.env test packages/api/src/__tests__/api-postgres.test.ts
+
+  template-smoke:
+    name: Client template smoke
+    runs-on: ubuntu-latest
+    needs: static
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - run: bun run build:packages
+      - working-directory: templates/client-app
+        run: bun run typecheck

@@ -23,7 +23,6 @@ export function renderWebSheet(spec: CrudSpec): string {
     "Button",
     ...(hasInput ? ["Input"] : []),
     ...(hasSelect ? ["Select"] : []),
-    "Sheet",
     ...(hasSwitch ? ["Switch"] : []),
     "useToast",
   ].join(", ");
@@ -50,6 +49,7 @@ export function renderWebSheet(spec: CrudSpec): string {
 
   return `import { ${coreImports} } from "@strut/core";
 import { ${uiImports} } from "@strut/ui-web";
+import { Sheet } from "@strut/ui-web/overlays";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { apiRequest, resolveErrorMessage } from "../../lib/api-client";

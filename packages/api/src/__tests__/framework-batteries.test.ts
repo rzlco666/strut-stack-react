@@ -37,17 +37,37 @@ import {
 } from "../batteries-entry";
 import { createStrutApp, type StrutModule } from "../index";
 import { createSimpleRateLimit } from "../lib/middleware";
-import { AuditService } from "../modules/audit/application/audit.service";
-import { MemoryAuditRepository } from "../modules/audit/infrastructure/audit.memory";
-import { WebhooksService } from "../modules/webhooks/application/webhooks.service";
-import { MemoryWebhooksRepository } from "../modules/webhooks/infrastructure/webhooks.memory";
 import {
   composeModules,
   coreAdminModuleIds,
   createStandardModuleRegistry,
   enterpriseModuleIds,
 } from "../modules-entry";
-import { MemoryStore } from "../shared/memory-store";
+import { apiJson, TEST_API_ENV, withTestApp } from "../testing/test-kit";
+
+function createMockRedisClient(): RedisClientLike {
+  const kv = new Map<string, string>();
+  const counts = new Map<string, number>();
+  const ttls = new Map<string, number>();
+  return {
+    get: async (k) => kv.get(k) ?? null,
+    set: async (k, v) => {
+      kv.set(k, v);
+      return "OK";
+    },
+    del: async (k) => (kv.delete(k) ? 1 : 0),
+    incr: async (k) => {
+      const next = (counts.get(k) ?? 0) + 1;
+      counts.set(k, next);
+      return next;
+    },
+    pexpire: async (k, ms) => {
+      ttls.set(k, ms);
+      return 1;
+    },
+    pttl: async (k) => ttls.get(k) ?? -1,
+  };
+}
 
 const pgDialect = new PgDialect();
 
@@ -56,97 +76,120 @@ function compileSql(query: SQL): { sql: string; params: unknown[] } {
   return { sql: built.sql, params: built.params };
 }
 
+function recordingSqlExecutor(
+  onQuery: (compiled: { sql: string; params: unknown[] }) => {
+    rows: readonly Record<string, unknown>[];
+  },
+): {
+  executor: SqlExecutor;
+  queries: Array<{ sql: string; params: unknown[] }>;
+} {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
+  const executor: SqlExecutor = {
+    execute: async (q) => {
+      const compiled = compileSql(q);
+      queries.push(compiled);
+      return onQuery(compiled);
+    },
+  };
+  return { executor, queries };
+}
+
+function billingModule(tier: string): StrutModule {
+  return {
+    id: "billing",
+    basePath: "/billing",
+    permissions: ["billing:read"],
+    public: true,
+    register: (app) => {
+      app.get("/plan", (c) => c.json({ tier }));
+    },
+  };
+}
+
+const reportsModule: StrutModule = {
+  id: "reports",
+  basePath: "/reports",
+  permissions: ["reports:read"],
+  public: true,
+  register: (app) => {
+    app.get("/summary", (c) => c.json({ count: 42 }));
+  },
+};
+
 describe("Pluggable Kernel & Mountable Modules", () => {
-  test("createStrutApp mounts custom modules, overrides by id, returns X-Request-Id, and custom brandName", async () => {
-    const baseBilling: StrutModule = {
-      id: "billing",
-      basePath: "/billing",
-      permissions: ["billing:read"],
-      public: true,
-      register: (app) => {
-        app.get("/plan", (c) => c.json({ tier: "default" }));
+  test("createStrutApp mounts custom modules, health probes, X-Request-Id, and custom brandName", async () => {
+    await withTestApp(
+      async ({ app, db }) => {
+        const { data: planBody, res: planRes } = await apiJson(
+          app,
+          "/api/billing/plan",
+          {
+            headers: { "X-Request-Id": "req-custom-123" },
+            expectStatus: 200,
+          },
+        );
+        expect(planRes.headers.get("x-request-id")).toBe("req-custom-123");
+        expect(planBody).toEqual({ tier: "enterprise-override" });
+
+        const { data: reportsBody, res: reportsRes } = await apiJson(
+          app,
+          "/api/reports/summary",
+          { expectStatus: 200 },
+        );
+        expect(reportsRes.headers.get("x-request-id")).toBeTruthy();
+        expect(reportsBody).toEqual({ count: 42 });
+
+        const { data: settingsBody } = await apiJson(
+          app,
+          "/api/settings/public",
+          {
+            expectStatus: 200,
+          },
+        );
+        expect(settingsBody).toMatchObject({
+          appName: "Acme Cloud Console",
+        });
+
+        const { data: healthBody } = await apiJson(app, "/api/health", {
+          expectStatus: 200,
+        });
+        expect(healthBody).toMatchObject({
+          status: "ok",
+          db: "ok",
+        });
+
+        const degradedApp = createStrutApp({
+          db,
+          env: TEST_API_ENV,
+          healthProbe: async () => {
+            throw new Error("connection refused");
+          },
+        });
+        const errHealth = await degradedApp.request("/api/health");
+        expect(errHealth.status).toBe(503);
+        expect(await errHealth.json()).toMatchObject({
+          status: "degraded",
+          db: "error",
+        });
       },
-    };
-
-    const customBillingOverride: StrutModule = {
-      id: "billing",
-      basePath: "/billing",
-      permissions: ["billing:read"],
-      public: true,
-      register: (app) => {
-        app.get("/plan", (c) => c.json({ tier: "enterprise-override" }));
+      {
+        brandName: "Acme Cloud Console",
+        modules: [billingModule("default"), reportsModule],
+        overrides: [billingModule("enterprise-override")],
       },
-    };
+    );
 
-    const reportsModule: StrutModule = {
-      id: "reports",
-      basePath: "/reports",
-      permissions: ["reports:read"],
-      public: true,
-      register: (app) => {
-        app.get("/summary", (c) => c.json({ count: 42 }));
-      },
-    };
-
-    const app = createStrutApp({
-      store: new MemoryStore(),
-      brandName: "Acme Cloud Console",
-      modules: [baseBilling, reportsModule],
-      overrides: [customBillingOverride],
+    const noProbeApp = createStrutApp({
+      env: TEST_API_ENV,
+      db: null,
+      mountAuthRoutes: false,
     });
-
-    const planRes = await app.request("/api/billing/plan", {
-      headers: { "X-Request-Id": "req-custom-123" },
-    });
-    expect(planRes.status).toBe(200);
-    expect(planRes.headers.get("x-request-id")).toBe("req-custom-123");
-    expect(await planRes.json()).toEqual({ tier: "enterprise-override" });
-
-    const reportsRes = await app.request("/api/reports/summary");
-    expect(reportsRes.status).toBe(200);
-    const generatedReqId = reportsRes.headers.get("x-request-id");
-    expect(generatedReqId).toBeTruthy();
-    expect(await reportsRes.json()).toEqual({ count: 42 });
-
-    const settingsRes = await app.request("/api/settings/public");
-    expect(settingsRes.status).toBe(200);
-    const settingsBody: unknown = await settingsRes.json();
-    expect(settingsBody).toMatchObject({
-      appName: "Acme Cloud Console",
-    });
-  });
-
-  test("DB-aware /api/health returns 200 healthy, 200 memory, and 503 degraded", async () => {
-    const memoryApp = createStrutApp({ store: new MemoryStore() });
-    const memHealth = await memoryApp.request("/api/health");
+    const memHealth = await noProbeApp.request("/api/health");
     expect(memHealth.status).toBe(200);
     expect(await memHealth.json()).toMatchObject({
       status: "ok",
-      db: "memory",
-    });
-
-    const healthyDbApp = createStrutApp({
-      store: new MemoryStore(),
-      healthProbe: async () => true,
-    });
-    const okHealth = await healthyDbApp.request("/api/health");
-    expect(okHealth.status).toBe(200);
-    expect(await okHealth.json()).toMatchObject({
-      status: "ok",
-      db: "ok",
-    });
-
-    const degradedDbApp = createStrutApp({
-      store: new MemoryStore(),
-      healthProbe: async () => {
-        throw new Error("connection refused");
-      },
-    });
-    const errHealth = await degradedDbApp.request("/api/health");
-    expect(errHealth.status).toBe(503);
-    expect(await errHealth.json()).toMatchObject({
-      status: "degraded",
-      db: "error",
+      db: "none",
     });
   });
 
@@ -410,10 +453,9 @@ describe("Battery 3 — Storage", () => {
     expect(download.ok).toBe(true);
     if (download.ok && upload.ok) {
       expect(download.data.url).not.toBe(upload.data.url);
-      const parsedDl = new URL(download.data.url);
-      expect(parsedDl.searchParams.get("X-Amz-Signature")).toMatch(
-        /^[0-9a-f]{64}$/,
-      );
+      expect(
+        new URL(download.data.url).searchParams.get("X-Amz-Signature"),
+      ).toMatch(/^[0-9a-f]{64}$/);
     }
   });
 });
@@ -492,39 +534,34 @@ describe("Battery 4 — Queue & Async Webhooks", () => {
   });
 
   test("PgQueue uses FOR UPDATE SKIP LOCKED parameterized SQL on strut_jobs", async () => {
-    const queries: Array<{ sql: string; params: unknown[] }> = [];
-    const mockDb: SqlExecutor = {
-      execute: async (q) => {
-        const compiled = compileSql(q);
-        queries.push(compiled);
-        if (compiled.sql.includes("FOR UPDATE SKIP LOCKED")) {
-          return {
-            rows: [
-              {
-                id: "job_1",
-                queue: "default",
-                name: "demo.job",
-                payload: { hello: "pg" },
-                status: "processing",
-                attempts: 1,
-                max_attempts: 3,
-                run_at: new Date(),
-                locked_at: new Date(),
-                locked_by: "worker-1",
-                last_error: null,
-                cron_key: null,
-                workspace_id: null,
-                created_at: new Date(),
-                updated_at: new Date(),
-              },
-            ],
-          };
-        }
-        return { rows: [] };
-      },
-    };
+    const { executor, queries } = recordingSqlExecutor((compiled) => {
+      if (compiled.sql.includes("FOR UPDATE SKIP LOCKED")) {
+        return {
+          rows: [
+            {
+              id: "job_1",
+              queue: "default",
+              name: "demo.job",
+              payload: { hello: "pg" },
+              status: "processing",
+              attempts: 1,
+              max_attempts: 3,
+              run_at: new Date(),
+              locked_at: new Date(),
+              locked_by: "worker-1",
+              last_error: null,
+              cron_key: null,
+              workspace_id: null,
+              created_at: new Date(),
+              updated_at: new Date(),
+            },
+          ],
+        };
+      }
+      return { rows: [] };
+    });
 
-    const pgQueue = new PgQueue(mockDb);
+    const pgQueue = new PgQueue(executor);
     let ran = false;
     pgQueue.registerWorker("demo.job", () => {
       ran = true;
@@ -535,45 +572,6 @@ describe("Battery 4 — Queue & Async Webhooks", () => {
     expect(queries[0]?.sql).toContain("FOR UPDATE SKIP LOCKED");
     expect(queries[0]?.sql).toContain("strut_jobs");
     expect(queries[1]?.sql).toContain("SET status = 'completed'");
-  });
-
-  test("WebhooksService dispatches via QueuePort when provided", async () => {
-    const store = new MemoryStore();
-    const audit = new AuditService(new MemoryAuditRepository(store));
-    const repo = new MemoryWebhooksRepository(store);
-    const queue = new MemoryQueue();
-    const svc = new WebhooksService(repo, audit, true, queue);
-
-    const wsId = store.workspaces[0]?.id ?? "ws_acme";
-    const createdEp = await repo.create(
-      wsId,
-      {
-        workspaceId: wsId,
-        name: "Queue Dispatch Hook",
-        url: "https://hooks.acme.test/events",
-        events: ["records.created"],
-      },
-      "whsec_live_testsecret1234567890",
-    );
-    expect(createdEp.ok).toBe(true);
-    if (!createdEp.ok) return;
-
-    await svc.emitEvent(wsId, "records.created", { recordId: "rec_test_1" });
-    expect(queue.allJobs.length).toBeGreaterThan(0);
-
-    const processed = await queue.processPending({ queue: "webhooks" });
-    expect(processed.ok).toBe(true);
-    if (processed.ok) {
-      expect(processed.data.completed).toBeGreaterThan(0);
-    }
-
-    const afterDeliveries = await repo.listDeliveries(wsId, createdEp.data.id);
-    expect(afterDeliveries.ok).toBe(true);
-    if (afterDeliveries.ok) {
-      expect(afterDeliveries.data.length).toBe(1);
-      expect(afterDeliveries.data[0]?.eventType).toBe("records.created");
-      expect(afterDeliveries.data[0]?.success).toBe(true);
-    }
   });
 });
 
@@ -608,21 +606,16 @@ describe("Battery 5 — Cache & Rate Limiting", () => {
   });
 
   test("PgRateLimitStore and PgCache execute parameterized upsert SQL", async () => {
-    const queries: Array<{ sql: string; params: unknown[] }> = [];
-    const mockDb: SqlExecutor = {
-      execute: async (q) => {
-        const compiled = compileSql(q);
-        queries.push(compiled);
-        if (compiled.sql.includes("strut_rate_limits")) {
-          return {
-            rows: [{ count: 2, reset_at: new Date(Date.now() + 60_000) }],
-          };
-        }
-        return { rows: [{ value: { cached: 1 }, expires_at: null }] };
-      },
-    };
+    const { executor, queries } = recordingSqlExecutor((compiled) => {
+      if (compiled.sql.includes("strut_rate_limits")) {
+        return {
+          rows: [{ count: 2, reset_at: new Date(Date.now() + 60_000) }],
+        };
+      }
+      return { rows: [{ value: { cached: 1 }, expires_at: null }] };
+    });
 
-    const pgRl = new PgRateLimitStore(mockDb);
+    const pgRl = new PgRateLimitStore(executor);
     const rlRes = await pgRl.consume("user:1", 5, 60_000);
     expect(rlRes.allowed).toBe(true);
     expect(rlRes.remaining).toBe(3);
@@ -630,35 +623,14 @@ describe("Battery 5 — Cache & Rate Limiting", () => {
     expect(queries[0]?.sql).toContain("ON CONFLICT (key) DO UPDATE");
     expect(queries[0]?.params[0]).toBe("user:1");
 
-    const pgCache = new PgCache(mockDb);
+    const pgCache = new PgCache(executor);
     await pgCache.set("session:1", { cached: 1 }, 5_000);
     const hit = await pgCache.get("session:1");
     expect(hit).toEqual({ cached: 1 });
   });
 
   test("RedisRateLimitStore and RedisCache work with RedisClientLike", async () => {
-    const kv = new Map<string, string>();
-    const counts = new Map<string, number>();
-    const ttls = new Map<string, number>();
-
-    const mockRedis: RedisClientLike = {
-      get: async (k) => kv.get(k) ?? null,
-      set: async (k, v) => {
-        kv.set(k, v);
-        return "OK";
-      },
-      del: async (k) => (kv.delete(k) ? 1 : 0),
-      incr: async (k) => {
-        const next = (counts.get(k) ?? 0) + 1;
-        counts.set(k, next);
-        return next;
-      },
-      pexpire: async (k, ms) => {
-        ttls.set(k, ms);
-        return 1;
-      },
-      pttl: async (k) => ttls.get(k) ?? -1,
-    };
+    const mockRedis = createMockRedisClient();
 
     const redisCache = new RedisCache(mockRedis);
     await redisCache.set("cfg", { theme: "dark" }, 30_000);

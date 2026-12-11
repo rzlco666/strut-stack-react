@@ -25,6 +25,17 @@ const drizzleFiles = [
 for (const file of drizzleFiles) {
   const text = await Bun.file(file).text();
   const lines = text.split("\n");
+  if (/\bthis\.db\.(select|insert|update|delete|execute)\b/.test(text)) {
+    const idx = lines.findIndex((l) =>
+      /\bthis\.db\.(select|insert|update|delete|execute)\b/.test(l),
+    );
+    addViolation(
+      file,
+      idx + 1,
+      "no-raw-drizzle-db",
+      "Use withTenantDb or withSystemDb (request tx safe on PGlite)",
+    );
+  }
   if (/\.set\(\s*\{[\s\S]{0,80}\.\.\.[A-Za-z_]/.test(text)) {
     const idx = lines.findIndex((l) => l.includes(".set("));
     addViolation(
@@ -36,7 +47,12 @@ for (const file of drizzleFiles) {
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
-    if (line.includes("ilike(") && !text.includes("escapeLike(")) {
+    if (
+      line.includes("ilike(") &&
+      !text.includes("escapeLike(") &&
+      !text.includes("likeContainsPattern(") &&
+      !text.includes("ilikeContains(")
+    ) {
       addViolation(
         file,
         i + 1,
@@ -65,8 +81,10 @@ const groupsSvc = await Bun.file(
   "packages/api/src/modules/groups/application/groups.service.ts",
 ).text();
 if (
-  !groupsSvc.includes("requireGroupPrivilegeCeiling") ||
-  !groupsSvc.includes("checkCanAssignRoles")
+  !(
+    groupsSvc.includes("requireGroupPrivilegeCeiling") &&
+    groupsSvc.includes("checkCanAssignRoles")
+  )
 ) {
   addViolation(
     "packages/api/src/modules/groups/application/groups.service.ts",
@@ -157,12 +175,44 @@ if (!mcpPaths.includes("realpathSync(")) {
   );
 }
 
+const tenantCtx = await Bun.file(
+  "packages/api/src/lib/tenant-context.ts",
+).text();
+if (
+  !(
+    tenantCtx.includes("maintenanceMode") &&
+    tenantCtx.includes("MAINTENANCE_MODE")
+  )
+) {
+  addViolation(
+    "packages/api/src/lib/tenant-context.ts",
+    1,
+    "tenant-maintenance-guard",
+    "tenantContextMiddleware must enforce MAINTENANCE_MODE from authUser.maintenanceMode",
+  );
+}
+
+for (const file of await scanFiles(
+  "packages/api/src/modules/**/application/*.ts",
+)) {
+  const text = await Bun.file(file).text();
+  if (!text.includes("Promise.all(")) continue;
+  const lines = text.split("\n");
+  const idx = lines.findIndex((l) => l.includes("Promise.all("));
+  addViolation(
+    file,
+    idx + 1,
+    "no-promise-all-in-services",
+    "Sequential await in services (shared request-tenant tx on PGlite)",
+  );
+}
+
 if (violations.length > 0) {
   console.error("Security invariant violations found:");
   for (const v of violations) console.error(`  ${v}`);
   process.exit(1);
 }
 
-console.log("check:security PASS (all 9 static security invariants verified)");
+console.log("check:security PASS (all 11 static security invariants verified)");
 
 export {};

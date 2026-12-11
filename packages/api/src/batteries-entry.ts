@@ -3,7 +3,6 @@ export {
   type BetterAuthSocialProviders,
   base32Decode,
   base32Encode,
-  buildSocialProviders,
   buildSocialProvidersFromEnv,
   type CreateInviteInput,
   generateBackupCodes,

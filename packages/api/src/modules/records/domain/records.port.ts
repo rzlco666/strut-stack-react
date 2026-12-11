@@ -11,6 +11,10 @@ import type {
 } from "@strut/core";
 import type { DbError } from "../../../lib/domain-error";
 
+export type RecordsWriteError =
+  | DbError
+  | { readonly type: "QUOTA_EXCEEDED"; readonly message: string };
+
 export interface RecordsRepository {
   list(
     workspaceId: string,
@@ -20,17 +24,17 @@ export interface RecordsRepository {
     workspaceId: string,
     id: string,
   ): Promise<Result<StrutRecord | null, DbError>>;
-  countRecords(workspaceId: string): Promise<Result<number, DbError>>;
-  getRecordLimit(workspaceId: string): Promise<Result<number, DbError>>;
   create(
     workspaceId: string,
     input: CreateRecordInput,
-  ): Promise<Result<StrutRecord, DbError>>;
+  ): Promise<Result<StrutRecord, RecordsWriteError>>;
   update(
     workspaceId: string,
     id: string,
     input: UpdateRecordInput,
-  ): Promise<Result<StrutRecord | null, DbError>>;
+  ): Promise<
+    Result<{ before: StrutRecord | null; after: StrutRecord | null }, DbError>
+  >;
   bulk(
     workspaceId: string,
     input: BulkRecordActionInput,
@@ -38,18 +42,18 @@ export interface RecordsRepository {
   importMany(
     workspaceId: string,
     items: CreateRecordInput[],
-  ): Promise<Result<number, DbError>>;
+  ): Promise<Result<number, RecordsWriteError>>;
   listComments(
     workspaceId: string,
     recordId: string,
-  ): Promise<Result<RecordComment[], DbError>>;
+  ): Promise<Result<RecordComment[] | null, DbError>>;
   addComment(
     workspaceId: string,
     recordId: string,
     authorId: string,
     authorName: string,
     body: string,
-  ): Promise<Result<RecordComment, DbError>>;
+  ): Promise<Result<RecordComment | null, DbError>>;
   listViews(
     workspaceId: string,
     userId: string,

@@ -7,15 +7,22 @@ Mountable and overridable admin shell, navigation helpers, and standard admin pa
 ```tsx
 import {
   composeAdminNav,
-  createAdminPageRegistry,
   DEFAULT_ADMIN_NAV_ITEMS,
-  DEFAULT_ADMIN_PAGES,
   StrutAdminShell,
 } from "@strut/admin-ui";
+import { AdminAppProvider } from "@strut/admin-ui/runtime";
+import {
+  createReferenceAdminPageRegistry,
+  GroupsPage,
+} from "@strut/admin-ui/pages";
 
-const registry = createAdminPageRegistry(DEFAULT_ADMIN_PAGES, {
-  users: CustomUsersPage,
-});
+// Per-route code splitting (reference app pattern):
+// `import("@strut/admin-ui/pages/GroupsPage")` via your router lazy API.
+
+const registry = createReferenceAdminPageRegistry();
+
+// Reference implementations need AdminAppProvider (hooks, i18n, permissions):
+// <AdminAppProvider value={bindings}><GroupsPage /></AdminAppProvider>
 
 const navItems = composeAdminNav(DEFAULT_ADMIN_NAV_ITEMS, [
   {

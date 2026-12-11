@@ -69,6 +69,124 @@ function moveId(ids: string[], from: number, to: number): string[] {
   return next;
 }
 
+function SidebarFolderNode({
+  node,
+  pathname,
+  collapsed,
+  editMode,
+  pinnedSet,
+  itemCount,
+  onToggleCollapseFolder,
+  onCloseMobile,
+  onTogglePin,
+  onToggleHide,
+  onOpenStudio,
+}: {
+  node: Extract<
+    SidebarNavProps["resolved"]["sections"][number]["items"][number],
+    { kind: "folder" }
+  >;
+  pathname: string;
+  collapsed: boolean;
+  editMode: boolean;
+  pinnedSet: Set<string>;
+  itemCount: (n: ResolvedNavLeaf) => number | undefined;
+  onToggleCollapseFolder: (id: string) => void;
+  onCloseMobile: () => void;
+  onTogglePin: (id: string) => void;
+  onToggleHide: (id: string) => void;
+  onOpenStudio: () => void;
+}) {
+  const hasActiveChild = node.children.some((c) =>
+    isNavLeafActive(c, pathname),
+  );
+  return (
+    <div className="space-y-0.5">
+      <button
+        type="button"
+        onClick={() => onToggleCollapseFolder(node.id)}
+        className="flex h-9 w-full items-center justify-between rounded-control px-2.5 text-body font-medium text-text-muted transition-colors hover:bg-surface-elevated/70 hover:text-text-primary"
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <NavIcon name={node.icon} />
+          {!collapsed ? <span className="truncate">{node.label}</span> : null}
+        </span>
+        {!collapsed ? (
+          <span className="flex items-center gap-1.5">
+            {node.collapsed && hasActiveChild ? (
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            ) : null}
+            {node.collapsed ? (
+              <ChevronRight className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </span>
+        ) : null}
+      </button>
+      {!(node.collapsed || collapsed) ? (
+        <div className="space-y-0.5 pl-4">
+          {node.children.map((child) => (
+            <SidebarNavItem
+              key={child.id}
+              item={child}
+              pathname={pathname}
+              collapsed={collapsed}
+              editMode={editMode}
+              isPinned={pinnedSet.has(child.id)}
+              count={itemCount(child)}
+              onCloseMobile={onCloseMobile}
+              onTogglePin={onTogglePin}
+              onToggleHide={onToggleHide}
+              onOpenStudio={onOpenStudio}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function resolveNavItemCount(
+  leaf: ResolvedNavLeaf,
+  totalRecords: number,
+  unreadCount: number,
+): number | undefined {
+  if (leaf.kind === "external") return undefined;
+  if (leaf.to === "/dashboard/data" && totalRecords) return totalRecords;
+  if (leaf.to === "/dashboard/notifications" && unreadCount > 0) {
+    return unreadCount;
+  }
+  return undefined;
+}
+
+function resolveSidebarClasses(
+  variant: SidebarNavProps["variant"],
+  width: SidebarNavProps["width"],
+  collapsible: SidebarNavProps["collapsible"],
+  collapsed: boolean,
+  isRight: boolean,
+) {
+  const desktopWidthClass = collapsed
+    ? collapsible === "offcanvas"
+      ? "w-64 lg:w-0 lg:overflow-hidden lg:border-0 lg:p-0 lg:m-0"
+      : "w-64 lg:w-16"
+    : WIDTH_CLASS[width];
+  const variantClass =
+    variant === "floating"
+      ? cn(
+          "glass-sidebar lg:sticky lg:top-3 lg:my-3 lg:h-[calc(100vh-1.5rem)] lg:rounded-panel",
+          isRight ? "lg:mr-3" : "lg:ml-3",
+        )
+      : variant === "inset"
+        ? "bg-transparent lg:sticky lg:top-0 lg:h-screen"
+        : cn(
+            "glass-sidebar lg:sticky lg:top-0 lg:h-screen lg:rounded-none",
+            isRight ? "lg:border-l" : "lg:border-r",
+          );
+  return { desktopWidthClass, variantClass };
+}
+
 export function SidebarNav(props: SidebarNavProps) {
   const {
     resolved,
@@ -107,33 +225,17 @@ export function SidebarNav(props: SidebarNavProps) {
   } | null>(null);
 
   const isRight = side === "right";
-  const desktopWidthClass = collapsed
-    ? collapsible === "offcanvas"
-      ? "w-64 lg:w-0 lg:overflow-hidden lg:border-0 lg:p-0 lg:m-0"
-      : "w-64 lg:w-16"
-    : WIDTH_CLASS[width];
-  const variantClass =
-    variant === "floating"
-      ? cn(
-          "glass-sidebar lg:sticky lg:top-3 lg:my-3 lg:h-[calc(100vh-1.5rem)] lg:rounded-panel",
-          isRight ? "lg:mr-3" : "lg:ml-3",
-        )
-      : variant === "inset"
-        ? "bg-transparent lg:sticky lg:top-0 lg:h-screen"
-        : cn(
-            "glass-sidebar lg:sticky lg:top-0 lg:h-screen lg:rounded-none",
-            isRight ? "lg:border-l" : "lg:border-r",
-          );
+  const { desktopWidthClass, variantClass } = resolveSidebarClasses(
+    variant,
+    width,
+    collapsible,
+    collapsed,
+    isRight,
+  );
 
   const pinnedSet = new Set(resolved.pinned.map((p) => p.id));
   const itemCount = (leaf: ResolvedNavLeaf) =>
-    leaf.kind !== "external" && leaf.to === "/dashboard/data" && totalRecords
-      ? totalRecords
-      : leaf.kind !== "external" &&
-          leaf.to === "/dashboard/notifications" &&
-          unreadCount > 0
-        ? unreadCount
-        : undefined;
+    resolveNavItemCount(leaf, totalRecords ?? 0, unreadCount ?? 0);
 
   return (
     <aside
@@ -276,55 +378,21 @@ export function SidebarNav(props: SidebarNavProps) {
               {!sec.collapsed || collapsed
                 ? sec.items.map((node, idx) => {
                     if (node.kind === "folder") {
-                      const hasActiveChild = node.children.some((c) =>
-                        isNavLeafActive(c, pathname),
-                      );
                       return (
-                        <div key={node.id} className="space-y-0.5">
-                          <button
-                            type="button"
-                            onClick={() => onToggleCollapseFolder(node.id)}
-                            className="flex h-9 w-full items-center justify-between rounded-control px-2.5 text-body font-medium text-text-muted transition-colors hover:bg-surface-elevated/70 hover:text-text-primary"
-                          >
-                            <span className="flex min-w-0 items-center gap-2.5">
-                              <NavIcon name={node.icon} />
-                              {!collapsed ? (
-                                <span className="truncate">{node.label}</span>
-                              ) : null}
-                            </span>
-                            {!collapsed ? (
-                              <span className="flex items-center gap-1.5">
-                                {node.collapsed && hasActiveChild ? (
-                                  <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                                ) : null}
-                                {node.collapsed ? (
-                                  <ChevronRight className="h-3.5 w-3.5" />
-                                ) : (
-                                  <ChevronDown className="h-3.5 w-3.5" />
-                                )}
-                              </span>
-                            ) : null}
-                          </button>
-                          {!node.collapsed && !collapsed ? (
-                            <div className="space-y-0.5 pl-4">
-                              {node.children.map((child) => (
-                                <SidebarNavItem
-                                  key={child.id}
-                                  item={child}
-                                  pathname={pathname}
-                                  collapsed={collapsed}
-                                  editMode={editMode}
-                                  isPinned={pinnedSet.has(child.id)}
-                                  count={itemCount(child)}
-                                  onCloseMobile={onCloseMobile}
-                                  onTogglePin={onTogglePin}
-                                  onToggleHide={onToggleHide}
-                                  onOpenStudio={onOpenStudio}
-                                />
-                              ))}
-                            </div>
-                          ) : null}
-                        </div>
+                        <SidebarFolderNode
+                          key={node.id}
+                          node={node}
+                          pathname={pathname}
+                          collapsed={collapsed}
+                          editMode={editMode}
+                          pinnedSet={pinnedSet}
+                          itemCount={itemCount}
+                          onToggleCollapseFolder={onToggleCollapseFolder}
+                          onCloseMobile={onCloseMobile}
+                          onTogglePin={onTogglePin}
+                          onToggleHide={onToggleHide}
+                          onOpenStudio={onOpenStudio}
+                        />
                       );
                     }
                     return (

@@ -19,7 +19,7 @@ This executes in order:
 1. `bun run lint` (`biome check .`)
 2. `bun run typecheck` (`turbo run typecheck && tsc -p scripts/tsconfig.json --noEmit`)
 3. `bun run check:hex` (zero hardcoded hex in `packages/ui-web/src` and `apps/web/src`)
-4. `bun run check:security` (all 9 static security invariants)
+4. `bun run check:security` (all 11 static security invariants)
 5. `bun test`
 6. `bun run mcp:test` (stdio smoke test)
 7. `bun run build`
@@ -39,7 +39,7 @@ When a live PostgreSQL instance or `.env` credentials are unavailable, explicitl
 
 ## Step 3 — Audit static and behavioral security invariants
 
-Confirm every touched file upholds the 9 static invariants enforced by `scripts/check-security.ts`:
+Confirm every touched file upholds the 11 static invariants enforced by `scripts/check-security.ts`:
 
 1. `no-drizzle-spread-set`: explicitly whitelist columns in `.set({ ... })` (never spread `...input`).
 2. `require-escape-like`: wrap search patterns in `escapeLike()` on every `ilike()` call.
@@ -50,6 +50,7 @@ Confirm every touched file upholds the 9 static invariants enforced by `scripts/
 7. `mcp-no-stdout-log`: write MCP diagnostics to `console.error()` only (zero `console.log()` in `packages/mcp-server/src/**`).
 8. `mcp-bounded-strings`: add `.max()` to every `z.string()` in `packages/mcp-server/src/tools.ts`.
 9. `mcp-realpath-containment`: preserve `realpathSync()` containment in `packages/mcp-server/src/paths.ts`.
+10. `tenant-maintenance-guard`: `tenantContextMiddleware` enforces `503 MAINTENANCE_MODE` when `authUser.maintenanceMode` is true (with platform-admin and `settings:manage` bypass).
 
 Verify behavioral invariants on touched auth, RBAC, tenant, or webhook paths:
 
@@ -61,4 +62,4 @@ Verify behavioral invariants on touched auth, RBAC, tenant, or webhook paths:
 
 - `bun run check:all` exits 0 with 0 errors and 0 warnings.
 - Live PostgreSQL + RLS suite exits 0 (when DB/Drizzle paths were touched), or is explicitly flagged as **not runtime-tested** if no DB is available.
-- All 9 static invariants and any relevant behavioral regression tests pass without weakened assertions or skipped checks.
+- All 11 static invariants and any relevant behavioral regression tests pass without weakened assertions or skipped checks.

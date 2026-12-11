@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  listPageQuery,
+  listPageSizeQuery,
+  optionalSearchQuery,
+  scopedIdSchema,
+  withAtLeastOneField,
+} from "./query-coercion";
 
 export const UserStatusSchema = z.enum(["active", "suspended"]);
 export type UserStatus = z.infer<typeof UserStatusSchema>;
@@ -21,10 +28,10 @@ export const UserSummarySchema = z.object({
 export type UserSummary = z.infer<typeof UserSummarySchema>;
 
 export const UsersQuerySchema = z.object({
-  search: z.string().trim().max(120).optional().catch(undefined),
-  status: UserStatusSchema.optional().catch(undefined),
-  page: z.coerce.number().int().min(1).catch(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(50).catch(20).default(20),
+  search: optionalSearchQuery,
+  status: UserStatusSchema.optional(),
+  page: listPageQuery,
+  pageSize: listPageSizeQuery(20, 50),
 });
 
 export type UsersQuery = z.infer<typeof UsersQuerySchema>;
@@ -35,13 +42,13 @@ export const CreateUserInputSchema = z.object({
   password: z.string().min(8).max(128),
   department: z.string().trim().max(80).nullable().optional(),
   jobTitle: z.string().trim().max(80).nullable().optional(),
-  roleIds: z.array(z.string()).max(50).default([]),
-  groupIds: z.array(z.string()).max(50).default([]),
+  roleIds: z.array(scopedIdSchema).max(50).default([]),
+  groupIds: z.array(scopedIdSchema).max(50).default([]),
 });
 
 export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
 
-export const UpdateUserInputSchema = z.object({
+export const UpdateUserInputSchema = withAtLeastOneField({
   name: z.string().trim().min(2).max(100).optional(),
   email: z.email().optional(),
   department: z.string().trim().max(80).nullable().optional(),
@@ -51,7 +58,7 @@ export const UpdateUserInputSchema = z.object({
 export type UpdateUserInput = z.infer<typeof UpdateUserInputSchema>;
 
 export const BulkUserStatusInputSchema = z.object({
-  ids: z.array(z.string().min(1)).min(1).max(50),
+  ids: z.array(scopedIdSchema).min(1).max(50),
   status: UserStatusSchema,
 });
 export type BulkUserStatusInput = z.infer<typeof BulkUserStatusInputSchema>;
@@ -61,11 +68,11 @@ export const UpdateUserStatusInputSchema = z.object({
 });
 
 export const AssignUserRolesInputSchema = z.object({
-  roleIds: z.array(z.string()).max(50),
+  roleIds: z.array(scopedIdSchema).max(50),
 });
 
 export const AssignUserGroupsInputSchema = z.object({
-  groupIds: z.array(z.string()).max(50),
+  groupIds: z.array(scopedIdSchema).max(50),
 });
 
 export const ResetUserPasswordInputSchema = z.object({

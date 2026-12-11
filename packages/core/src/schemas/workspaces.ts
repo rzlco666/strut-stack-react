@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialWithAtLeastOneField } from "./query-coercion";
 
 export const WorkspacePlanSchema = z.enum(["starter", "growth", "enterprise"]);
 export const WorkspaceStatusSchema = z.enum(["active", "suspended"]);
@@ -14,7 +15,7 @@ export const WorkspaceMembershipSummarySchema = z.object({
 });
 
 export const SwitchWorkspaceInputSchema = z.object({
-  workspaceId: z.string().min(1),
+  workspaceId: z.string().trim().min(1),
 });
 
 export const WorkspaceItemSchema = z.object({
@@ -37,7 +38,7 @@ export const WorkspaceItemSchema = z.object({
   updatedAt: z.string(),
 });
 
-export const CreateWorkspaceSchema = z.object({
+const WorkspaceMutableFieldsSchema = z.object({
   name: z.string().trim().min(2).max(80),
   slug: z
     .string()
@@ -45,17 +46,26 @@ export const CreateWorkspaceSchema = z.object({
     .min(2)
     .max(48)
     .regex(/^[a-z0-9-]+$/),
-  plan: WorkspacePlanSchema.default("enterprise"),
+  plan: WorkspacePlanSchema,
   domain: z.string().trim().min(3).max(120),
+  region: z.string().trim().min(2).max(40),
+  seatLimit: z.number().int().min(1).max(10000),
+  recordLimit: z.number().int().min(10).max(1000000),
+  webhookLimit: z.number().int().min(1).max(500),
+  status: WorkspaceStatusSchema.optional(),
+});
+
+export const CreateWorkspaceSchema = WorkspaceMutableFieldsSchema.extend({
+  plan: WorkspacePlanSchema.default("enterprise"),
   region: z.string().trim().min(2).max(40).default("us-east-1"),
   seatLimit: z.number().int().min(1).max(10000).default(50),
   recordLimit: z.number().int().min(10).max(1000000).default(5000),
   webhookLimit: z.number().int().min(1).max(500).default(20),
 });
 
-export const UpdateWorkspaceSchema = CreateWorkspaceSchema.partial().extend({
-  status: WorkspaceStatusSchema.optional(),
-});
+export const UpdateWorkspaceSchema = partialWithAtLeastOneField(
+  WorkspaceMutableFieldsSchema,
+);
 
 export type WorkspaceItem = z.infer<typeof WorkspaceItemSchema>;
 export type WorkspaceMembershipSummary = z.infer<

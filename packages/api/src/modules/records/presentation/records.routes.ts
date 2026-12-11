@@ -4,14 +4,12 @@ import {
   CreateRecordInputSchema,
   CreateSavedViewInputSchema,
   ImportRecordsInputSchema,
-  ok,
   RecordsQuerySchema,
   UpdateRecordInputSchema,
 } from "@strut/core";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
-import { respondResult } from "../../../lib/respond";
-import { validate } from "../../../lib/validate";
+import { actor, respondResult, tenant, validate } from "../../../lib/respond";
 import type { RecordsService } from "../application/records.service";
 
 export function createRecordsRoutes(service: RecordsService) {
@@ -23,41 +21,29 @@ export function createRecordsRoutes(service: RecordsService) {
       async (c) => {
         return respondResult(
           c,
-          await service.list(
-            c.get("authUser").activeWorkspaceId,
-            c.req.valid("query"),
-          ),
+          await service.list(tenant(c), c.req.valid("query")),
         );
       },
     )
     .get("/views", requirePermission("records:read"), async (c) => {
-      const u = c.get("authUser");
+      const u = actor(c);
       return respondResult(
         c,
         await service.listViews(u.activeWorkspaceId, u.id),
       );
     })
     .get("/:id", requirePermission("records:read"), async (c) =>
-      respondResult(
-        c,
-        await service.findById(
-          c.get("authUser").activeWorkspaceId,
-          c.req.param("id"),
-        ),
-      ),
+      respondResult(c, await service.findById(tenant(c), c.req.param("id"))),
     )
     .delete("/:id", requirePermission("records:delete"), async (c) =>
-      respondResult(
-        c,
-        await service.remove(c.get("authUser"), c.req.param("id")),
-      ),
+      respondResult(c, await service.remove(actor(c), c.req.param("id"))),
     )
     .post(
       "/views",
       requirePermission("records:read"),
       validate("json", CreateSavedViewInputSchema),
       async (c) => {
-        const u = c.get("authUser");
+        const u = actor(c);
         const body = c.req.valid("json");
         return respondResult(
           c,
@@ -72,14 +58,15 @@ export function createRecordsRoutes(service: RecordsService) {
       },
     )
     .delete("/views/:viewId", requirePermission("records:read"), async (c) => {
-      const u = c.get("authUser");
-      const res = await service.deleteView(
-        u.activeWorkspaceId,
-        u.id,
-        c.req.param("viewId"),
+      const u = actor(c);
+      return respondResult(
+        c,
+        await service.deleteView(
+          u.activeWorkspaceId,
+          u.id,
+          c.req.param("viewId"),
+        ),
       );
-      if (!res.ok) return respondResult(c, res);
-      return respondResult(c, ok({ ok: true }));
     })
     .post(
       "/import",
@@ -88,10 +75,7 @@ export function createRecordsRoutes(service: RecordsService) {
       async (c) => {
         return respondResult(
           c,
-          await service.importMany(
-            c.get("authUser"),
-            c.req.valid("json").items,
-          ),
+          await service.importMany(actor(c), c.req.valid("json").items),
           201,
         );
       },
@@ -99,10 +83,7 @@ export function createRecordsRoutes(service: RecordsService) {
     .get("/:id/comments", requirePermission("records:read"), async (c) => {
       return respondResult(
         c,
-        await service.listComments(
-          c.get("authUser").activeWorkspaceId,
-          c.req.param("id"),
-        ),
+        await service.listComments(tenant(c), c.req.param("id")),
       );
     })
     .post(
@@ -113,7 +94,7 @@ export function createRecordsRoutes(service: RecordsService) {
         return respondResult(
           c,
           await service.addComment(
-            c.get("authUser"),
+            actor(c),
             c.req.param("id"),
             c.req.valid("json").body,
           ),
@@ -128,7 +109,7 @@ export function createRecordsRoutes(service: RecordsService) {
       async (c) => {
         return respondResult(
           c,
-          await service.create(c.get("authUser"), c.req.valid("json")),
+          await service.create(actor(c), c.req.valid("json")),
           201,
         );
       },
@@ -141,7 +122,7 @@ export function createRecordsRoutes(service: RecordsService) {
         return respondResult(
           c,
           await service.update(
-            c.get("authUser"),
+            actor(c),
             c.req.param("id"),
             c.req.valid("json"),
           ),
@@ -155,7 +136,7 @@ export function createRecordsRoutes(service: RecordsService) {
       async (c) => {
         return respondResult(
           c,
-          await service.bulk(c.get("authUser"), c.req.valid("json")),
+          await service.bulk(actor(c), c.req.valid("json")),
         );
       },
     );

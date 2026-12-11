@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type {
   AnalyticsRange,
   AuditQuery,
+  NotificationListQuery,
   RecordsQuery,
   UsersQuery,
 } from "../schemas";
@@ -93,9 +94,12 @@ export function createQueryHooks(client: StrutApiClient) {
         queryKey: strutKeys.publicSettings,
         queryFn: ({ signal }) => client.getPublicSettings({ signal }),
         enabled: opts?.enabled ?? true,
+        staleTime: 30_000,
+        gcTime: 30_000,
+        refetchOnWindowFocus: false,
       }),
     useNotifications: (
-      query?: Partial<import("../schemas/notifications").NotificationListQuery>,
+      query?: Partial<NotificationListQuery>,
       opts?: QueryOpts,
     ) =>
       useQuery({

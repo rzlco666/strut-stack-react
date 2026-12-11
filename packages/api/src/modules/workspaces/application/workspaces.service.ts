@@ -7,6 +7,7 @@ import {
 } from "@strut/core";
 import type { DomainError } from "../../../lib/domain-error";
 import type { AuditLogger, AuthContextUser } from "../../../shared/ports";
+import { logActorAudit } from "../../../shared/ports";
 import type { WorkspacesRepository } from "../domain/workspaces.port";
 
 export class WorkspacesService {
@@ -29,16 +30,15 @@ export class WorkspacesService {
     }
     const res = await this.repo.create(input, actor.id);
     if (!res.ok) return res;
-    await this.audit.log({
+    const auditRes = await logActorAudit(this.audit, actor, {
       workspaceId: res.data.id,
-      actorId: actor.id,
-      actorEmail: actor.email,
       action: "workspaces.create",
       resource: "workspaces",
       targetId: res.data.id,
       severity: "info",
       metadata: { after: input },
     });
+    if (!auditRes.ok) return auditRes;
     return res;
   }
 
@@ -85,16 +85,19 @@ export class WorkspacesService {
     if (!res.data) {
       return err({ type: "NOT_FOUND", message: "Workspace not found" });
     }
-    await this.audit.log({
+    const auditRes = await logActorAudit(this.audit, actor, {
       workspaceId: id,
-      actorId: actor.id,
-      actorEmail: actor.email,
       action: "workspaces.update",
       resource: "workspaces",
       targetId: id,
       severity: input.status === "suspended" ? "warning" : "info",
       metadata: { after: input },
     });
+    if (!auditRes.ok) return auditRes;
+    if (input.status !== undefined) {
+      const bumpRes = await this.repo.bumpAuthzVersion(id);
+      if (!bumpRes.ok) return bumpRes;
+    }
     return ok(res.data);
   }
 
@@ -115,6 +118,12 @@ export class WorkspacesService {
     if (!wsRes.ok) return wsRes;
     if (!wsRes.data) {
       return err({ type: "NOT_FOUND", message: "Workspace not found" });
+    }
+    if (!actor.isPlatformAdmin && wsRes.data.status === "suspended") {
+      return err({
+        type: "WORKSPACE_SUSPENDED",
+        message: "This workspace is currently suspended",
+      } as const);
     }
     const switchRes = await this.repo.switchActiveSession(
       actor.sessionId,

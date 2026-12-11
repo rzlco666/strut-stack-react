@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialWithAtLeastOneField } from "./query-coercion";
 
 export const WebhookStatusSchema = z.enum(["active", "paused"]);
 
@@ -30,35 +31,51 @@ export const WebhookDeliverySchema = z.object({
   createdAt: z.string(),
 });
 
+const PRIVATE_V6_PREFIXES = [
+  "0:0:0:0:0:ffff:",
+  "0000:0000:0000:0000:0000:ffff:",
+  "64:ff9b:",
+  "fc",
+  "fd",
+  "fe8",
+  "fe9",
+  "fea",
+  "feb",
+  "ff",
+  "100::",
+  "0100::",
+  "2001:db8:",
+  "2001:0db8:",
+  "2002:",
+] as const;
+
+function isReserved192Or198(a: number, b: number, c: number): boolean {
+  if (a === 192) return b === 168 || (b === 0 && (c === 0 || c === 2));
+  if (a === 198) return b === 18 || b === 19 || (b === 51 && c === 100);
+  return a === 203 && b === 0 && c === 113;
+}
+
+function isPublicIpv4(a: number, b: number, c: number, d: number): boolean {
+  if ([a, b, c, d].some((n) => n > 255)) return false;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  return !isReserved192Or198(a, b, c);
+}
+
 export function isPublicIp(rawIp: string): boolean {
   const bare = rawIp.trim().replace(/^\[|\]$/g, "");
   if (!bare || bare.includes("%")) return false;
 
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(bare);
   if (v4) {
-    const a = Number(v4[1]);
-    const b = Number(v4[2]);
-    const c = Number(v4[3]);
-    const d = Number(v4[4]);
-    if (a > 255 || b > 255 || c > 255 || d > 255) return false;
-    if (
-      a === 0 ||
-      a === 10 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 0 && c === 0) ||
-      (a === 192 && b === 0 && c === 2) ||
-      (a === 192 && b === 168) ||
-      (a === 198 && (b === 18 || b === 19)) ||
-      (a === 198 && b === 51 && c === 100) ||
-      (a === 203 && b === 0 && c === 113) ||
-      a >= 224
-    ) {
-      return false;
-    }
-    return true;
+    return isPublicIpv4(
+      Number(v4[1]),
+      Number(v4[2]),
+      Number(v4[3]),
+      Number(v4[4]),
+    );
   }
 
   if (!bare.includes(":")) return false;
@@ -67,20 +84,7 @@ export function isPublicIp(rawIp: string): boolean {
     lower === "::" ||
     lower === "::1" ||
     lower.includes("::ffff:") ||
-    lower.startsWith("0:0:0:0:0:ffff:") ||
-    lower.startsWith("0000:0000:0000:0000:0000:ffff:") ||
-    lower.startsWith("64:ff9b:") ||
-    lower.startsWith("fc") ||
-    lower.startsWith("fd") ||
-    lower.startsWith("fe8") ||
-    lower.startsWith("fe9") ||
-    lower.startsWith("fea") ||
-    lower.startsWith("feb") ||
-    lower.startsWith("ff") ||
-    lower.startsWith("100::") ||
-    lower.startsWith("0100::") ||
-    lower.startsWith("2001:db8:") ||
-    lower.startsWith("2001:0db8:")
+    PRIVATE_V6_PREFIXES.some((p) => lower.startsWith(p))
   ) {
     return false;
   }
@@ -119,24 +123,23 @@ export function isSafeWebhookUrl(raw: string): boolean {
 }
 
 export const CreateWebhookSchema = z.object({
-  workspaceId: z.string().default("ws_core"),
   name: z.string().trim().min(2).max(80),
   url: z
     .string()
     .url()
     .max(300)
     .refine(isSafeWebhookUrl, "Webhook URL must be a public https URL"),
-  events: z.array(z.string().min(1)).min(1).max(32),
+  events: z.array(z.string().trim().min(1)).min(1).max(32),
   description: z.string().trim().max(240).optional(),
 });
 
-export const UpdateWebhookSchema = CreateWebhookSchema.omit({
-  workspaceId: true,
-})
-  .partial()
-  .extend({
-    status: WebhookStatusSchema.optional(),
-  });
+const WebhookMutableFieldsSchema = CreateWebhookSchema.extend({
+  status: WebhookStatusSchema.optional(),
+});
+
+export const UpdateWebhookSchema = partialWithAtLeastOneField(
+  WebhookMutableFieldsSchema,
+);
 
 export type WebhookEndpointItem = z.infer<typeof WebhookEndpointSchema>;
 export type WebhookDeliveryItem = z.infer<typeof WebhookDeliverySchema>;

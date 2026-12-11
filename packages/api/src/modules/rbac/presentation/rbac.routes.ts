@@ -1,23 +1,24 @@
 import {
   CreateRoleInputSchema,
-  ok,
   SimulateRbacInputSchema,
   UpdateRoleInputSchema,
   UpdateRolePermissionsInputSchema,
 } from "@strut/core";
 import { Hono } from "hono";
 import { type AuthEnv, requirePermission } from "../../../lib/auth-middleware";
-import { respondResult } from "../../../lib/respond";
-import { validate } from "../../../lib/validate";
+import {
+  actor,
+  respondResult,
+  respondVoidResult,
+  tenant,
+  validate,
+} from "../../../lib/respond";
 import type { RbacService } from "../application/rbac.service";
 
 export function createRbacRoutes(service: RbacService) {
   return new Hono<AuthEnv>()
     .get("/", requirePermission("rbac:read"), async (c) => {
-      return respondResult(
-        c,
-        await service.list(c.get("authUser").activeWorkspaceId),
-      );
+      return respondResult(c, await service.list(tenant(c)));
     })
     .post(
       "/roles",
@@ -26,7 +27,7 @@ export function createRbacRoutes(service: RbacService) {
       async (c) => {
         return respondResult(
           c,
-          await service.createRole(c.get("authUser"), c.req.valid("json")),
+          await service.createRole(actor(c), c.req.valid("json")),
           201,
         );
       },
@@ -34,7 +35,7 @@ export function createRbacRoutes(service: RbacService) {
     .post("/roles/:id/clone", requirePermission("rbac:manage"), async (c) => {
       return respondResult(
         c,
-        await service.cloneRole(c.get("authUser"), c.req.param("id")),
+        await service.cloneRole(actor(c), c.req.param("id")),
         201,
       );
     })
@@ -46,7 +47,7 @@ export function createRbacRoutes(service: RbacService) {
         return respondResult(
           c,
           await service.updateRole(
-            c.get("authUser"),
+            actor(c),
             c.req.param("id"),
             c.req.valid("json"),
           ),
@@ -61,7 +62,7 @@ export function createRbacRoutes(service: RbacService) {
         return respondResult(
           c,
           await service.updateRolePermissions(
-            c.get("authUser"),
+            actor(c),
             c.req.param("id"),
             c.req.valid("json").permissions,
           ),
@@ -69,12 +70,10 @@ export function createRbacRoutes(service: RbacService) {
       },
     )
     .delete("/roles/:id", requirePermission("rbac:manage"), async (c) => {
-      const res = await service.deleteRole(
-        c.get("authUser"),
-        c.req.param("id"),
+      return respondVoidResult(
+        c,
+        await service.deleteRole(actor(c), c.req.param("id")),
       );
-      if (!res.ok) return respondResult(c, res);
-      return respondResult(c, ok({ success: true }));
     })
     .post(
       "/simulate",
@@ -83,10 +82,7 @@ export function createRbacRoutes(service: RbacService) {
       async (c) => {
         return respondResult(
           c,
-          await service.simulate(
-            c.get("authUser").activeWorkspaceId,
-            c.req.valid("json"),
-          ),
+          await service.simulate(tenant(c), c.req.valid("json")),
         );
       },
     );

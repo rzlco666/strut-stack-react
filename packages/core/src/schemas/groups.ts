@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialWithAtLeastOneField, scopedIdSchema } from "./query-coercion";
 
 export const GroupDtoSchema = z.object({
   id: z.string(),
@@ -18,13 +19,15 @@ export const CreateGroupInputSchema = z.object({
 
 export type CreateGroupInput = z.infer<typeof CreateGroupInputSchema>;
 
-export const UpdateGroupInputSchema = CreateGroupInputSchema.partial();
+export const UpdateGroupInputSchema = partialWithAtLeastOneField(
+  CreateGroupInputSchema,
+);
 export type UpdateGroupInput = z.infer<typeof UpdateGroupInputSchema>;
 
 export const SetGroupMembersInputSchema = z.object({
-  userIds: z.array(z.string()).max(200),
+  userIds: z.array(scopedIdSchema).max(200),
 });
 
 export const SetGroupRolesInputSchema = z.object({
-  roleIds: z.array(z.string()).max(50),
+  roleIds: z.array(scopedIdSchema).max(50),
 });

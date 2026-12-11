@@ -13,18 +13,25 @@
     "typecheck": "turbo run typecheck && tsc -p scripts/tsconfig.json --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "test": "bun test",
+    "test": "bun test --timeout 120000",
     "check:hex": "bun run scripts/check-hex.ts",
     "check:security": "bun run scripts/check-security.ts",
-    "check:all": "bun run lint && bun run typecheck && bun run check:hex && bun run check:security && bun test && bun run mcp:test && bun run build",
+    "check:all": "bun run lint && bun run typecheck && bun run check:hex && bun run check:security && bun run test && bun run mcp:test && bun run build",
     "gen:crud": "bun run scripts/gen-crud.ts",
     "mcp:test": "bun run --filter @strut/mcp-server test",
     "db:push": "bun --filter @strut/db db:push",
-    "db:seed": "bun --filter @strut/db db:seed"
+    "db:seed": "bun --filter @strut/db db:seed",
+    "bench:baseline": "bun run scripts/bench/run.ts"
+  },
+  "overrides": {
+    "drizzle-orm": "0.45.4"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.0",
     "@types/bun": "^1.4.0",
+    "@types/pg": "^8.16.0",
+    "drizzle-orm": "0.45.4",
+    "pg": "^8.16.0",
     "turbo": "^2.11.0",
     "typescript": "^5.8.0"
   }

@@ -8,7 +8,8 @@ PostgreSQL database layer for Strut Framework powered by Drizzle ORM and `pg`. P
 - `@strut/db/schema` — Drizzle PG tables, `tenantRlsPolicy`, `CORE_TENANT_TABLES`, `TENANT_SCOPED_TABLES`, and battery tables (`strutJobs`, `strutRateLimits`, `strutCache`, `strutWorkspaceInvites`).
 - `@strut/db/rls` — `tenantRlsPolicy`, `buildRlsStatements`, `applyRlsPolicies`, `assertSafeSqlIdentifier`.
 - `@strut/db/migrate` — `runMigrations` and `defaultMigrationsFolder`.
-- `@strut/db/seed-data` / `@strut/db/seed-enterprise` — Seed helpers.
+- `@strut/db/workspace-bootstrap` — Neutral default app settings for new workspaces (ship-core; not reference seed data). System role templates live in `@strut/core` (`buildTenantSystemRoles`).
+- `@strut/db/seed-data` / `@strut/db/seed-enterprise` — Reference/demo seed fixtures and `seedStrutDatabase` runner (`seed-runtime.ts`, `db:seed` CLI).
 
 ## Peer Dependencies
 

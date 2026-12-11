@@ -8,6 +8,10 @@ import type { DbError } from "../../../lib/domain-error";
 
 export interface GroupsRepository {
   list(workspaceId: string): Promise<Result<GroupDto[], DbError>>;
+  findById(
+    workspaceId: string,
+    id: string,
+  ): Promise<Result<GroupDto | null, DbError>>;
   create(
     workspaceId: string,
     input: CreateGroupInput,

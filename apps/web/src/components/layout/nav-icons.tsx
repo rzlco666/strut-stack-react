@@ -32,7 +32,7 @@ import {
   Terminal,
   Thunderbolt,
 } from "@gravity-ui/icons";
-import type { NavIconName } from "@strut/core";
+import { type NavIconName, REFERENCE_NAV_SPECS } from "@strut/core";
 import type { ComponentType, SVGProps } from "react";
 
 export type NavIconComponent = ComponentType<SVGProps<SVGSVGElement>>;
@@ -72,21 +72,12 @@ export const NAV_ICON_MAP: Record<NavIconName, NavIconComponent> = {
   book: Book,
 };
 
-const PATH_ICON_HINTS: [string, NavIconName][] = [
-  ["/dashboard/data", "database"],
-  ["/dashboard/approvals", "circle-check"],
-  ["/dashboard/notifications", "bell"],
-  ["/dashboard/workspaces", "layers"],
-  ["/dashboard/webhooks", "plug"],
-  ["/dashboard/users", "persons"],
-  ["/dashboard/groups", "folder"],
-  ["/dashboard/rbac", "shield"],
-  ["/dashboard/audit", "file-text"],
-  ["/dashboard/settings", "gear"],
-  ["/dashboard/profile", "person"],
-  ["/dashboard/design-system", "palette"],
-  ["/dashboard", "house"],
-];
+const PATH_ICON_HINTS: [string, NavIconName][] = REFERENCE_NAV_SPECS.flatMap(
+  (spec) =>
+    spec.dashboardPath
+      ? ([[spec.dashboardPath, spec.icon]] as [string, NavIconName][])
+      : [],
+).sort((a, b) => b[0].length - a[0].length);
 
 export function inferIconName(
   to: string,

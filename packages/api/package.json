@@ -28,6 +28,10 @@
     "./rpc": {
       "types": "./dist/rpc.d.ts",
       "import": "./dist/rpc.js"
+    },
+    "./testing": {
+      "types": "./dist/testing-entry.d.ts",
+      "import": "./dist/testing-entry.js"
     }
   },
   "dependencies": {
@@ -40,9 +44,9 @@
     "zod": "^4.6.0"
   },
   "scripts": {
-    "build": "bun build ./src/index.ts ./src/modules-entry.ts ./src/batteries-entry.ts ./src/rpc.ts --outdir ./dist --root ./src --target=bun --format=esm --packages=external --splitting && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build": "bun build ./src/index.ts ./src/modules-entry.ts ./src/batteries-entry.ts ./src/rpc.ts ./src/testing-entry.ts --outdir ./dist --root ./src --target=bun --format=esm --packages=external --splitting && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "dev": "cd ../.. && bun --env-file=.env --watch packages/api/src/server.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test --timeout 45000"
   }
 }

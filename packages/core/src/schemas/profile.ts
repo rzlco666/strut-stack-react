@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { partialWithAtLeastOneField } from "./query-coercion";
 
-export const UpdateProfileInputSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  department: z.string().trim().max(80).nullable().optional(),
-  jobTitle: z.string().trim().max(80).nullable().optional(),
-});
+export const UpdateProfileInputSchema = partialWithAtLeastOneField(
+  z.object({
+    name: z.string().trim().min(2).max(100),
+    department: z.string().trim().max(80).nullable(),
+    jobTitle: z.string().trim().max(80).nullable(),
+  }),
+);
 
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
 
@@ -16,8 +19,9 @@ export const NotificationPrefsSchema = z.object({
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefsSchema>;
 
-export const UpdateNotificationPrefsInputSchema =
-  NotificationPrefsSchema.partial();
+export const UpdateNotificationPrefsInputSchema = partialWithAtLeastOneField(
+  NotificationPrefsSchema,
+);
 export type UpdateNotificationPrefsInput = z.infer<
   typeof UpdateNotificationPrefsInputSchema
 >;
