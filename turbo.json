@@ -6,7 +6,10 @@
     "RUN_PG_TESTS",
     "DATABASE_URL",
     "BENCH_TESTS",
-    "BENCH_SEED"
+    "BENCH_SEED",
+    "GITHUB_TOKEN",
+    "GITHUB_REPOSITORY_OWNER",
+    "NODE_AUTH_TOKEN"
   ],
   "tasks": {
     "build": {
