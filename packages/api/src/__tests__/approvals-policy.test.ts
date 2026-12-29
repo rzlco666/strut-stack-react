@@ -229,17 +229,53 @@ describe("ApprovalsService server-side approvalDecisionPolicies", () => {
     expect(
       validateApprovalDecisionNote(policies, "__proto__", "rejected", "").valid,
     ).toBe(true);
+  });
 
-    const envParsed = parseApprovalDecisionPoliciesEnv(
-      JSON.stringify({
-        __proto__: { requireNoteOn: ["rejected"], noteMinLength: 5 },
-        toString: { requireNoteOn: ["rejected"], noteMinLength: 5 },
-        hasOwnProperty: { requireNoteOn: ["rejected"], noteMinLength: 5 },
-        Records: { requireNoteOn: ["rejected"], noteMinLength: 4 },
-      }),
+  test("rejects raw JSON containing __proto__ key and preserves toString/hasOwnProperty in null-prototype map", () => {
+    const rawWithProto =
+      '{"__proto__":{"requireNoteOn":["rejected"],"noteMinLength":5},"toString":{"requireNoteOn":["rejected"],"noteMinLength":5}}';
+    expect(() => parseApprovalDecisionPoliciesEnv(rawWithProto)).toThrow(
+      'Forbidden policy resource key "__proto__"',
     );
-    expect(Object.getPrototypeOf(envParsed)).toBeNull();
     expect(({} as Record<string, unknown>).requireNoteOn).toBeUndefined();
+
+    const rawSafe =
+      '{"toString":{"requireNoteOn":["rejected"],"noteMinLength":5},"hasOwnProperty":{"requireNoteOn":["rejected"],"noteMinLength":4}}';
+    const envParsed = parseApprovalDecisionPoliciesEnv(rawSafe);
+    expect(Object.getPrototypeOf(envParsed)).toBeNull();
+    expect(
+      validateApprovalDecisionNote(envParsed, "toString", "rejected", "abcd")
+        .valid,
+    ).toBe(false);
+    expect(
+      validateApprovalDecisionNote(envParsed, "toString", "rejected", "abcde")
+        .valid,
+    ).toBe(true);
+    expect(
+      validateApprovalDecisionNote(
+        envParsed,
+        "hasOwnProperty",
+        "rejected",
+        "abc",
+      ).valid,
+    ).toBe(false);
+    expect(
+      validateApprovalDecisionNote(
+        envParsed,
+        "hasOwnProperty",
+        "rejected",
+        "abcd",
+      ).valid,
+    ).toBe(true);
+    expect(
+      validateApprovalDecisionNote(envParsed, "valueOf", "rejected", "").valid,
+    ).toBe(true);
+  });
+
+  test("policy resource keys are case-sensitive (Records does not apply to records)", () => {
+    const envParsed = parseApprovalDecisionPoliciesEnv(
+      '{"Records":{"requireNoteOn":["rejected"],"noteMinLength":4}}',
+    );
     expect(
       validateApprovalDecisionNote(envParsed, "records", "rejected", "").valid,
     ).toBe(true);
@@ -250,9 +286,6 @@ describe("ApprovalsService server-side approvalDecisionPolicies", () => {
     expect(
       validateApprovalDecisionNote(envParsed, "Records", "rejected", "abcd")
         .valid,
-    ).toBe(true);
-    expect(
-      validateApprovalDecisionNote(envParsed, "valueOf", "rejected", "").valid,
     ).toBe(true);
   });
 

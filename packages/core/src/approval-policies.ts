@@ -20,10 +20,23 @@ export const ApprovalDecisionPolicySchema = z
   })
   .strict();
 
-export const ApprovalDecisionPoliciesSchema = z.record(
-  z.string().min(1),
-  ApprovalDecisionPolicySchema,
-);
+export const ApprovalDecisionPoliciesSchema = z
+  .record(z.string().min(1), ApprovalDecisionPolicySchema)
+  .superRefine((val, ctx) => {
+    if (Object.hasOwn(val, "__proto__")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["__proto__"],
+        message: 'Forbidden policy resource key "__proto__"',
+      });
+    }
+  });
+
+function assertNoProtoKey(value: unknown): void {
+  if (value && typeof value === "object" && Object.hasOwn(value, "__proto__")) {
+    throw new Error('Forbidden policy resource key "__proto__"');
+  }
+}
 
 export interface ApprovalDecisionPolicy {
   requireNoteOn?: readonly ApprovalDecisionKind[];
@@ -116,6 +129,7 @@ export function parseApprovalDecisionPolicies(
   policies: ApprovalDecisionPolicies | undefined,
 ): ApprovalDecisionPolicies {
   if (!policies) return DEFAULT_APPROVAL_DECISION_POLICIES;
+  assertNoProtoKey(policies);
   const parsed = ApprovalDecisionPoliciesSchema.parse(policies);
   return buildNullProtoPolicyMap(parsed);
 }
@@ -128,6 +142,7 @@ export function parseApprovalDecisionPoliciesEnv(
     return DEFAULT_APPROVAL_DECISION_POLICIES;
   }
   const decoded: unknown = JSON.parse(raw);
+  assertNoProtoKey(decoded);
   const parsed = ApprovalDecisionPoliciesSchema.parse(decoded);
   return buildNullProtoPolicyMap(parsed);
 }
