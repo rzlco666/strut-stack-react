@@ -58,8 +58,8 @@ export function fieldControl(f: FieldSpec, camel: string, s: string): string {
   if (f.type === "enum") {
     const upper = enumConstName(s, f.name);
     return `        <div>
-          <span className="mb-1 block text-xs font-medium text-text-muted">{t("${camel}.field.${f.name}")}</span>
-          <Select value={${f.name}} onValueChange={set_${f.name}} options={${upper}.map((v) => ({ value: v, label: v }))} className="w-full" />
+          <label htmlFor="${id}" className="mb-1 block text-xs font-medium text-text-muted">{t("${camel}.field.${f.name}")}</label>
+          <Select id="${id}" value={${f.name}} onValueChange={set_${f.name}} options={${upper}.map((v) => ({ value: v, label: v }))} className="w-full" />
         </div>`;
   }
   const inputProps =

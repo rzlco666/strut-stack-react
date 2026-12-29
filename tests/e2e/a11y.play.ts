@@ -144,6 +144,24 @@ test("axe color-contrast and critical/serious audit", async ({
     `Expected 0 label-content-name-mismatch nodes on Settings > Access & security, got ${JSON.stringify(settingsMismatchNodes)}`,
   ).toEqual([]);
 
+  // Verify DataTablePagination Select on /dashboard/audit
+  await page.goto("/dashboard/audit", { waitUntil: "networkidle" });
+  const pagerCombo = page.getByRole("combobox", { name: /Rows per page/i });
+  await expect(pagerCombo).toBeVisible();
+  const auditResults = await new AxeBuilder({ page })
+    .withRules(["label-content-name-mismatch"])
+    .analyze();
+  const auditMismatchNodes = [
+    ...auditResults.violations,
+    ...auditResults.incomplete,
+  ]
+    .filter((v) => v.id === "label-content-name-mismatch")
+    .flatMap((v) => v.nodes.map((n) => n.target.join(" ")));
+  expect(
+    auditMismatchNodes,
+    `Expected 0 label-content-name-mismatch nodes on /dashboard/audit, got ${JSON.stringify(auditMismatchNodes)}`,
+  ).toEqual([]);
+
   if (IS_BASELINE) return;
 
   const totalContrast = summary.reduce((acc, s) => acc + s.contrastCount, 0);

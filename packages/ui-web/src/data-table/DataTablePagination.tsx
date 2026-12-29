@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "@gravity-ui/icons";
+import { useId } from "react";
 import { Button } from "../primitives/Button";
 import { Select } from "../primitives/Select";
 
@@ -23,6 +24,7 @@ export function DataTablePagination({
   onPageChange,
   onPageSizeChange,
 }: DataTablePaginationProps) {
+  const rowsLabelId = useId();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 pt-3 text-xs text-text-muted tabular-nums">
       <span>
@@ -30,8 +32,9 @@ export function DataTablePagination({
       </span>
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
-          <span>{rowsPerPageLabel}</span>
+          <span id={rowsLabelId}>{rowsPerPageLabel}</span>
           <Select
+            aria-labelledby={rowsLabelId}
             value={String(pageSize)}
             onValueChange={(v) => onPageSizeChange(Number(v))}
             options={[

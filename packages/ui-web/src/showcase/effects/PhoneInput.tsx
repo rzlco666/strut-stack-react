@@ -7,6 +7,7 @@ export interface PhoneInputProps {
   onCountryCodeChange: (code: string) => void;
   phone: string;
   onPhoneChange: (phone: string) => void;
+  countryCodeLabel?: string;
   className?: string;
 }
 
@@ -15,11 +16,13 @@ export function PhoneInput({
   onCountryCodeChange,
   phone,
   onPhoneChange,
+  countryCodeLabel = "Country code",
   className,
 }: PhoneInputProps) {
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
       <Select
+        aria-label={countryCodeLabel}
         value={countryCode}
         onValueChange={onCountryCodeChange}
         className="w-24 shrink-0"

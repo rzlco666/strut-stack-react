@@ -482,8 +482,9 @@ function FormsShowcase() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
-          <FormField label="Status">
+          <FormField label="Status" htmlFor="ds-status">
             <Select
+              id="ds-status"
               value={status}
               onValueChange={setStatus}
               className="w-full"

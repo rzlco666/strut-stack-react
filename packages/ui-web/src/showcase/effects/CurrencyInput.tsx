@@ -9,6 +9,7 @@ export interface CurrencyInputProps {
   onCurrencyChange: (currency: CurrencyCode) => void;
   amount: string;
   onAmountChange: (amount: string) => void;
+  currencyLabel?: string;
   className?: string;
 }
 
@@ -17,11 +18,13 @@ export function CurrencyInput({
   onCurrencyChange,
   amount,
   onAmountChange,
+  currencyLabel = "Currency",
   className,
 }: CurrencyInputProps) {
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
       <Select
+        aria-label={currencyLabel}
         value={currency}
         onValueChange={(v) => onCurrencyChange(v as CurrencyCode)}
         className="w-24 shrink-0"
