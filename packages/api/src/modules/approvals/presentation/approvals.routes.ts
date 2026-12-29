@@ -17,6 +17,9 @@ export function createApprovalsRoutes(service: ApprovalsService) {
       async (c) =>
         respondResult(c, await service.list(tenant(c), c.req.valid("query"))),
     )
+    .get("/policies", requirePermission("approvals:read"), (c) =>
+      c.json({ policies: service.getDecisionPolicies() }),
+    )
     .get("/:id", requirePermission("approvals:read"), async (c) =>
       respondResult(c, await service.findById(tenant(c), c.req.param("id"))),
     )

@@ -1,3 +1,4 @@
+import { parseApprovalDecisionPoliciesEnv } from "@strut/core";
 import type { StrutModule, StrutModuleContext } from "../kernel/module";
 import { AnalyticsService } from "./analytics/application/analytics.service";
 import { DrizzleAnalyticsRepository } from "./analytics/infrastructure/analytics.drizzle";
@@ -217,6 +218,7 @@ function buildSharedServices(ctx: StrutModuleContext) {
     usersRepo,
     webhooksService,
     rbacRepo,
+    parseApprovalDecisionPoliciesEnv(process.env.APPROVAL_DECISION_POLICIES),
   );
   const analyticsService = new AnalyticsService(
     new DrizzleAnalyticsRepository(db),

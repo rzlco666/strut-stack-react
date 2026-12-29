@@ -44,6 +44,10 @@ export class ApprovalsService {
     );
   }
 
+  getDecisionPolicies(): ApprovalDecisionPolicies {
+    return this.decisionPolicies;
+  }
+
   list(workspaceId: string, filters: ApprovalsListQuery) {
     return this.repo.list(workspaceId, filters);
   }

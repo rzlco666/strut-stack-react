@@ -1,8 +1,91 @@
 import { describe, expect, test } from "bun:test";
-import { resolveApprovalDecisionPolicy } from "../pages/ApprovalsPage";
+import { en } from "@strut/core";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  ApprovalInspector,
+  resolveApprovalDecisionPolicy,
+} from "../pages/ApprovalsPage";
+import { type AdminAppBindings, AdminAppProvider } from "../runtime";
 
-describe("approvalDecisionPolicies (A5 policy enforcement)", () => {
-  test("A5: default behavior without policy keeps all decisions enabled", () => {
+const NullNavigationStudio = () => null;
+
+function makeMockBindings(): AdminAppBindings {
+  return {
+    hooks: {} as AdminAppBindings["hooks"],
+    useHasPermission: () => true,
+    useT: () => ({
+      t: (key) => en[key],
+      locale: "en",
+      formatDate: (v) => String(v),
+      formatCurrencyUSD: (v) => `$${v}`,
+    }),
+    resolveErrorMessage: () => "Error",
+    forbiddenRedirectPath: "/dashboard",
+    recordsListPath: "/dashboard/data",
+    setClientWorkspaceId: () => {},
+    useRolePreview: () => ({ previewRole: null, setPreviewRole: () => {} }),
+    usePreferences: () => ({
+      theme: "light",
+      setTheme: () => {},
+      accent: "blue",
+      setAccent: () => {},
+      locale: "en",
+      setLocale: () => {},
+      glass: "subtle",
+      setGlass: () => {},
+    }),
+    NavigationStudio: NullNavigationStudio,
+  };
+}
+
+describe("ApprovalInspector accessible label (A3)", () => {
+  test("renders a visible label bound via htmlFor/id to the decision note textarea", () => {
+    const html = renderToStaticMarkup(
+      <AdminAppProvider value={makeMockBindings()}>
+        <ApprovalInspector
+          item={{
+            id: "apr_1",
+            workspaceId: "ws_1",
+            code: "APR-1",
+            title: "Review admission",
+            type: "admission.review",
+            status: "pending",
+            priority: "medium",
+            targetResource: "admissions",
+            targetId: "adm_1",
+            requesterId: "user_1",
+            requesterName: "Requester",
+            assigneeRoleId: "role_1",
+            decisionNote: null,
+            decidedBy: null,
+            decidedAt: null,
+            slaDueAt: null,
+            payloadBefore: null,
+            payloadAfter: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          }}
+          canDecide={true}
+          decisionNote=""
+          setDecisionNote={() => {}}
+          pending={false}
+          onDecide={() => {}}
+        />
+      </AdminAppProvider>,
+    );
+
+    const labelMatch = html.match(
+      /<label[^>]*for="([^"]+)"[^>]*>Decision note/,
+    );
+    expect(labelMatch).not.toBeNull();
+    const noteId = labelMatch?.[1] ?? "";
+    expect(noteId.length).toBeGreaterThan(0);
+    expect(html).toMatch(new RegExp(`<textarea[^>]*\\bid="${noteId}"`));
+  });
+});
+
+describe("approvalDecisionPolicies (A5)", () => {
+  test("default behavior without policy keeps all decisions enabled", () => {
     const resolved = resolveApprovalDecisionPolicy(undefined, "");
     expect(resolved.hasRequiredDecision).toBe(false);
     expect(resolved.isNoteValid).toBe(true);
@@ -11,7 +94,7 @@ describe("approvalDecisionPolicies (A5 policy enforcement)", () => {
     expect(resolved.isDecisionBlocked("rejected")).toBe(false);
   });
 
-  test("A5: guards only configured decisions until trimmed note meets noteMinLength", () => {
+  test("guards only configured decisions until trimmed note meets noteMinLength", () => {
     const policy = {
       requireNoteOn: ["rejected"] as const,
       noteMinLength: 3,

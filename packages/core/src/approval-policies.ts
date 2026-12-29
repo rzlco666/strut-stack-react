@@ -83,11 +83,35 @@ export function validateApprovalDecisionNote(
   return { valid: true, trimmedNote: trimmed };
 }
 
+export const DEFAULT_APPROVAL_DECISION_POLICIES: ApprovalDecisionPolicies = {};
+
 export function parseApprovalDecisionPolicies(
   policies: ApprovalDecisionPolicies | undefined,
 ): ApprovalDecisionPolicies {
-  if (!policies) return {};
+  if (!policies) return DEFAULT_APPROVAL_DECISION_POLICIES;
   const parsed = ApprovalDecisionPoliciesSchema.parse(policies);
+  const out: Record<string, ApprovalDecisionPolicy> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    const entry: ApprovalDecisionPolicy = {};
+    if (value.requireNoteOn !== undefined) {
+      entry.requireNoteOn = value.requireNoteOn;
+    }
+    if (value.noteMinLength !== undefined) {
+      entry.noteMinLength = value.noteMinLength;
+    }
+    out[key] = entry;
+  }
+  return out;
+}
+
+export function parseApprovalDecisionPoliciesEnv(
+  raw: string | undefined,
+): ApprovalDecisionPolicies {
+  if (!raw || raw.trim().length === 0) {
+    return DEFAULT_APPROVAL_DECISION_POLICIES;
+  }
+  const decoded: unknown = JSON.parse(raw);
+  const parsed = ApprovalDecisionPoliciesSchema.parse(decoded);
   const out: Record<string, ApprovalDecisionPolicy> = {};
   for (const [key, value] of Object.entries(parsed)) {
     const entry: ApprovalDecisionPolicy = {};

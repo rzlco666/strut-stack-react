@@ -108,7 +108,10 @@ const TEXT_SURFACE_PAIRS: readonly (readonly [string, string, number])[] = [
   ["--strut-primary-fg", "--strut-primary-bg", 4.5],
   ["--strut-accent-foreground", "--strut-accent", 4.5],
   ["--strut-accent-foreground", "--strut-accent-hover", 4.5],
-  // WCAG 1.4.11 non-text contrast (>= 3.0:1) for focus ring & UI icons on surfaces
+  // WCAG 1.4.11 non-text contrast (>= 3.0:1) for control borders, focus ring & UI icons
+  ["--strut-border-control", "--strut-surface", 3.0],
+  ["--strut-border-control", "--strut-surface-elevated", 3.0],
+  ["--strut-border-control", "--strut-field", 3.0],
   ["--strut-accent", "--strut-surface", 3.0],
   ["--strut-accent", "--strut-surface-elevated", 3.0],
   ["--strut-accent", "--strut-field", 3.0],

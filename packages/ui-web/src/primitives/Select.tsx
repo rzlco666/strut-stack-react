@@ -69,7 +69,7 @@ export function Select({
         aria-required={ariaRequired}
         aria-label={ariaLabel}
         className={cn(
-          "inline-flex h-9 max-md:h-11 items-center justify-between gap-2 rounded-control border border-border-hairline bg-field px-3 text-body max-md:text-base text-text-primary shadow-[var(--strut-shadow-well)] hover:border-border-strong focus:border-accent focus:bg-surface-elevated focus:shadow-[0_0_0_3px_var(--strut-accent-soft)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 transition-[background-color,border-color,box-shadow] duration-150 ease-out-strong",
+          "inline-flex h-9 max-md:h-11 items-center justify-between gap-2 rounded-control border border-border-control bg-field px-3 text-body max-md:text-base text-text-primary shadow-[var(--strut-shadow-well)] hover:border-border-strong focus:border-accent focus:bg-surface-elevated focus:shadow-[0_0_0_3px_var(--strut-accent-soft)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 transition-[background-color,border-color,box-shadow] duration-150 ease-out-strong",
           className,
         )}
       >
