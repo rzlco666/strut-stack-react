@@ -3,6 +3,7 @@ import { en } from "@strut/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   ApprovalInspector,
+  mergeApprovalDecisionPolicies,
   resolveApprovalDecisionPolicy,
 } from "../pages/ApprovalsPage";
 import { type AdminAppBindings, AdminAppProvider } from "../runtime";
@@ -114,5 +115,17 @@ describe("approvalDecisionPolicies (A5)", () => {
     const valid = resolveApprovalDecisionPolicy(policy, "  abc ");
     expect(valid.isNoteValid).toBe(true);
     expect(valid.isDecisionBlocked("rejected")).toBe(false);
+  });
+
+  test("mergeApprovalDecisionPolicies keeps server requirement when local prop is weaker", () => {
+    const merged = mergeApprovalDecisionPolicies(
+      { admissions: { requireNoteOn: ["rejected"], noteMinLength: 5 } },
+      {
+        admissions: { requireNoteOn: ["changes_requested"], noteMinLength: 3 },
+      },
+    );
+    expect(merged.admissions?.noteMinLength).toBe(5);
+    expect(merged.admissions?.requireNoteOn).toContain("rejected");
+    expect(merged.admissions?.requireNoteOn).toContain("changes_requested");
   });
 });

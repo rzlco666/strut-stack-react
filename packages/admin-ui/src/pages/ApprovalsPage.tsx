@@ -1,6 +1,8 @@
 import {
   type ApprovalDecisionKind,
+  type ApprovalDecisionPolicies,
   type ApprovalItem,
+  parseApprovalDecisionPolicies,
   type ResolvedDecisionPolicy,
   resolveApprovalDecisionPolicy,
 } from "@strut/core";
@@ -22,10 +24,48 @@ import {
   PropertyList,
   SplitWorkspace,
 } from "@strut/ui-web/showcase";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { requireReadPermission, useAdminPageShell } from "../runtime";
 
 export { type ResolvedDecisionPolicy, resolveApprovalDecisionPolicy };
+
+function mergePolicyEntry(
+  local: {
+    requireNoteOn?: readonly ApprovalDecisionKind[];
+    noteMinLength?: number;
+  },
+  srv: {
+    requireNoteOn?: readonly ApprovalDecisionKind[];
+    noteMinLength?: number;
+  },
+) {
+  const kinds = new Set<ApprovalDecisionKind>([
+    ...(local.requireNoteOn ?? []),
+    ...(srv.requireNoteOn ?? []),
+  ]);
+  const minLen = Math.max(local.noteMinLength ?? 0, srv.noteMinLength ?? 0);
+  return {
+    ...(kinds.size > 0 ? { requireNoteOn: [...kinds] } : {}),
+    ...(minLen > 0 ? { noteMinLength: minLen } : {}),
+  };
+}
+
+export function mergeApprovalDecisionPolicies(
+  serverPolicies: ApprovalDecisionPolicies | undefined,
+  propPolicies: ApprovalDecisionPolicies | undefined,
+): ApprovalDecisionPolicies {
+  if (!serverPolicies) return propPolicies ?? {};
+  if (!propPolicies) return serverPolicies;
+  const merged: Record<
+    string,
+    { requireNoteOn?: readonly ApprovalDecisionKind[]; noteMinLength?: number }
+  > = { ...propPolicies };
+  for (const [resource, srv] of Object.entries(serverPolicies)) {
+    const local = merged[resource];
+    merged[resource] = local ? mergePolicyEntry(local, srv) : srv;
+  }
+  return merged;
+}
 
 function decisionButtonLabel(
   decision: ApprovalDecisionKind,
@@ -86,19 +126,25 @@ function ApprovalDecisionSection({
   setDecisionNote,
   pending,
   onDecide,
+  serverPolicies,
 }: {
   targetResource: string;
   decisionNote: string;
   setDecisionNote: (v: string) => void;
   pending: boolean;
   onDecide: (d: ApprovalDecisionKind) => void;
+  serverPolicies?: ApprovalDecisionPolicies;
 }) {
   const { t, approvalDecisionPolicies } = useAdminPageShell();
+  const effectivePolicies = mergeApprovalDecisionPolicies(
+    serverPolicies,
+    approvalDecisionPolicies,
+  );
   const noteId = useId();
   const helperId = `${noteId}-helper`;
   const blockedId = `${noteId}-blocked`;
   const policy = resolveApprovalDecisionPolicy(
-    approvalDecisionPolicies?.[targetResource],
+    effectivePolicies[targetResource],
     decisionNote,
   );
   const decisionLabels = policy.requireNoteOn
@@ -168,6 +214,7 @@ export function ApprovalInspector({
   setDecisionNote,
   pending,
   onDecide,
+  serverPolicies,
 }: {
   item: ApprovalItem;
   canDecide: boolean;
@@ -175,6 +222,7 @@ export function ApprovalInspector({
   setDecisionNote: (v: string) => void;
   pending: boolean;
   onDecide: (d: ApprovalDecisionKind) => void;
+  serverPolicies?: ApprovalDecisionPolicies;
 }) {
   const { t, formatDate } = useAdminPageShell();
 
@@ -220,6 +268,7 @@ export function ApprovalInspector({
           setDecisionNote={setDecisionNote}
           pending={pending}
           onDecide={onDecide}
+          {...(serverPolicies ? { serverPolicies } : {})}
         />
       ) : item.decisionNote ? (
         <InspectorSection title={t("approvals.sectionDecisionNote")}>
@@ -254,6 +303,31 @@ export function ApprovalsPage() {
   const [decisionNote, setDecisionNote] = useState("");
   const [title, setTitle] = useState("");
   const [targetId, setTargetId] = useState("rec_01");
+  const [serverPolicies, setServerPolicies] = useState<
+    ApprovalDecisionPolicies | undefined
+  >(undefined);
+
+  useEffect(() => {
+    if (!canRead) return;
+    let active = true;
+    void fetch("/api/approvals/policies", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: unknown) => {
+        if (!(active && body) || typeof body !== "object") return;
+        if ("policies" in body) {
+          const parsed = parseApprovalDecisionPolicies(
+            (body as { policies?: ApprovalDecisionPolicies }).policies,
+          );
+          setServerPolicies(parsed);
+        }
+      })
+      .catch(() => {
+        // Server remains authoritative on fetch failure.
+      });
+    return () => {
+      active = false;
+    };
+  }, [canRead]);
 
   const denied = requireReadPermission(canRead);
   if (denied) return denied;
@@ -356,6 +430,7 @@ export function ApprovalsPage() {
               setDecisionNote={setDecisionNote}
               pending={decideMut.isPending}
               onDecide={handleDecide}
+              {...(serverPolicies ? { serverPolicies } : {})}
             />
           ) : null
         }
