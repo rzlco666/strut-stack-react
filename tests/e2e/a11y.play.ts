@@ -178,20 +178,10 @@ test("axe color-contrast and critical/serious audit", async ({
   const pagerCombo = page.getByRole("combobox", { name: /Rows per page/i });
   await expect(pagerCombo).toBeVisible();
   const auditFull = await new AxeBuilder({ page }).analyze();
-  const auditContrast = auditFull.violations.find(
-    (v) => v.id === "color-contrast",
-  );
   expect(
-    auditContrast?.nodes.length ?? 0,
-    `Expected 0 color-contrast violations on /dashboard/audit in ${testInfo.project.name}`,
-  ).toBe(0);
-  const auditCriticalSerious = auditFull.violations.filter(
-    (v) => v.impact === "critical" || v.impact === "serious",
-  );
-  expect(
-    auditCriticalSerious.length,
-    `Expected 0 critical/serious violations on /dashboard/audit in ${testInfo.project.name}: ${JSON.stringify(auditCriticalSerious.map((v) => `${v.id}(${v.impact}:${v.nodes.length})`))}`,
-  ).toBe(0);
+    auditFull.violations,
+    `Expected 0 axe violations of any impact on /dashboard/audit in ${testInfo.project.name}: ${JSON.stringify(auditFull.violations.map((v) => `${v.id}(${v.impact}:${v.nodes.length})`))}`,
+  ).toEqual([]);
   const auditResults = await new AxeBuilder({ page })
     .withRules(["label-content-name-mismatch"])
     .analyze();

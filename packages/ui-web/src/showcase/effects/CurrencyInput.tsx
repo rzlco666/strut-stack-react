@@ -26,7 +26,7 @@ export function CurrencyInput({
   const safeCurrencyLabel = currencyLabel.trim() || "Currency";
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
-      <span id={labelId} className="sr-only">
+      <span id={labelId} hidden>
         {safeCurrencyLabel}
       </span>
       <Select

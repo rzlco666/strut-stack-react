@@ -461,20 +461,18 @@ function auditVirtualModules(files: Record<string, string>): string[] {
 
 describe("Select strict allowlist AST guard", () => {
   test("every Strut <Select> across all workspace roots passes strict allowlist", () => {
-    const issues: string[] = [];
+    const files: Record<string, string> = {};
     for (const root of discoverRoots(REPO_ROOT)) {
       for (const file of walkSourceFiles(root)) {
         const rel = file.replace(`${REPO_ROOT}/`, "");
         if (rel === BASE_SELECT_PATH) continue;
-        const src = readFileSync(file, "utf8");
-        if (!src.includes("Select")) continue;
-        issues.push(...auditSelectSource(rel, src));
+        files[rel] = readFileSync(file, "utf8");
       }
     }
-    expect(issues).toEqual([]);
-  }, 30_000);
+    expect(auditVirtualModules(files)).toEqual([]);
+  }, 60_000);
 
-  test("generated CRUD enum Select passes; unnamed generated Select fails", () => {
+  test("generated CRUD enum Select passes; mutating output to drop label fails", () => {
     const generated = fieldControl(
       { name: "status", type: "enum" },
       "item",
@@ -483,7 +481,10 @@ describe("Select strict allowlist AST guard", () => {
     const wrappedOk = `import { Select } from "@strut/ui-web";\nexport const X = () => (<>${generated}</>);`;
     expect(auditSelectSource("gen-ok.tsx", wrappedOk)).toEqual([]);
 
-    const wrappedBad = `import { Select } from "@strut/ui-web";\nexport const X = () => (<Select value={v} />);`;
+    const mutated = generated
+      .replace(/<label[^>]*>.*?<\/label>/, "")
+      .replace(/\s*id="[^"]*"/, "");
+    const wrappedBad = `import { Select } from "@strut/ui-web";\nexport const X = () => (<>${mutated}</>);`;
     expect(auditSelectSource("gen-bad.tsx", wrappedBad).length).toBeGreaterThan(
       0,
     );

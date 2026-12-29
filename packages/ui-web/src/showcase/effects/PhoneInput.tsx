@@ -24,7 +24,7 @@ export function PhoneInput({
   const safeCountryCodeLabel = countryCodeLabel.trim() || "Country code";
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
-      <span id={labelId} className="sr-only">
+      <span id={labelId} hidden>
         {safeCountryCodeLabel}
       </span>
       <Select
