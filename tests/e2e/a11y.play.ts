@@ -4,6 +4,9 @@ import { expect, type Page, test } from "@playwright/test";
 const DEMO_EMAIL = process.env.A11Y_DEMO_EMAIL ?? "platform.admin@strut.dev";
 const DEMO_PASSWORD = process.env.A11Y_DEMO_PASSWORD ?? "Admin123!";
 const IS_BASELINE = process.env.A11Y_BASELINE === "1";
+if (IS_BASELINE && process.env.CI) {
+  throw new Error("A11Y_BASELINE=1 is forbidden when CI is set");
+}
 const TARGET_ROUTES = [
   "/dashboard",
   "/dashboard/approvals",

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Select } from "../primitives/Select";
 
 describe("Select passthrough attributes (A4)", () => {
-  test("forwards id, name, aria-invalid, aria-describedby, aria-labelledby, aria-required, and aria-label to trigger", () => {
+  test("forwards id (unique on trigger), name (Root only), and aria attributes", () => {
     const html = renderToStaticMarkup(
       <Select
         value=""
@@ -19,8 +19,13 @@ describe("Select passthrough attributes (A4)", () => {
       />,
     );
 
-    expect(html).toContain('id="education-level"');
+    const idMatches = html.match(/id="education-level"/g) ?? [];
+    expect(idMatches.length).toBe(1);
+    expect(html).toContain('role="combobox"');
     expect(html).toContain('name="educationLevel"');
+    const triggerMatch = html.match(/<button[^>]*role="combobox"[^>]*>/);
+    expect(triggerMatch?.[0]).toContain('id="education-level"');
+    expect(triggerMatch?.[0]).not.toContain('name="educationLevel"');
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain('aria-describedby="err-educationLevel"');
     expect(html).toContain('aria-labelledby="lbl-educationLevel"');

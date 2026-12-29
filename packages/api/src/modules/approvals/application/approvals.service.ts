@@ -1,4 +1,5 @@
 import {
+  type ApprovalDecisionPolicies,
   type ApprovalItem,
   type ApprovalsListQuery,
   buildEntityLink,
@@ -7,9 +8,11 @@ import {
   err,
   hasPermission,
   ok,
+  parseApprovalDecisionPolicies,
   type Result,
   type UpdateRecordInput,
   UpdateRecordInputSchema,
+  validateApprovalDecisionNote,
   WILDCARD_PERMISSION,
 } from "@strut/core";
 import type { DomainError } from "../../../lib/domain-error";
@@ -25,6 +28,8 @@ import type { UsersRepository } from "../../users/domain/users.port";
 import type { ApprovalsRepository } from "../domain/approvals.port";
 
 export class ApprovalsService {
+  private readonly decisionPolicies: ApprovalDecisionPolicies;
+
   constructor(
     private readonly repo: ApprovalsRepository,
     private readonly audit: AuditLogger,
@@ -32,7 +37,12 @@ export class ApprovalsService {
     private readonly usersRepo?: UsersRepository,
     private readonly webhooks?: WebhookEmitter,
     private readonly rbacRepo?: RbacRepository,
-  ) {}
+    approvalDecisionPolicies?: ApprovalDecisionPolicies,
+  ) {
+    this.decisionPolicies = parseApprovalDecisionPolicies(
+      approvalDecisionPolicies,
+    );
+  }
 
   list(workspaceId: string, filters: ApprovalsListQuery) {
     return this.repo.list(workspaceId, filters);
@@ -207,7 +217,26 @@ export class ApprovalsService {
     }
     const canDecide = this.checkCanDecide(actor, existing);
     if (!canDecide.ok) return canDecide;
-    const patchRes = this.parseApprovedRecordPatch(existing, input.decision);
+    const noteCheck = validateApprovalDecisionNote(
+      this.decisionPolicies,
+      existing.targetResource,
+      input.decision,
+      input.decisionNote,
+    );
+    if (!noteCheck.valid) {
+      return err({
+        type: "VALIDATION_ERROR",
+        message: noteCheck.message,
+      } as const);
+    }
+    const normalizedInput: DecideApprovalInput =
+      noteCheck.trimmedNote !== undefined
+        ? { ...input, decisionNote: noteCheck.trimmedNote }
+        : input;
+    const patchRes = this.parseApprovedRecordPatch(
+      existing,
+      normalizedInput.decision,
+    );
     if (!patchRes.ok) return patchRes;
     const approvedRecordPatch = patchRes.data;
     const applyRecord = approvedRecordPatch
@@ -216,7 +245,7 @@ export class ApprovalsService {
     const decideRes = await this.repo.decide(
       wsId,
       id,
-      input,
+      normalizedInput,
       actor.email,
       applyRecord,
     );

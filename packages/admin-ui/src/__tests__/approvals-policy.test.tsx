@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { resolveApprovalDecisionPolicy } from "../pages/ApprovalsPage";
 
-describe("approvalDecisionPolicies (A5)", () => {
-  test("default behavior without policy keeps all decisions enabled", () => {
+describe("approvalDecisionPolicies (A5 policy enforcement)", () => {
+  test("A5: default behavior without policy keeps all decisions enabled", () => {
     const resolved = resolveApprovalDecisionPolicy(undefined, "");
     expect(resolved.hasRequiredDecision).toBe(false);
     expect(resolved.isNoteValid).toBe(true);
@@ -11,7 +11,7 @@ describe("approvalDecisionPolicies (A5)", () => {
     expect(resolved.isDecisionBlocked("rejected")).toBe(false);
   });
 
-  test("guards only configured decisions until trimmed note meets noteMinLength", () => {
+  test("A5: guards only configured decisions until trimmed note meets noteMinLength", () => {
     const policy = {
       requireNoteOn: ["rejected"] as const,
       noteMinLength: 3,

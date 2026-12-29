@@ -63,7 +63,6 @@ export function Select({
     >
       <BaseSelect.Trigger
         id={id}
-        name={name}
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
         aria-labelledby={ariaLabelledBy}

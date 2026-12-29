@@ -1,4 +1,9 @@
-import type { ApprovalItem } from "@strut/core";
+import {
+  type ApprovalDecisionKind,
+  type ApprovalItem,
+  type ResolvedDecisionPolicy,
+  resolveApprovalDecisionPolicy,
+} from "@strut/core";
 import {
   Button,
   Card,
@@ -18,40 +23,9 @@ import {
   SplitWorkspace,
 } from "@strut/ui-web/showcase";
 import { type FormEvent, useId, useState } from "react";
-import {
-  type ApprovalDecisionKind,
-  type ApprovalDecisionPolicy,
-  requireReadPermission,
-  useAdminPageShell,
-} from "../runtime";
+import { requireReadPermission, useAdminPageShell } from "../runtime";
 
-export interface ResolvedDecisionPolicy {
-  requireNoteOn: readonly ApprovalDecisionKind[];
-  noteMinLength: number;
-  hasRequiredDecision: boolean;
-  isNoteValid: boolean;
-  isDecisionBlocked: (decision: ApprovalDecisionKind) => boolean;
-}
-
-export function resolveApprovalDecisionPolicy(
-  policy: ApprovalDecisionPolicy | undefined,
-  decisionNote: string,
-): ResolvedDecisionPolicy {
-  const requireNoteOn = policy?.requireNoteOn ?? [];
-  const noteMinLength = Math.max(0, policy?.noteMinLength ?? 1);
-  const hasRequiredDecision = requireNoteOn.length > 0;
-  const isNoteValid =
-    !hasRequiredDecision || decisionNote.trim().length >= noteMinLength;
-  return {
-    requireNoteOn,
-    noteMinLength,
-    hasRequiredDecision,
-    isNoteValid,
-    isDecisionBlocked: (decision) =>
-      requireNoteOn.includes(decision) &&
-      decisionNote.trim().length < noteMinLength,
-  };
-}
+export { type ResolvedDecisionPolicy, resolveApprovalDecisionPolicy };
 
 function decisionButtonLabel(
   decision: ApprovalDecisionKind,
