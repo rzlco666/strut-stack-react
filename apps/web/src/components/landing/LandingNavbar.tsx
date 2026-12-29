@@ -112,12 +112,14 @@ export function LandingNavbar({
             className="hidden h-8 items-center gap-1.5 rounded-control px-2 text-body text-text-secondary transition-colors duration-150 ease-out-strong hover:bg-surface-secondary hover:text-text-primary sm:inline-flex"
           >
             <Magnifier className="h-4 w-4" />
-            <Kbd>
-              {typeof navigator !== "undefined" &&
-              /Mac|iPhone|iPad/i.test(navigator.platform)
-                ? "⌘K"
-                : "Ctrl K"}
-            </Kbd>
+            <span aria-hidden="true">
+              <Kbd>
+                {typeof navigator !== "undefined" &&
+                /Mac|iPhone|iPad/i.test(navigator.platform)
+                  ? "⌘K"
+                  : "Ctrl K"}
+              </Kbd>
+            </span>
           </button>
           <button
             type="button"
