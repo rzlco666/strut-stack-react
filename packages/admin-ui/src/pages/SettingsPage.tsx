@@ -21,6 +21,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -249,6 +250,7 @@ function SettingsGeneralForm({
   canManage: boolean;
 }) {
   const { hooks, t } = useAdminPageShell();
+  const defaultRoleLabelId = useId();
   const settingsQuery = hooks.useSettings();
   const rbacQuery = hooks.useRbac();
   const updateMut = hooks.useUpdateSettings();
@@ -321,10 +323,11 @@ function SettingsGeneralForm({
               </SettingRow>
               <SettingRow
                 title={t("settings.defaultSignupRole")}
+                titleId={defaultRoleLabelId}
                 description="Role automatically assigned to newly registered users."
               >
                 <Select
-                  aria-label="Default signup role"
+                  aria-labelledby={defaultRoleLabelId}
                   value={defaultSignupRoleId}
                   onValueChange={setDefaultSignupRoleId}
                   options={(rbacQuery.data?.roles ?? []).map((r) => ({

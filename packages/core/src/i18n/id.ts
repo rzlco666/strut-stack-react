@@ -418,6 +418,8 @@ export const id: Record<TranslationKey, string> = {
   "navCustom.workspaceTab": "Ruang kerja",
   "navCustom.personalTab": "Pribadi",
   "navCustom.pinned": "Disematkan",
+  "navCustom.previewRolePermissions": "Pratinjau izin peran",
+  "navCustom.savedView": "Tampilan tersimpan",
   "navCustom.addSection": "Tambah bagian",
   "navCustom.addLink": "Tambah tautan internal",
   "navCustom.addExternal": "Tambah tautan eksternal",

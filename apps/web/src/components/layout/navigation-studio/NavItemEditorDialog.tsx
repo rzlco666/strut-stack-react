@@ -6,8 +6,9 @@ import {
 } from "@strut/core";
 import { Button, Input, Select } from "@strut/ui-web";
 import { Dialog } from "@strut/ui-web/overlays";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { strutHooks } from "../../../lib/api-client";
+import { useT } from "../../../lib/preferences";
 import { IconPickerPopover } from "./IconPickerPopover";
 
 export type NavEditorMode =
@@ -69,6 +70,9 @@ export function NavItemEditorDialog({
   onSave,
   nested = true,
 }: NavItemEditorDialogProps) {
+  const { t } = useT();
+  const permLabelId = useId();
+  const toneLabelId = useId();
   const mode = initialValue?.mode ?? "link";
   const [label, setLabel] = useState("");
   const [to, setTo] = useState("/dashboard");
@@ -159,7 +163,7 @@ export function NavItemEditorDialog({
           <>
             {viewOptions.length > 1 && (
               <Select
-                aria-label="Saved view"
+                aria-label={t("navCustom.savedView")}
                 value=""
                 onValueChange={(vid) => {
                   const view = (savedViewsQuery.data ?? []).find(
@@ -196,11 +200,11 @@ export function NavItemEditorDialog({
               <IconPickerPopover value={icon} onChange={setIcon} />
             </div>
             <div className="flex-1">
-              <span className="mb-1 block text-xs font-medium">
+              <span id={permLabelId} className="mb-1 block text-xs font-medium">
                 Required permission
               </span>
               <Select
-                aria-label="Required permission"
+                aria-labelledby={permLabelId}
                 value={permission}
                 onValueChange={setPermission}
                 options={permOptions}
@@ -219,9 +223,11 @@ export function NavItemEditorDialog({
               />
             </div>
             <div className="w-32">
-              <span className="mb-1 block text-xs font-medium">Badge tone</span>
+              <span id={toneLabelId} className="mb-1 block text-xs font-medium">
+                Badge tone
+              </span>
               <Select
-                aria-label="Badge tone"
+                aria-labelledby={toneLabelId}
                 value={badgeTone}
                 onValueChange={(v) => setBadgeTone(v as NavBadgeTone)}
                 options={TONE_OPTIONS}

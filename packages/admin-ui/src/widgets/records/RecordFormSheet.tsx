@@ -15,7 +15,7 @@ import {
   useToast,
 } from "@strut/ui-web";
 import { Sheet } from "@strut/ui-web/overlays";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { useAdminPageShell } from "../../runtime";
 
 export function RecordFormSheet({
@@ -32,6 +32,9 @@ export function RecordFormSheet({
   const createMut = hooks.useCreateRecord();
   const updateMut = hooks.useUpdateRecord();
 
+  const statusId = useId();
+  const priorityId = useId();
+  const categoryId = useId();
   const [title, setTitle] = useState("");
   const [status, setStatus] = useState<"draft" | "active" | "archived">(
     "active",
@@ -149,9 +152,9 @@ export function RecordFormSheet({
         </FormField>
 
         <div className="grid grid-cols-2 gap-3">
-          <FormField label={t("records.fieldStatus")}>
+          <FormField label={t("records.fieldStatus")} htmlFor={statusId}>
             <Select
-              aria-label="Record status"
+              id={statusId}
               value={status}
               onValueChange={(v) => setStatus(v as typeof status)}
               options={RECORD_STATUSES.map((s) => ({
@@ -167,9 +170,9 @@ export function RecordFormSheet({
               className="w-full"
             />
           </FormField>
-          <FormField label={t("records.fieldPriority")}>
+          <FormField label={t("records.fieldPriority")} htmlFor={priorityId}>
             <Select
-              aria-label="Record priority"
+              id={priorityId}
               value={priority}
               onValueChange={(v) => setPriority(v as typeof priority)}
               options={RECORD_PRIORITIES.map((p) => ({
@@ -188,9 +191,9 @@ export function RecordFormSheet({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <FormField label={t("records.fieldCategory")}>
+          <FormField label={t("records.fieldCategory")} htmlFor={categoryId}>
             <Select
-              aria-label="Record category"
+              id={categoryId}
               value={category}
               onValueChange={(v) => setCategory(v as typeof category)}
               options={RECORD_CATEGORIES.map((c) => ({

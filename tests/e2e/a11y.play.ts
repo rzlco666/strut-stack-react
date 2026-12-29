@@ -82,23 +82,33 @@ test("axe color-contrast and critical/serious audit", async ({
       );
     });
 
-    const results = await new AxeBuilder({ page }).analyze();
-    const contrast = results.violations.find((v) => v.id === "color-contrast");
+    const results = await new AxeBuilder({ page })
+      .withRules(["label-content-name-mismatch"])
+      .analyze();
+    const mismatchNodes = [...results.violations, ...results.incomplete]
+      .filter((v) => v.id === "label-content-name-mismatch")
+      .flatMap((v) => v.nodes.map((n) => n.target.join(" ")));
+    const fullResults = await new AxeBuilder({ page }).analyze();
+    const contrast = fullResults.violations.find(
+      (v) => v.id === "color-contrast",
+    );
     const contrastNodes = (contrast?.nodes ?? []).map((n) =>
       n.target.join(" "),
     );
-    const otherViolations = results.violations.filter(
+    const otherViolations = fullResults.violations.filter(
       (v) =>
         v.id !== "color-contrast" &&
         (v.impact === "critical" || v.impact === "serious"),
     );
-    const otherCriticalSerious = otherViolations.map(
-      (v) => `${v.id}(${v.impact}:${v.nodes.length})`,
-    );
-    const criticalSeriousCount = otherViolations.reduce(
-      (acc, v) => acc + v.nodes.length,
-      0,
-    );
+    const otherCriticalSerious = [
+      ...otherViolations.map((v) => `${v.id}(${v.impact}:${v.nodes.length})`),
+      ...(mismatchNodes.length > 0
+        ? [`label-content-name-mismatch(serious:${mismatchNodes.length})`]
+        : []),
+    ];
+    const criticalSeriousCount =
+      otherViolations.reduce((acc, v) => acc + v.nodes.length, 0) +
+      mismatchNodes.length;
 
     summary.push({
       route,

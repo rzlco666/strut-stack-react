@@ -412,6 +412,8 @@ export const en = {
   "navCustom.workspaceTab": "Workspace",
   "navCustom.personalTab": "Personal",
   "navCustom.pinned": "Pinned",
+  "navCustom.previewRolePermissions": "Preview role permissions",
+  "navCustom.savedView": "Saved view",
   "navCustom.addSection": "Add section",
   "navCustom.addLink": "Add internal link",
   "navCustom.addExternal": "Add external link",
