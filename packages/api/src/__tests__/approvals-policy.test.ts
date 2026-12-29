@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   ApprovalDecisionPolicySchema,
   parseApprovalDecisionPolicies,
+  parseApprovalDecisionPoliciesEnv,
   validateApprovalDecisionNote,
 } from "@strut/core";
 import { ApprovalsService } from "../modules/approvals/application/approvals.service";
@@ -227,6 +228,31 @@ describe("ApprovalsService server-side approvalDecisionPolicies", () => {
     ).toBe(true);
     expect(
       validateApprovalDecisionNote(policies, "__proto__", "rejected", "").valid,
+    ).toBe(true);
+
+    const envParsed = parseApprovalDecisionPoliciesEnv(
+      JSON.stringify({
+        __proto__: { requireNoteOn: ["rejected"], noteMinLength: 5 },
+        toString: { requireNoteOn: ["rejected"], noteMinLength: 5 },
+        hasOwnProperty: { requireNoteOn: ["rejected"], noteMinLength: 5 },
+        Records: { requireNoteOn: ["rejected"], noteMinLength: 4 },
+      }),
+    );
+    expect(Object.getPrototypeOf(envParsed)).toBeNull();
+    expect(({} as Record<string, unknown>).requireNoteOn).toBeUndefined();
+    expect(
+      validateApprovalDecisionNote(envParsed, "records", "rejected", "").valid,
+    ).toBe(true);
+    expect(
+      validateApprovalDecisionNote(envParsed, "Records", "rejected", "abc")
+        .valid,
+    ).toBe(false);
+    expect(
+      validateApprovalDecisionNote(envParsed, "Records", "rejected", "abcd")
+        .valid,
+    ).toBe(true);
+    expect(
+      validateApprovalDecisionNote(envParsed, "valueOf", "rejected", "").valid,
     ).toBe(true);
   });
 

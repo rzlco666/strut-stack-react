@@ -30,6 +30,7 @@ export interface ApprovalDecisionPolicy {
   noteMinLength?: number;
 }
 
+/** Resource keys are case-sensitive (e.g. `"Records"` does not match `"records"`). */
 export type ApprovalDecisionPolicies = Readonly<
   Record<string, ApprovalDecisionPolicy>
 >;
@@ -93,12 +94,10 @@ export function validateApprovalDecisionNote(
 
 export const DEFAULT_APPROVAL_DECISION_POLICIES: ApprovalDecisionPolicies = {};
 
-export function parseApprovalDecisionPolicies(
-  policies: ApprovalDecisionPolicies | undefined,
+function buildNullProtoPolicyMap(
+  parsed: Record<string, z.infer<typeof ApprovalDecisionPolicySchema>>,
 ): ApprovalDecisionPolicies {
-  if (!policies) return DEFAULT_APPROVAL_DECISION_POLICIES;
-  const parsed = ApprovalDecisionPoliciesSchema.parse(policies);
-  const out: Record<string, ApprovalDecisionPolicy> = {};
+  const out: Record<string, ApprovalDecisionPolicy> = Object.create(null);
   for (const [key, value] of Object.entries(parsed)) {
     const entry: ApprovalDecisionPolicy = {};
     if (value.requireNoteOn !== undefined) {
@@ -112,6 +111,16 @@ export function parseApprovalDecisionPolicies(
   return out;
 }
 
+/** Parses and copies into a null-prototype map. Resource keys are case-sensitive. */
+export function parseApprovalDecisionPolicies(
+  policies: ApprovalDecisionPolicies | undefined,
+): ApprovalDecisionPolicies {
+  if (!policies) return DEFAULT_APPROVAL_DECISION_POLICIES;
+  const parsed = ApprovalDecisionPoliciesSchema.parse(policies);
+  return buildNullProtoPolicyMap(parsed);
+}
+
+/** Parses `APPROVAL_DECISION_POLICIES` JSON into a null-prototype map. Resource keys are case-sensitive. */
 export function parseApprovalDecisionPoliciesEnv(
   raw: string | undefined,
 ): ApprovalDecisionPolicies {
@@ -120,16 +129,5 @@ export function parseApprovalDecisionPoliciesEnv(
   }
   const decoded: unknown = JSON.parse(raw);
   const parsed = ApprovalDecisionPoliciesSchema.parse(decoded);
-  const out: Record<string, ApprovalDecisionPolicy> = {};
-  for (const [key, value] of Object.entries(parsed)) {
-    const entry: ApprovalDecisionPolicy = {};
-    if (value.requireNoteOn !== undefined) {
-      entry.requireNoteOn = value.requireNoteOn;
-    }
-    if (value.noteMinLength !== undefined) {
-      entry.noteMinLength = value.noteMinLength;
-    }
-    out[key] = entry;
-  }
-  return out;
+  return buildNullProtoPolicyMap(parsed);
 }

@@ -132,9 +132,34 @@ export function validate<
   });
 }
 
+const HTTP_4XX_ERROR: Record<
+  number,
+  { readonly code: ErrorCode; readonly message: string }
+> = {
+  400: { code: "VALIDATION_ERROR", message: "Invalid request" },
+  401: { code: "UNAUTHORIZED", message: "Authentication required" },
+  403: { code: "FORBIDDEN", message: "Forbidden" },
+  404: { code: "NOT_FOUND", message: "Resource not found" },
+  409: { code: "CONFLICT", message: "Conflict" },
+  413: { code: "VALIDATION_ERROR", message: "Payload too large" },
+  429: { code: "RATE_LIMITED", message: "Too many requests" },
+};
+
 export function handleApiError(err: unknown, c: Context) {
-  if (err instanceof HTTPException) {
-    return err.getResponse();
+  if (err instanceof HTTPException && err.status >= 400 && err.status < 500) {
+    const mapped = HTTP_4XX_ERROR[err.status] ?? {
+      code: "VALIDATION_ERROR" as const,
+      message: "Invalid request",
+    };
+    return c.json(
+      {
+        error: {
+          code: mapped.code,
+          message: mapped.message,
+        },
+      },
+      err.status,
+    );
   }
   if (err instanceof ZodError) {
     return c.json(validationErrorBody(err), 400);

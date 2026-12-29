@@ -49,7 +49,7 @@ bun run db:seed
 
 ### Environment Variables (Policy & A11y)
 
-- `APPROVAL_DECISION_POLICIES` — Optional JSON map keyed by target resource (e.g. `{"records":{"requireNoteOn":["rejected"],"noteMinLength":3}}`). Leave unset for no policy (existing behavior); malformed JSON or an invalid schema fails API startup (exit code 1).
+- `APPROVAL_DECISION_POLICIES` — Optional JSON map keyed by target resource (case-sensitive, e.g. `{"records":{"requireNoteOn":["rejected"],"noteMinLength":3}}`). Leave unset for no policy (existing behavior); malformed JSON or an invalid schema fails API startup (exit code 1).
 - `A11Y_BASE_URL` — Base URL for Playwright accessibility tests in `playwright.config.ts` (default: `http://localhost:5190`).
 - `A11Y_SKIP_WEBSERVER` — Set to `1` to skip Playwright starting the API/web dev servers in `playwright.config.ts`.
 - `A11Y_DEMO_EMAIL` — Login email used by `tests/e2e/a11y.play.ts` (default: `platform.admin@strut.dev`).
