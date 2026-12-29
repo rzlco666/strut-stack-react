@@ -32,6 +32,14 @@ test("axe color-contrast and critical/serious audit", async ({
   const isDark = testInfo.project.name.includes("dark");
   const mode = isDark ? "dark" : "light";
 
+  await page.addInitScript((theme) => {
+    try {
+      localStorage.setItem("strut-theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+    document.documentElement.setAttribute("data-theme", theme);
+  }, mode);
   await ensureSignedIn(page);
 
   const summary: {
@@ -56,6 +64,23 @@ test("axe color-contrast and critical/serious audit", async ({
       (theme) => document.documentElement.getAttribute("data-theme") === theme,
       mode,
     );
+    await page.evaluate(async () => {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      const anims = document.getAnimations({ subtree: true });
+      await Promise.allSettled(
+        anims
+          .filter((a) => {
+            const timing = a.effect?.getComputedTiming();
+            return timing?.iterations !== Number.POSITIVE_INFINITY;
+          })
+          .map((a) => a.finished),
+      );
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+    });
 
     const results = await new AxeBuilder({ page }).analyze();
     const contrast = results.violations.find((v) => v.id === "color-contrast");
