@@ -482,18 +482,17 @@ function FormsShowcase() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
-          <FormField label="Status" htmlFor="ds-status">
-            <Select
-              id="ds-status"
-              value={status}
-              onValueChange={setStatus}
-              className="w-full"
-              options={[
-                { value: "active", label: "Active", dotTone: "success" },
-                { value: "draft", label: "Draft", dotTone: "warning" },
-              ]}
-            />
-          </FormField>
+          <Select
+            label="Status"
+            id="ds-status"
+            value={status}
+            onValueChange={setStatus}
+            className="w-full"
+            options={[
+              { value: "active", label: "Active", dotTone: "success" },
+              { value: "draft", label: "Draft", dotTone: "warning" },
+            ]}
+          />
           <FormField label="Primary role">
             <Combobox
               options={ROLE_OPTIONS}

@@ -113,10 +113,13 @@
       "name": "Select",
       "category": "primitive",
       "summary": "Base UI select dropdown",
-      "keyProps": ["value", "onValueChange", "options"],
+      "keyProps": ["value", "onValueChange", "options", "label"],
       "filePath": "src/primitives/Select.tsx",
-      "usage": "<Select value={v} onValueChange={setV} options={opts} />",
-      "rules": ["Pass string values"]
+      "usage": "<Select label=\"Status\" value={v} onValueChange={setV} options={opts} />",
+      "rules": [
+        "Pass string values",
+        "Provide exactly one of label, aria-labelledby, or aria-label"
+      ]
     },
     {
       "name": "Tooltip",

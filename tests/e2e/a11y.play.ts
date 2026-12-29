@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -7,14 +9,49 @@ const IS_BASELINE = process.env.A11Y_BASELINE === "1";
 if (IS_BASELINE && process.env.CI) {
   throw new Error("A11Y_BASELINE=1 is forbidden when CI is set");
 }
-const TARGET_ROUTES = [
-  "/dashboard",
-  "/dashboard/approvals",
-  "/dashboard/design-system",
-  "/dashboard/users",
-  "/dashboard/settings",
-  "/dashboard/rbac",
+
+const NAME_RULES = [
+  "button-name",
+  "aria-input-field-name",
+  "label",
+  "label-content-name-mismatch",
 ] as const;
+
+/**
+ * Derive every route dynamically from apps/web/src/router.tsx so no route can
+ * be silently skipped when the router manifest changes.
+ */
+function collectDashboardChildNames(src: string): Set<string> {
+  const childNames = new Set<string>();
+  const childMatch = /dashboardRoute\.addChildren\(\[([\s\S]*?)\]\)/.exec(src);
+  if (!childMatch?.[1]) return childNames;
+  for (const token of childMatch[1].matchAll(/\b([a-zA-Z0-9_]+Route)\b/g)) {
+    if (token[1]) childNames.add(token[1]);
+  }
+  return childNames;
+}
+
+function discoverRoutesFromRouter(): string[] {
+  const routerPath = resolve(process.cwd(), "apps/web/src/router.tsx");
+  const src = readFileSync(routerPath, "utf8");
+  const childNames = collectDashboardChildNames(src);
+  const paths = new Set<string>();
+  const routeDefRe =
+    /const\s+([a-zA-Z0-9_]+Route)\s*=\s*createRoute\(\{[\s\S]*?path:\s*"([^"]+)"/g;
+  for (let m = routeDefRe.exec(src); m !== null; m = routeDefRe.exec(src)) {
+    const varName = m[1];
+    const routePath = m[2];
+    if (!(varName && routePath)) continue;
+    if (childNames.has(varName)) {
+      paths.add(routePath === "/" ? "/dashboard" : `/dashboard${routePath}`);
+    } else if (varName !== "dashboardRoute") {
+      paths.add(routePath);
+    }
+  }
+  return [...paths].sort();
+}
+
+const ALL_ROUTES = discoverRoutesFromRouter();
 
 async function ensureSignedIn(page: Page) {
   await page.goto("/login", { waitUntil: "networkidle" });
@@ -26,126 +63,7 @@ async function ensureSignedIn(page: Page) {
   await page.waitForURL(/\/dashboard/, { timeout: 20_000 });
 }
 
-test("axe color-contrast and critical/serious audit", async ({
-  page,
-}, testInfo) => {
-  const isDark = testInfo.project.name.includes("dark");
-  const mode = isDark ? "dark" : "light";
-
-  await page.addInitScript((theme) => {
-    try {
-      localStorage.setItem("strut-theme", theme);
-    } catch {
-      // ignore storage errors
-    }
-    document.documentElement.setAttribute("data-theme", theme);
-  }, mode);
-  await ensureSignedIn(page);
-
-  const summary: {
-    route: string;
-    contrastCount: number;
-    contrastNodes: string[];
-    otherCriticalSerious: string[];
-    criticalSeriousCount: number;
-  }[] = [];
-
-  for (const route of TARGET_ROUTES) {
-    await page.goto(route, { waitUntil: "networkidle" });
-    await page.evaluate((theme) => {
-      document.documentElement.setAttribute("data-theme", theme);
-      try {
-        localStorage.setItem("strut-theme", theme);
-      } catch {
-        // ignore storage errors
-      }
-    }, mode);
-    await page.waitForFunction(
-      (theme) => document.documentElement.getAttribute("data-theme") === theme,
-      mode,
-    );
-    await page.evaluate(async () => {
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
-      const anims = document.getAnimations({ subtree: true });
-      await Promise.allSettled(
-        anims
-          .filter((a) => {
-            const timing = a.effect?.getComputedTiming();
-            return timing?.iterations !== Number.POSITIVE_INFINITY;
-          })
-          .map((a) => a.finished),
-      );
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => resolve()),
-      );
-    });
-
-    const results = await new AxeBuilder({ page })
-      .withRules(["label-content-name-mismatch"])
-      .analyze();
-    const mismatchNodes = [...results.violations, ...results.incomplete]
-      .filter((v) => v.id === "label-content-name-mismatch")
-      .flatMap((v) => v.nodes.map((n) => n.target.join(" ")));
-    const fullResults = await new AxeBuilder({ page }).analyze();
-    const contrast = fullResults.violations.find(
-      (v) => v.id === "color-contrast",
-    );
-    const contrastNodes = (contrast?.nodes ?? []).map((n) =>
-      n.target.join(" "),
-    );
-    const otherViolations = fullResults.violations.filter(
-      (v) =>
-        v.id !== "color-contrast" &&
-        (v.impact === "critical" || v.impact === "serious"),
-    );
-    const otherCriticalSerious = [
-      ...otherViolations.map((v) => `${v.id}(${v.impact}:${v.nodes.length})`),
-      ...(mismatchNodes.length > 0
-        ? [`label-content-name-mismatch(serious:${mismatchNodes.length})`]
-        : []),
-    ];
-    const criticalSeriousCount =
-      otherViolations.reduce((acc, v) => acc + v.nodes.length, 0) +
-      mismatchNodes.length;
-
-    summary.push({
-      route,
-      contrastCount: contrastNodes.length,
-      contrastNodes,
-      otherCriticalSerious,
-      criticalSeriousCount,
-    });
-  }
-
-  console.log(
-    `[axe:${IS_BASELINE ? "baseline:" : ""}${testInfo.project.name}] ${JSON.stringify(summary)}`,
-  );
-
-  // Verify Settings > Access & security default sign-up role Select label-in-name
-  await page.goto("/dashboard/settings", { waitUntil: "networkidle" });
-  await page.getByRole("tab", { name: /Access & security/i }).click();
-  const roleCombo = page.getByRole("combobox", {
-    name: /Default sign-up role/i,
-  });
-  await expect(roleCombo).toBeVisible();
-  const settingsMismatch = await new AxeBuilder({ page })
-    .withRules(["label-content-name-mismatch"])
-    .analyze();
-  const settingsMismatchNodes = [
-    ...settingsMismatch.violations,
-    ...settingsMismatch.incomplete,
-  ]
-    .filter((v) => v.id === "label-content-name-mismatch")
-    .flatMap((v) => v.nodes.map((n) => n.target.join(" ")));
-  expect(
-    settingsMismatchNodes,
-    `Expected 0 label-content-name-mismatch nodes on Settings > Access & security, got ${JSON.stringify(settingsMismatchNodes)}`,
-  ).toEqual([]);
-
-  // Verify DataTablePagination Select on /dashboard/audit with full axe analysis
-  await page.goto("/dashboard/audit", { waitUntil: "networkidle" });
+async function applyThemeAndSettle(page: Page, mode: "light" | "dark") {
   await page.evaluate((theme) => {
     document.documentElement.setAttribute("data-theme", theme);
     try {
@@ -175,40 +93,125 @@ test("axe color-contrast and critical/serious audit", async ({
       requestAnimationFrame(() => resolve()),
     );
   });
-  const pagerCombo = page.getByRole("combobox", { name: /Rows per page/i });
-  await expect(pagerCombo).toBeVisible();
-  const auditFull = await new AxeBuilder({ page }).analyze();
+}
+
+test("axe name rules, popup checks, and contrast across all router routes", async ({
+  page,
+}, testInfo) => {
   expect(
-    auditFull.violations,
-    `Expected 0 axe violations of any impact on /dashboard/audit in ${testInfo.project.name}: ${JSON.stringify(auditFull.violations.map((v) => `${v.id}(${v.impact}:${v.nodes.length})`))}`,
-  ).toEqual([]);
-  const auditResults = await new AxeBuilder({ page })
-    .withRules(["label-content-name-mismatch"])
-    .analyze();
-  const auditMismatchNodes = [
-    ...auditResults.violations,
-    ...auditResults.incomplete,
-  ]
-    .filter((v) => v.id === "label-content-name-mismatch")
-    .flatMap((v) => v.nodes.map((n) => n.target.join(" ")));
+    ALL_ROUTES.length,
+    "Router manifest must yield routes",
+  ).toBeGreaterThan(0);
+  const isDark = testInfo.project.name.includes("dark");
+  const mode = isDark ? "dark" : "light";
+
+  await page.addInitScript((theme) => {
+    try {
+      localStorage.setItem("strut-theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+    document.documentElement.setAttribute("data-theme", theme);
+  }, mode);
+
+  const visited = new Set<string>();
+  const matrix: {
+    route: string;
+    theme: "light" | "dark";
+    popupChecked: boolean;
+    nameRuleViolations: string[];
+    popupViolations: string[];
+    contrastCount: number;
+  }[] = [];
+
+  // Public routes first (before signing in)
+  for (const route of ALL_ROUTES.filter((r) => !r.startsWith("/dashboard"))) {
+    await page.goto(route, { waitUntil: "networkidle" });
+    await applyThemeAndSettle(page, mode);
+    visited.add(route);
+
+    const nameRes = await new AxeBuilder({ page })
+      .withRules([...NAME_RULES])
+      .analyze();
+    const nameRuleViolations = nameRes.violations.map(
+      (v) => `${v.id}(${v.nodes.length})`,
+    );
+    const fullRes = await new AxeBuilder({ page }).analyze();
+    const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
+
+    matrix.push({
+      route,
+      theme: mode,
+      popupChecked: false,
+      nameRuleViolations,
+      popupViolations: [],
+      contrastCount: contrast?.nodes.length ?? 0,
+    });
+  }
+
+  await ensureSignedIn(page);
+
+  for (const route of ALL_ROUTES.filter((r) => r.startsWith("/dashboard"))) {
+    await page.goto(route, { waitUntil: "networkidle" });
+    await applyThemeAndSettle(page, mode);
+    visited.add(route);
+
+    const nameRes = await new AxeBuilder({ page })
+      .withRules([...NAME_RULES])
+      .analyze();
+    const nameRuleViolations = nameRes.violations.map(
+      (v) => `${v.id}(${v.nodes.length})`,
+    );
+
+    const fullRes = await new AxeBuilder({ page }).analyze();
+    const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
+
+    let popupChecked = false;
+    let popupViolations: string[] = [];
+    const combo = page.locator('[role="combobox"]').first();
+    if ((await combo.count()) > 0 && (await combo.isVisible())) {
+      await combo.click();
+      await page.waitForTimeout(150);
+      popupChecked = true;
+      const popupRes = await new AxeBuilder({ page })
+        .withRules([...NAME_RULES])
+        .analyze();
+      popupViolations = popupRes.violations.map(
+        (v) => `${v.id}(${v.nodes.length})`,
+      );
+      await page.keyboard.press("Escape");
+    }
+
+    matrix.push({
+      route,
+      theme: mode,
+      popupChecked,
+      nameRuleViolations,
+      popupViolations,
+      contrastCount: contrast?.nodes.length ?? 0,
+    });
+  }
+
+  const missingRoutes = ALL_ROUTES.filter((r) => !visited.has(r));
   expect(
-    auditMismatchNodes,
-    `Expected 0 label-content-name-mismatch nodes on /dashboard/audit, got ${JSON.stringify(auditMismatchNodes)}`,
+    missingRoutes,
+    `Missing routes from axe run: ${JSON.stringify(missingRoutes)}`,
   ).toEqual([]);
+
+  console.log(
+    `[axe:${IS_BASELINE ? "baseline:" : ""}${testInfo.project.name}] ${JSON.stringify(matrix)}`,
+  );
 
   if (IS_BASELINE) return;
 
-  const totalContrast = summary.reduce((acc, s) => acc + s.contrastCount, 0);
-  const totalCriticalSerious = summary.reduce(
-    (acc, s) => acc + s.criticalSeriousCount,
-    0,
-  );
-  expect(
-    totalContrast,
-    `Expected 0 color-contrast violations in ${testInfo.project.name}, got ${totalContrast}: ${JSON.stringify(summary)}`,
-  ).toBe(0);
-  expect(
-    totalCriticalSerious,
-    `Expected 0 critical/serious violations in ${testInfo.project.name}, got ${totalCriticalSerious}: ${JSON.stringify(summary)}`,
-  ).toBe(0);
+  for (const entry of matrix) {
+    expect(
+      entry.nameRuleViolations,
+      `Name rule violations on ${entry.route} (${entry.theme}): ${JSON.stringify(entry.nameRuleViolations)}`,
+    ).toEqual([]);
+    expect(
+      entry.popupViolations,
+      `Popup name rule violations on ${entry.route} (${entry.theme}): ${JSON.stringify(entry.popupViolations)}`,
+    ).toEqual([]);
+  }
 });

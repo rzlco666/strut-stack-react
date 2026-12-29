@@ -15,7 +15,7 @@ import {
   useToast,
 } from "@strut/ui-web";
 import { Sheet } from "@strut/ui-web/overlays";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useAdminPageShell } from "../../runtime";
 
 export function RecordFormSheet({
@@ -32,9 +32,6 @@ export function RecordFormSheet({
   const createMut = hooks.useCreateRecord();
   const updateMut = hooks.useUpdateRecord();
 
-  const statusId = useId();
-  const priorityId = useId();
-  const categoryId = useId();
   const [title, setTitle] = useState("");
   const [status, setStatus] = useState<"draft" | "active" | "archived">(
     "active",
@@ -152,57 +149,51 @@ export function RecordFormSheet({
         </FormField>
 
         <div className="grid grid-cols-2 gap-3">
-          <FormField label={t("records.fieldStatus")} htmlFor={statusId}>
-            <Select
-              id={statusId}
-              value={status}
-              onValueChange={(v) => setStatus(v as typeof status)}
-              options={RECORD_STATUSES.map((s) => ({
-                value: s,
-                label: t(`status.${s}` as Parameters<typeof t>[0]),
-                dotTone:
-                  s === "active"
-                    ? "success"
-                    : s === "draft"
-                      ? "warning"
-                      : "neutral",
-              }))}
-              className="w-full"
-            />
-          </FormField>
-          <FormField label={t("records.fieldPriority")} htmlFor={priorityId}>
-            <Select
-              id={priorityId}
-              value={priority}
-              onValueChange={(v) => setPriority(v as typeof priority)}
-              options={RECORD_PRIORITIES.map((p) => ({
-                value: p,
-                label: t(`priority.${p}` as Parameters<typeof t>[0]),
-                dotTone:
-                  p === "critical" || p === "high"
-                    ? "destructive"
-                    : p === "medium"
-                      ? "warning"
-                      : "neutral",
-              }))}
-              className="w-full"
-            />
-          </FormField>
+          <Select
+            label={t("records.fieldStatus")}
+            value={status}
+            onValueChange={(v) => setStatus(v as typeof status)}
+            options={RECORD_STATUSES.map((s) => ({
+              value: s,
+              label: t(`status.${s}` as Parameters<typeof t>[0]),
+              dotTone:
+                s === "active"
+                  ? "success"
+                  : s === "draft"
+                    ? "warning"
+                    : "neutral",
+            }))}
+            className="w-full"
+          />
+          <Select
+            label={t("records.fieldPriority")}
+            value={priority}
+            onValueChange={(v) => setPriority(v as typeof priority)}
+            options={RECORD_PRIORITIES.map((p) => ({
+              value: p,
+              label: t(`priority.${p}` as Parameters<typeof t>[0]),
+              dotTone:
+                p === "critical" || p === "high"
+                  ? "destructive"
+                  : p === "medium"
+                    ? "warning"
+                    : "neutral",
+            }))}
+            className="w-full"
+          />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <FormField label={t("records.fieldCategory")} htmlFor={categoryId}>
-            <Select
-              id={categoryId}
-              value={category}
-              onValueChange={(v) => setCategory(v as typeof category)}
-              options={RECORD_CATEGORIES.map((c) => ({
-                value: c,
-                label: t(`category.${c}` as Parameters<typeof t>[0]),
-              }))}
-              className="w-full"
-            />
-          </FormField>
+          <Select
+            label={t("records.fieldCategory")}
+            value={category}
+            onValueChange={(v) => setCategory(v as typeof category)}
+            options={RECORD_CATEGORIES.map((c) => ({
+              value: c,
+              label: t(`category.${c}` as Parameters<typeof t>[0]),
+            }))}
+            className="w-full"
+          />
           <FormField label={t("records.fieldAmountUsd")} htmlFor="rec-amount">
             <NumberInput
               id="rec-amount"
