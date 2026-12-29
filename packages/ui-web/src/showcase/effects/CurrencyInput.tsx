@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "../../foundation/cn";
 import { Input } from "../../primitives/Input";
 import { Select } from "../../primitives/Select";
@@ -21,11 +22,15 @@ export function CurrencyInput({
   currencyLabel = "Currency",
   className,
 }: CurrencyInputProps) {
+  const labelId = useId();
   const safeCurrencyLabel = currencyLabel.trim() || "Currency";
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
+      <span id={labelId} className="sr-only">
+        {safeCurrencyLabel}
+      </span>
       <Select
-        aria-label={safeCurrencyLabel}
+        aria-labelledby={labelId}
         value={currency}
         onValueChange={(v) => onCurrencyChange(v as CurrencyCode)}
         className="w-24 shrink-0"
