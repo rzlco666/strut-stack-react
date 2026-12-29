@@ -9,6 +9,8 @@ export {
   AdminAppProvider,
   type AdminNavigationStudioProps,
   type AdminTranslator,
+  type ApprovalDecisionKind,
+  type ApprovalDecisionPolicy,
   type StrutHooks,
   useAdminApp,
   useAdminHooks,

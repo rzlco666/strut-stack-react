@@ -131,6 +131,7 @@ export function KpiCard({
             {...(progress.max !== undefined ? { max: progress.max } : {})}
             tone={progress.tone ?? (tone === "neutral" ? "accent" : tone)}
             size="sm"
+            aria-label={title}
           />
         </div>
       ) : null}

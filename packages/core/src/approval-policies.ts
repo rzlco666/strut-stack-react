@@ -1,0 +1,127 @@
+import { z } from "zod";
+
+export const APPROVAL_DECISION_KINDS = [
+  "approved",
+  "rejected",
+  "changes_requested",
+] as const;
+
+export type ApprovalDecisionKind = (typeof APPROVAL_DECISION_KINDS)[number];
+
+export const DEFAULT_APPROVAL_DECISION_MIN_NOTE_LENGTH = 3;
+
+export const ApprovalDecisionPolicySchema = z.object({
+  requireNoteOn: z.array(z.enum(APPROVAL_DECISION_KINDS)).readonly().optional(),
+  noteMinLength: z.number().int().min(1).max(2000).optional(),
+});
+
+export const ApprovalDecisionPoliciesSchema = z.record(
+  z.string().min(1),
+  ApprovalDecisionPolicySchema,
+);
+
+export interface ApprovalDecisionPolicy {
+  requireNoteOn?: readonly ApprovalDecisionKind[];
+  noteMinLength?: number;
+}
+
+export type ApprovalDecisionPolicies = Readonly<
+  Record<string, ApprovalDecisionPolicy>
+>;
+
+export interface ResolvedDecisionPolicy {
+  requireNoteOn: readonly ApprovalDecisionKind[];
+  noteMinLength: number;
+  hasRequiredDecision: boolean;
+  isNoteValid: boolean;
+  isDecisionBlocked: (decision: ApprovalDecisionKind) => boolean;
+}
+
+export function resolveApprovalDecisionPolicy(
+  policy: ApprovalDecisionPolicy | undefined,
+  decisionNote: string | undefined,
+): ResolvedDecisionPolicy {
+  const requireNoteOn = policy?.requireNoteOn ?? [];
+  const noteMinLength = Math.max(
+    DEFAULT_APPROVAL_DECISION_MIN_NOTE_LENGTH,
+    policy?.noteMinLength ?? DEFAULT_APPROVAL_DECISION_MIN_NOTE_LENGTH,
+  );
+  const trimmedLength = (decisionNote ?? "").trim().length;
+  const hasRequiredDecision = requireNoteOn.length > 0;
+  const isNoteValid = !hasRequiredDecision || trimmedLength >= noteMinLength;
+  return {
+    requireNoteOn,
+    noteMinLength,
+    hasRequiredDecision,
+    isNoteValid,
+    isDecisionBlocked: (decision) =>
+      requireNoteOn.includes(decision) && trimmedLength < noteMinLength,
+  };
+}
+
+export function validateApprovalDecisionNote(
+  policies: ApprovalDecisionPolicies | undefined,
+  targetResource: string,
+  decision: ApprovalDecisionKind,
+  decisionNote: string | undefined,
+):
+  | { valid: true; trimmedNote: string | undefined }
+  | { valid: false; minLength: number; message: string } {
+  const trimmed = decisionNote?.trim();
+  const policy = policies?.[targetResource];
+  if (!policy) {
+    return { valid: true, trimmedNote: trimmed };
+  }
+  const resolved = resolveApprovalDecisionPolicy(policy, trimmed);
+  if (resolved.isDecisionBlocked(decision)) {
+    return {
+      valid: false,
+      minLength: resolved.noteMinLength,
+      message: `Decision note must be at least ${resolved.noteMinLength} characters for ${decision} on ${targetResource}`,
+    };
+  }
+  return { valid: true, trimmedNote: trimmed };
+}
+
+export const DEFAULT_APPROVAL_DECISION_POLICIES: ApprovalDecisionPolicies = {};
+
+export function parseApprovalDecisionPolicies(
+  policies: ApprovalDecisionPolicies | undefined,
+): ApprovalDecisionPolicies {
+  if (!policies) return DEFAULT_APPROVAL_DECISION_POLICIES;
+  const parsed = ApprovalDecisionPoliciesSchema.parse(policies);
+  const out: Record<string, ApprovalDecisionPolicy> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    const entry: ApprovalDecisionPolicy = {};
+    if (value.requireNoteOn !== undefined) {
+      entry.requireNoteOn = value.requireNoteOn;
+    }
+    if (value.noteMinLength !== undefined) {
+      entry.noteMinLength = value.noteMinLength;
+    }
+    out[key] = entry;
+  }
+  return out;
+}
+
+export function parseApprovalDecisionPoliciesEnv(
+  raw: string | undefined,
+): ApprovalDecisionPolicies {
+  if (!raw || raw.trim().length === 0) {
+    return DEFAULT_APPROVAL_DECISION_POLICIES;
+  }
+  const decoded: unknown = JSON.parse(raw);
+  const parsed = ApprovalDecisionPoliciesSchema.parse(decoded);
+  const out: Record<string, ApprovalDecisionPolicy> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    const entry: ApprovalDecisionPolicy = {};
+    if (value.requireNoteOn !== undefined) {
+      entry.requireNoteOn = value.requireNoteOn;
+    }
+    if (value.noteMinLength !== undefined) {
+      entry.noteMinLength = value.noteMinLength;
+    }
+    out[key] = entry;
+  }
+  return out;
+}

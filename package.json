@@ -14,6 +14,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "bun test --timeout 120000",
+    "test:a11y": "playwright test tests/e2e/a11y.play.ts",
     "check:hex": "bun run scripts/check-hex.ts",
     "check:security": "bun run scripts/check-security.ts",
     "check:all": "bun run lint && bun run typecheck && bun run check:hex && bun run check:security && bun run test && bun run mcp:test && bun run build",
@@ -27,7 +28,9 @@
     "drizzle-orm": "0.45.4"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.0",
+    "@playwright/test": "^1.66.1",
     "@types/bun": "^1.4.0",
     "@types/pg": "^8.16.0",
     "drizzle-orm": "0.45.4",

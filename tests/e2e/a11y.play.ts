@@ -1,0 +1,100 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+const DEMO_EMAIL = process.env.A11Y_DEMO_EMAIL ?? "platform.admin@strut.dev";
+const DEMO_PASSWORD = process.env.A11Y_DEMO_PASSWORD ?? "Admin123!";
+const IS_BASELINE = process.env.A11Y_BASELINE === "1";
+if (IS_BASELINE && process.env.CI) {
+  throw new Error("A11Y_BASELINE=1 is forbidden when CI is set");
+}
+const TARGET_ROUTES = [
+  "/dashboard",
+  "/dashboard/approvals",
+  "/dashboard/design-system",
+] as const;
+
+async function ensureSignedIn(page: Page) {
+  await page.goto("/login", { waitUntil: "networkidle" });
+  const emailInput = page.locator('input[type="email"]');
+  if ((await emailInput.count()) === 0) return;
+  await emailInput.fill(DEMO_EMAIL);
+  await page.locator('input[type="password"]').fill(DEMO_PASSWORD);
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL(/\/dashboard/, { timeout: 20_000 });
+}
+
+test("axe color-contrast and critical/serious audit", async ({
+  page,
+}, testInfo) => {
+  const isDark = testInfo.project.name.includes("dark");
+  const mode = isDark ? "dark" : "light";
+
+  await ensureSignedIn(page);
+
+  const summary: {
+    route: string;
+    contrastCount: number;
+    contrastNodes: string[];
+    otherCriticalSerious: string[];
+    criticalSeriousCount: number;
+  }[] = [];
+
+  for (const route of TARGET_ROUTES) {
+    await page.goto(route, { waitUntil: "networkidle" });
+    await page.evaluate((theme) => {
+      document.documentElement.setAttribute("data-theme", theme);
+      try {
+        localStorage.setItem("strut-theme", theme);
+      } catch {
+        // ignore storage errors
+      }
+    }, mode);
+    await page.waitForTimeout(300);
+
+    const results = await new AxeBuilder({ page }).analyze();
+    const contrast = results.violations.find((v) => v.id === "color-contrast");
+    const contrastNodes = (contrast?.nodes ?? []).map((n) =>
+      n.target.join(" "),
+    );
+    const otherViolations = results.violations.filter(
+      (v) =>
+        v.id !== "color-contrast" &&
+        (v.impact === "critical" || v.impact === "serious"),
+    );
+    const otherCriticalSerious = otherViolations.map(
+      (v) => `${v.id}(${v.impact}:${v.nodes.length})`,
+    );
+    const criticalSeriousCount = otherViolations.reduce(
+      (acc, v) => acc + v.nodes.length,
+      0,
+    );
+
+    summary.push({
+      route,
+      contrastCount: contrastNodes.length,
+      contrastNodes,
+      otherCriticalSerious,
+      criticalSeriousCount,
+    });
+  }
+
+  console.log(
+    `[axe:${IS_BASELINE ? "baseline:" : ""}${testInfo.project.name}] ${JSON.stringify(summary)}`,
+  );
+
+  if (IS_BASELINE) return;
+
+  const totalContrast = summary.reduce((acc, s) => acc + s.contrastCount, 0);
+  const totalCriticalSerious = summary.reduce(
+    (acc, s) => acc + s.criticalSeriousCount,
+    0,
+  );
+  expect(
+    totalContrast,
+    `Expected 0 color-contrast violations in ${testInfo.project.name}, got ${totalContrast}: ${JSON.stringify(summary)}`,
+  ).toBe(0);
+  expect(
+    totalCriticalSerious,
+    `Expected 0 critical/serious violations in ${testInfo.project.name}, got ${totalCriticalSerious}: ${JSON.stringify(summary)}`,
+  ).toBe(0);
+});

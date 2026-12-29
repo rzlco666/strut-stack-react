@@ -151,9 +151,7 @@ export function DesignSystemSidebar({
           >
             <span>{item.label}</span>
             {item.count !== undefined ? (
-              <span className="font-mono text-[10px] opacity-75">
-                {item.count}
-              </span>
+              <span className="font-mono text-[10px]">{item.count}</span>
             ) : null}
           </button>
         ))}

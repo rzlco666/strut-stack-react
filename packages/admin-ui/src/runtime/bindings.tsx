@@ -1,5 +1,8 @@
 import type {
   AccentName,
+  ApprovalDecisionKind,
+  ApprovalDecisionPolicies,
+  ApprovalDecisionPolicy,
   GlassIntensity,
   Locale,
   ThemeMode,
@@ -7,6 +10,12 @@ import type {
 } from "@strut/core";
 import type { createStrutHooks } from "@strut/core/hooks";
 import { type ComponentType, createContext, type ReactNode, use } from "react";
+
+export type {
+  ApprovalDecisionKind,
+  ApprovalDecisionPolicies,
+  ApprovalDecisionPolicy,
+};
 
 export interface AdminNavigationStudioProps {
   initialTab?: "workspace" | "personal";
@@ -53,6 +62,7 @@ export interface AdminAppBindings {
   useRolePreview: () => RolePreviewState;
   usePreferences: () => AdminUserPreferences;
   NavigationStudio: ComponentType<AdminNavigationStudioProps>;
+  approvalDecisionPolicies?: ApprovalDecisionPolicies;
 }
 
 const ADMIN_APP_CTX_KEY = Symbol.for("strut.adminAppContext");
