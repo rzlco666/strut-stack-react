@@ -88,11 +88,21 @@ function lineNumberAt(src: string, index: number): number {
   return line;
 }
 
+const COMMENT_SUPPRESSION_RE = /@ts-ignore|@ts-expect-error/;
+
+function previousLine(src: string, index: number): string {
+  const lineStart = src.lastIndexOf("\n", Math.max(0, index - 1));
+  if (lineStart <= 0) return "";
+  const prevStart = src.lastIndexOf("\n", lineStart - 1);
+  return src.slice(prevStart + 1, lineStart);
+}
+
 /**
  * Narrow literal-only guard for ADR-007:
  * (a) flags empty/whitespace string literals on aria-label / aria-labelledby in <Select
  * (b) flags @ts-ignore / @ts-expect-error / "as any" / "as unknown as"
- *     within a <Select JSX element or a SelectProps value.
+ *     within a <Select JSX element, on the line immediately before <Select,
+ *     or within a SelectProps value.
  */
 export function auditSelectLiterals(filePath: string, src: string): string[] {
   const issues: string[] = [];
@@ -104,7 +114,10 @@ export function auditSelectLiterals(filePath: string, src: string): string[] {
         `${loc}: empty or whitespace literal aria-label/aria-labelledby on <Select>`,
       );
     }
-    if (SUPPRESSION_RE.test(tag.text)) {
+    if (
+      SUPPRESSION_RE.test(tag.text) ||
+      COMMENT_SUPPRESSION_RE.test(previousLine(src, tag.start))
+    ) {
       issues.push(`${loc}: type suppression or unsafe cast inside <Select>`);
     }
   }
@@ -201,6 +214,14 @@ describe("Select literal-only guard (ADR-007)", () => {
       [
         "ts-expect-error in SelectProps",
         `const p: SelectProps = {\n  // @ts-expect-error\n  value: v,\n};`,
+      ],
+      [
+        "ts-expect-error line before Select",
+        `// @ts-expect-error\n<Select value={v} onValueChange={setV} options={opts} />`,
+      ],
+      [
+        "ts-ignore line before Select",
+        `// @ts-ignore\n<Select value={v} onValueChange={setV} options={opts} />`,
       ],
     ];
     for (const [name, src] of cases) {

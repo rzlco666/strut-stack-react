@@ -105,22 +105,24 @@ export function LandingNavbar({
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={onOpenPalette}
-            aria-label={t("common.search")}
-            className="hidden h-8 items-center gap-1.5 rounded-control px-2 text-body text-text-secondary transition-colors duration-150 ease-out-strong hover:bg-surface-secondary hover:text-text-primary sm:inline-flex"
-          >
-            <Magnifier className="h-4 w-4" />
-            <span aria-hidden="true">
-              <Kbd>
-                {typeof navigator !== "undefined" &&
-                /Mac|iPhone|iPad/i.test(navigator.platform)
-                  ? "⌘K"
-                  : "Ctrl K"}
-              </Kbd>
-            </span>
-          </button>
+          {(() => {
+            const shortcut =
+              typeof navigator !== "undefined" &&
+              /Mac|iPhone|iPad/i.test(navigator.platform)
+                ? "⌘K"
+                : "Ctrl K";
+            return (
+              <button
+                type="button"
+                onClick={onOpenPalette}
+                aria-label={`${t("common.search")} ${shortcut}`}
+                className="hidden h-8 items-center gap-1.5 rounded-control px-2 text-body text-text-secondary transition-colors duration-150 ease-out-strong hover:bg-surface-secondary hover:text-text-primary sm:inline-flex"
+              >
+                <Magnifier className="h-4 w-4" />
+                <Kbd>{shortcut}</Kbd>
+              </button>
+            );
+          })()}
           <button
             type="button"
             onClick={() => setTheme(isDark ? "light" : "dark")}

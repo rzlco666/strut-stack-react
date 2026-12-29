@@ -95,9 +95,46 @@ async function applyThemeAndSettle(page: Page, mode: "light" | "dark") {
   });
 }
 
+async function checkRoutePopup(
+  page: Page,
+  route: string,
+): Promise<{ popupChecked: boolean; popupViolations: string[] }> {
+  if (route === "/dashboard/settings") {
+    const accessTab = page.getByRole("tab", { name: /Access & security/i });
+    if ((await accessTab.count()) > 0) {
+      await accessTab.click();
+      await page.waitForTimeout(150);
+    }
+  }
+  if (route === "/dashboard/audit") {
+    await expect(
+      page.getByRole("combobox", { name: /Rows per page/i }),
+    ).toBeVisible();
+  }
+  const combo = page.locator('[role="combobox"]').first();
+  if (!((await combo.count()) > 0 && (await combo.isVisible()))) {
+    return { popupChecked: false, popupViolations: [] };
+  }
+  await combo.click();
+  await expect(page.getByRole("listbox").first()).toBeVisible({
+    timeout: 5_000,
+  });
+  const popupRes = await new AxeBuilder({ page })
+    .withRules([...NAME_RULES])
+    .analyze();
+  await page.keyboard.press("Escape");
+  return {
+    popupChecked: true,
+    popupViolations: popupRes.violations.map(
+      (v) => `${v.id}(${v.nodes.length})`,
+    ),
+  };
+}
+
 test("axe name rules, popup checks, and contrast across all router routes", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(180_000);
   expect(
     ALL_ROUTES.length,
     "Router manifest must yield routes",
@@ -166,21 +203,10 @@ test("axe name rules, popup checks, and contrast across all router routes", asyn
     const fullRes = await new AxeBuilder({ page }).analyze();
     const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
 
-    let popupChecked = false;
-    let popupViolations: string[] = [];
-    const combo = page.locator('[role="combobox"]').first();
-    if ((await combo.count()) > 0 && (await combo.isVisible())) {
-      await combo.click();
-      await page.waitForTimeout(150);
-      popupChecked = true;
-      const popupRes = await new AxeBuilder({ page })
-        .withRules([...NAME_RULES])
-        .analyze();
-      popupViolations = popupRes.violations.map(
-        (v) => `${v.id}(${v.nodes.length})`,
-      );
-      await page.keyboard.press("Escape");
-    }
+    const { popupChecked, popupViolations } = await checkRoutePopup(
+      page,
+      route,
+    );
 
     matrix.push({
       route,
