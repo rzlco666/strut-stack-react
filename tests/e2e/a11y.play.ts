@@ -123,6 +123,27 @@ test("axe color-contrast and critical/serious audit", async ({
     `[axe:${IS_BASELINE ? "baseline:" : ""}${testInfo.project.name}] ${JSON.stringify(summary)}`,
   );
 
+  // Verify Settings > Access & security default sign-up role Select label-in-name
+  await page.goto("/dashboard/settings", { waitUntil: "networkidle" });
+  await page.getByRole("tab", { name: /Access & security/i }).click();
+  const roleCombo = page.getByRole("combobox", {
+    name: /Default sign-up role/i,
+  });
+  await expect(roleCombo).toBeVisible();
+  const settingsMismatch = await new AxeBuilder({ page })
+    .withRules(["label-content-name-mismatch"])
+    .analyze();
+  const settingsMismatchNodes = [
+    ...settingsMismatch.violations,
+    ...settingsMismatch.incomplete,
+  ]
+    .filter((v) => v.id === "label-content-name-mismatch")
+    .flatMap((v) => v.nodes.map((n) => n.target.join(" ")));
+  expect(
+    settingsMismatchNodes,
+    `Expected 0 label-content-name-mismatch nodes on Settings > Access & security, got ${JSON.stringify(settingsMismatchNodes)}`,
+  ).toEqual([]);
+
   if (IS_BASELINE) return;
 
   const totalContrast = summary.reduce((acc, s) => acc + s.contrastCount, 0);
