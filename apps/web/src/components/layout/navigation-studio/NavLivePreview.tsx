@@ -85,6 +85,7 @@ export function NavLivePreview({
         </span>
         <div className="w-44">
           <Select
+            aria-label="Preview role permissions"
             value={roleId}
             onValueChange={setRoleId}
             options={[

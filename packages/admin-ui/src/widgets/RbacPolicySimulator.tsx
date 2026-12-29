@@ -36,6 +36,7 @@ export function RbacPolicySimulator({
               User
             </span>
             <Select
+              aria-label="User"
               value={userId}
               onValueChange={setUserId}
               options={users.map((u) => ({
@@ -49,6 +50,7 @@ export function RbacPolicySimulator({
               Permission
             </span>
             <Select
+              aria-label="Permission"
               value={permission}
               onValueChange={setPermission}
               options={permissions.map((p) => ({

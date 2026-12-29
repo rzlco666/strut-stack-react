@@ -6,6 +6,7 @@ interface Oklch {
   L: number;
   C: number;
   h: number;
+  alpha: number;
 }
 
 function parseOklch(raw: string): Oklch | null {
@@ -15,7 +16,24 @@ function parseOklch(raw: string): Oklch | null {
       /^oklch\(\s*([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\s*\)$/,
     );
   if (!m) return null;
-  return { L: Number(m[1]), C: Number(m[2]), h: Number(m[3]) };
+  return {
+    L: Number(m[1]),
+    C: Number(m[2]),
+    h: Number(m[3]),
+    alpha: m[4] !== undefined ? Number(m[4]) : 1,
+  };
+}
+
+function blendLinear(
+  fg: { r: number; g: number; b: number },
+  bg: { r: number; g: number; b: number },
+  alpha: number,
+) {
+  return {
+    r: fg.r * alpha + bg.r * (1 - alpha),
+    g: fg.g * alpha + bg.g * (1 - alpha),
+    b: fg.b * alpha + bg.b * (1 - alpha),
+  };
 }
 
 function oklchToLinearSrgb({ L, C, h }: Oklch): {
@@ -116,6 +134,12 @@ const TEXT_SURFACE_PAIRS: readonly (readonly [string, string, number])[] = [
   ["--strut-accent", "--strut-surface-elevated", 3.0],
   ["--strut-accent", "--strut-field", 3.0],
   ["--strut-text-muted", "--strut-surface-tertiary", 3.0],
+  // Badge tone pairs (WCAG AA text >= 4.5:1)
+  ["--strut-text-secondary", "--strut-surface-secondary", 4.5],
+  ["--strut-text-primary", "--strut-accent-soft", 4.5],
+  ["--strut-success", "--strut-success-soft", 4.5],
+  ["--strut-warning", "--strut-warning-soft", 4.5],
+  ["--strut-destructive", "--strut-destructive-soft", 4.5],
 ];
 
 function resolveThemeVars(
@@ -167,7 +191,26 @@ function checkThemeCombo(
       );
       continue;
     }
-    const ratio = contrastRatio(fg, bg);
+    let ratio: number;
+    if (bg.alpha < 1) {
+      const surface = parseOklch(vars["--strut-surface"] ?? "");
+      if (!surface) {
+        failures.push(
+          `${preset}/${mode}/${accent}: missing --strut-surface to blend ${bgKey}`,
+        );
+        continue;
+      }
+      const blended = blendLinear(
+        oklchToLinearSrgb(bg),
+        oklchToLinearSrgb(surface),
+        bg.alpha,
+      );
+      const l1 = relativeLuminance(oklchToLinearSrgb(fg));
+      const l2 = relativeLuminance(blended);
+      ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    } else {
+      ratio = contrastRatio(fg, bg);
+    }
     if (ratio < minRatio) {
       failures.push(
         `${preset}/${mode}/${accent}: ${fgKey} on ${bgKey} = ${ratio.toFixed(2)}:1 (< ${minRatio}:1)`,

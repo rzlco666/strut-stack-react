@@ -10,10 +10,15 @@ export type ApprovalDecisionKind = (typeof APPROVAL_DECISION_KINDS)[number];
 
 export const DEFAULT_APPROVAL_DECISION_MIN_NOTE_LENGTH = 3;
 
-export const ApprovalDecisionPolicySchema = z.object({
-  requireNoteOn: z.array(z.enum(APPROVAL_DECISION_KINDS)).readonly().optional(),
-  noteMinLength: z.number().int().min(1).max(2000).optional(),
-});
+export const ApprovalDecisionPolicySchema = z
+  .object({
+    requireNoteOn: z
+      .array(z.enum(APPROVAL_DECISION_KINDS))
+      .readonly()
+      .optional(),
+    noteMinLength: z.number().int().min(3).max(2000).optional(),
+  })
+  .strict();
 
 export const ApprovalDecisionPoliciesSchema = z.record(
   z.string().min(1),
@@ -68,7 +73,10 @@ export function validateApprovalDecisionNote(
   | { valid: true; trimmedNote: string | undefined }
   | { valid: false; minLength: number; message: string } {
   const trimmed = decisionNote?.trim();
-  const policy = policies?.[targetResource];
+  const policy =
+    policies && Object.hasOwn(policies, targetResource)
+      ? policies[targetResource]
+      : undefined;
   if (!policy) {
     return { valid: true, trimmedNote: trimmed };
   }

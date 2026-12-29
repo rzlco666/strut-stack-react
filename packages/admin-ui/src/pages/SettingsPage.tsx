@@ -264,6 +264,7 @@ function SettingsGeneralForm({
               >
                 <Input
                   id="set-name"
+                  aria-label={t("settings.appName")}
                   disabled={!canManage}
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}
@@ -275,6 +276,7 @@ function SettingsGeneralForm({
               >
                 <Textarea
                   id="set-tagline"
+                  aria-label={t("settings.tagline")}
                   disabled={!canManage}
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
@@ -322,6 +324,7 @@ function SettingsGeneralForm({
                 description="Role automatically assigned to newly registered users."
               >
                 <Select
+                  aria-label="Default signup role"
                   value={defaultSignupRoleId}
                   onValueChange={setDefaultSignupRoleId}
                   options={(rbacQuery.data?.roles ?? []).map((r) => ({

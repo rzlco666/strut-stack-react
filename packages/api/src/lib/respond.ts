@@ -1,6 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
 import type { ErrorCode, Result } from "@strut/core";
 import type { Context, TypedResponse, ValidationTargets } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { JSONParsed } from "hono/utils/types";
 import type { z } from "zod";
 import { ZodError } from "zod";
@@ -132,6 +133,9 @@ export function validate<
 }
 
 export function handleApiError(err: unknown, c: Context) {
+  if (err instanceof HTTPException) {
+    return err.getResponse();
+  }
   if (err instanceof ZodError) {
     return c.json(validationErrorBody(err), 400);
   }

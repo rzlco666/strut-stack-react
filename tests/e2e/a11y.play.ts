@@ -11,6 +11,9 @@ const TARGET_ROUTES = [
   "/dashboard",
   "/dashboard/approvals",
   "/dashboard/design-system",
+  "/dashboard/users",
+  "/dashboard/settings",
+  "/dashboard/rbac",
 ] as const;
 
 async function ensureSignedIn(page: Page) {
@@ -49,7 +52,10 @@ test("axe color-contrast and critical/serious audit", async ({
         // ignore storage errors
       }
     }, mode);
-    await page.waitForTimeout(300);
+    await page.waitForFunction(
+      (theme) => document.documentElement.getAttribute("data-theme") === theme,
+      mode,
+    );
 
     const results = await new AxeBuilder({ page }).analyze();
     const contrast = results.violations.find((v) => v.id === "color-contrast");

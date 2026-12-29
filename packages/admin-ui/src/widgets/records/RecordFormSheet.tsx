@@ -151,6 +151,7 @@ export function RecordFormSheet({
         <div className="grid grid-cols-2 gap-3">
           <FormField label={t("records.fieldStatus")}>
             <Select
+              aria-label="Record status"
               value={status}
               onValueChange={(v) => setStatus(v as typeof status)}
               options={RECORD_STATUSES.map((s) => ({
@@ -168,6 +169,7 @@ export function RecordFormSheet({
           </FormField>
           <FormField label={t("records.fieldPriority")}>
             <Select
+              aria-label="Record priority"
               value={priority}
               onValueChange={(v) => setPriority(v as typeof priority)}
               options={RECORD_PRIORITIES.map((p) => ({
@@ -188,6 +190,7 @@ export function RecordFormSheet({
         <div className="grid grid-cols-2 gap-3">
           <FormField label={t("records.fieldCategory")}>
             <Select
+              aria-label="Record category"
               value={category}
               onValueChange={(v) => setCategory(v as typeof category)}
               options={RECORD_CATEGORIES.map((c) => ({

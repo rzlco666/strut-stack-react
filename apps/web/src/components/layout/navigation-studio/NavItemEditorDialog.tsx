@@ -159,6 +159,7 @@ export function NavItemEditorDialog({
           <>
             {viewOptions.length > 1 && (
               <Select
+                aria-label="Saved view"
                 value=""
                 onValueChange={(vid) => {
                   const view = (savedViewsQuery.data ?? []).find(
@@ -199,6 +200,7 @@ export function NavItemEditorDialog({
                 Required permission
               </span>
               <Select
+                aria-label="Required permission"
                 value={permission}
                 onValueChange={setPermission}
                 options={permOptions}
@@ -219,6 +221,7 @@ export function NavItemEditorDialog({
             <div className="w-32">
               <span className="mb-1 block text-xs font-medium">Badge tone</span>
               <Select
+                aria-label="Badge tone"
                 value={badgeTone}
                 onValueChange={(v) => setBadgeTone(v as NavBadgeTone)}
                 options={TONE_OPTIONS}
