@@ -456,7 +456,7 @@ function DashboardShellInner() {
             type="button"
             aria-label={t("common.close")}
             onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+            className="fixed inset-0 z-40 bg-primary-bg/40 lg:hidden"
           />
         ) : null}
 

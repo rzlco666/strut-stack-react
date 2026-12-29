@@ -39,6 +39,16 @@ export interface RolePreviewState {
   ) => void;
 }
 
+export type ApprovalDecisionKind =
+  | "approved"
+  | "rejected"
+  | "changes_requested";
+
+export interface ApprovalDecisionPolicy {
+  requireNoteOn?: readonly ApprovalDecisionKind[];
+  noteMinLength?: number;
+}
+
 export interface AdminAppBindings {
   hooks: StrutHooks;
   useHasPermission: (permission: string) => boolean;
@@ -53,6 +63,7 @@ export interface AdminAppBindings {
   useRolePreview: () => RolePreviewState;
   usePreferences: () => AdminUserPreferences;
   NavigationStudio: ComponentType<AdminNavigationStudioProps>;
+  approvalDecisionPolicies?: Readonly<Record<string, ApprovalDecisionPolicy>>;
 }
 
 const ADMIN_APP_CTX_KEY = Symbol.for("strut.adminAppContext");

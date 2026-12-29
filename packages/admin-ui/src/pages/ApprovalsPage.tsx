@@ -17,10 +17,177 @@ import {
   PropertyList,
   SplitWorkspace,
 } from "@strut/ui-web/showcase";
-import { type FormEvent, useState } from "react";
-import { requireReadPermission, useAdminPageShell } from "../runtime";
+import { type FormEvent, useId, useState } from "react";
+import {
+  type ApprovalDecisionKind,
+  type ApprovalDecisionPolicy,
+  requireReadPermission,
+  useAdminPageShell,
+} from "../runtime";
 
-function ApprovalInspector({
+export interface ResolvedDecisionPolicy {
+  requireNoteOn: readonly ApprovalDecisionKind[];
+  noteMinLength: number;
+  hasRequiredDecision: boolean;
+  isNoteValid: boolean;
+  isDecisionBlocked: (decision: ApprovalDecisionKind) => boolean;
+}
+
+export function resolveApprovalDecisionPolicy(
+  policy: ApprovalDecisionPolicy | undefined,
+  decisionNote: string,
+): ResolvedDecisionPolicy {
+  const requireNoteOn = policy?.requireNoteOn ?? [];
+  const noteMinLength = Math.max(0, policy?.noteMinLength ?? 1);
+  const hasRequiredDecision = requireNoteOn.length > 0;
+  const isNoteValid =
+    !hasRequiredDecision || decisionNote.trim().length >= noteMinLength;
+  return {
+    requireNoteOn,
+    noteMinLength,
+    hasRequiredDecision,
+    isNoteValid,
+    isDecisionBlocked: (decision) =>
+      requireNoteOn.includes(decision) &&
+      decisionNote.trim().length < noteMinLength,
+  };
+}
+
+function decisionButtonLabel(
+  decision: ApprovalDecisionKind,
+  t: ReturnType<typeof useAdminPageShell>["t"],
+): string {
+  if (decision === "approved") return t("approvals.approve");
+  if (decision === "changes_requested") return t("approvals.requestChanges");
+  return t("approvals.reject");
+}
+
+function DecisionActions({
+  policy,
+  pending,
+  blockedId,
+  blockedHint,
+  onDecide,
+}: {
+  policy: ResolvedDecisionPolicy;
+  pending: boolean;
+  blockedId: string;
+  blockedHint: string;
+  onDecide: (d: ApprovalDecisionKind) => void;
+}) {
+  const { t } = useAdminPageShell();
+  const configs: readonly {
+    kind: ApprovalDecisionKind;
+    variant: "primary" | "secondary" | "destructive";
+  }[] = [
+    { kind: "approved", variant: "primary" },
+    { kind: "changes_requested", variant: "secondary" },
+    { kind: "rejected", variant: "destructive" },
+  ];
+  return (
+    <div className="flex flex-wrap gap-2">
+      {configs.map(({ kind, variant }) => {
+        const blocked = policy.isDecisionBlocked(kind);
+        return (
+          <Button
+            key={kind}
+            size="sm"
+            variant={variant}
+            disabled={pending || blocked}
+            title={blocked ? blockedHint : undefined}
+            aria-describedby={blocked ? blockedId : undefined}
+            onClick={() => onDecide(kind)}
+          >
+            {decisionButtonLabel(kind, t)}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ApprovalDecisionSection({
+  targetResource,
+  decisionNote,
+  setDecisionNote,
+  pending,
+  onDecide,
+}: {
+  targetResource: string;
+  decisionNote: string;
+  setDecisionNote: (v: string) => void;
+  pending: boolean;
+  onDecide: (d: ApprovalDecisionKind) => void;
+}) {
+  const { t, approvalDecisionPolicies } = useAdminPageShell();
+  const noteId = useId();
+  const helperId = `${noteId}-helper`;
+  const blockedId = `${noteId}-blocked`;
+  const policy = resolveApprovalDecisionPolicy(
+    approvalDecisionPolicies?.[targetResource],
+    decisionNote,
+  );
+  const decisionLabels = policy.requireNoteOn
+    .map((d) => decisionButtonLabel(d, t))
+    .join(", ");
+  const helperText = policy.hasRequiredDecision
+    ? t("approvals.decisionNoteHelperRequired", {
+        decisions: decisionLabels,
+        min: policy.noteMinLength,
+      })
+    : t("approvals.decisionNoteHelperOptional");
+  const blockedHint = t("approvals.decisionBlockedHint", {
+    min: policy.noteMinLength,
+  });
+
+  return (
+    <InspectorSection title={t("approvals.sectionDecision")}>
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <label
+            htmlFor={noteId}
+            className="block text-meta font-medium text-text-secondary"
+          >
+            {t("approvals.decisionNoteLabel")}
+            {policy.hasRequiredDecision ? (
+              <span className="ml-0.5 text-destructive">*</span>
+            ) : null}
+          </label>
+          <Textarea
+            id={noteId}
+            value={decisionNote}
+            onChange={(e) => setDecisionNote(e.target.value)}
+            placeholder={
+              policy.hasRequiredDecision
+                ? t("approvals.decisionNoteRequiredPlaceholder")
+                : t("approvals.decisionNotePlaceholder")
+            }
+            aria-describedby={helperId}
+            aria-required={policy.hasRequiredDecision || undefined}
+            rows={3}
+          />
+          <p id={helperId} className="text-meta text-text-muted">
+            {helperText}
+          </p>
+        </div>
+        {!policy.isNoteValid ? (
+          <p id={blockedId} className="sr-only">
+            {blockedHint}
+          </p>
+        ) : null}
+        <DecisionActions
+          policy={policy}
+          pending={pending}
+          blockedId={blockedId}
+          blockedHint={blockedHint}
+          onDecide={onDecide}
+        />
+      </div>
+    </InspectorSection>
+  );
+}
+
+export function ApprovalInspector({
   item,
   canDecide,
   decisionNote,
@@ -33,35 +200,39 @@ function ApprovalInspector({
   decisionNote: string;
   setDecisionNote: (v: string) => void;
   pending: boolean;
-  onDecide: (d: "approved" | "rejected" | "changes_requested") => void;
+  onDecide: (d: ApprovalDecisionKind) => void;
 }) {
   const { t, formatDate } = useAdminPageShell();
+
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-2">
         <StatusPill status={item.status} />
         <StatusPill status={item.priority} />
       </div>
-      <InspectorSection title="Request details">
+      <InspectorSection title={t("approvals.sectionDetails")}>
         <PropertyList
           items={[
-            { label: "Requester", value: item.requesterName },
-            { label: "Type", value: item.type, mono: true },
+            { label: t("approvals.fieldRequester"), value: item.requesterName },
+            { label: t("approvals.fieldType"), value: item.type, mono: true },
             {
-              label: "Target",
+              label: t("approvals.fieldTarget"),
               value: `${item.targetResource}:${item.targetId}`,
               mono: true,
             },
             {
-              label: "SLA due",
+              label: t("approvals.fieldSlaDue"),
               value: item.slaDueAt ? formatDate(item.slaDueAt) : "—",
             },
-            { label: "Decided by", value: item.decidedBy ?? "—" },
+            {
+              label: t("approvals.fieldDecidedBy"),
+              value: item.decidedBy ?? "—",
+            },
           ]}
         />
       </InspectorSection>
       {item.payloadBefore || item.payloadAfter ? (
-        <InspectorSection title="Payload diff">
+        <InspectorSection title={t("approvals.sectionPayloadDiff")}>
           <DiffViewer
             before={item.payloadBefore ?? undefined}
             after={item.payloadAfter ?? undefined}
@@ -69,43 +240,15 @@ function ApprovalInspector({
         </InspectorSection>
       ) : null}
       {canDecide && item.status === "pending" ? (
-        <InspectorSection title="Governance decision">
-          <div className="space-y-3">
-            <Textarea
-              value={decisionNote}
-              onChange={(e) => setDecisionNote(e.target.value)}
-              placeholder="Decision rationale (optional)…"
-              rows={3}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                disabled={pending}
-                onClick={() => onDecide("approved")}
-              >
-                {t("approvals.approve")}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={pending}
-                onClick={() => onDecide("changes_requested")}
-              >
-                {t("approvals.requestChanges")}
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                disabled={pending}
-                onClick={() => onDecide("rejected")}
-              >
-                {t("approvals.reject")}
-              </Button>
-            </div>
-          </div>
-        </InspectorSection>
+        <ApprovalDecisionSection
+          targetResource={item.targetResource}
+          decisionNote={decisionNote}
+          setDecisionNote={setDecisionNote}
+          pending={pending}
+          onDecide={onDecide}
+        />
       ) : item.decisionNote ? (
-        <InspectorSection title="Decision note">
+        <InspectorSection title={t("approvals.sectionDecisionNote")}>
           <p className="rounded-xl bg-surface-secondary/50 p-3 text-xs text-text-secondary">
             {item.decisionNote}
           </p>
@@ -215,10 +358,13 @@ export function ApprovalsPage() {
         onChange={setStatusTab}
         items={[
           { value: "all", label: t("common.all") },
-          { value: "pending", label: "Pending" },
-          { value: "approved", label: "Approved" },
-          { value: "changes_requested", label: "Changes requested" },
-          { value: "rejected", label: "Rejected" },
+          { value: "pending", label: t("approvals.statusPending") },
+          { value: "approved", label: t("approvals.statusApproved") },
+          {
+            value: "changes_requested",
+            label: t("approvals.statusChangesRequested"),
+          },
+          { value: "rejected", label: t("approvals.statusRejected") },
         ]}
       />
 
@@ -279,7 +425,7 @@ export function ApprovalsPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title={t("approvals.create")}
-        description="Submit a governance approval request."
+        description={t("approvals.createDescription")}
         footer={
           <>
             <Button
@@ -300,16 +446,24 @@ export function ApprovalsPage() {
         }
       >
         <form id="approval-form" onSubmit={handleCreate} className="space-y-4">
-          <FormField label="Title" htmlFor="app-title" required>
+          <FormField
+            label={t("approvals.fieldTitle")}
+            htmlFor="app-title"
+            required
+          >
             <Input
               id="app-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Promote STR-1012 to production"
+              placeholder={t("approvals.fieldTitlePlaceholder")}
               required
             />
           </FormField>
-          <FormField label="Target ID" htmlFor="app-target" required>
+          <FormField
+            label={t("approvals.fieldTargetId")}
+            htmlFor="app-target"
+            required
+          >
             <Input
               id="app-target"
               value={targetId}

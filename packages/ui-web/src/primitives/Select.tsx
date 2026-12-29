@@ -27,6 +27,13 @@ export interface SelectProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  id?: string;
+  name?: string;
+  "aria-invalid"?: boolean | "true" | "false" | "grammar" | "spelling";
+  "aria-describedby"?: string;
+  "aria-labelledby"?: string;
+  "aria-required"?: boolean | "true" | "false";
+  "aria-label"?: string;
 }
 
 export function Select({
@@ -36,17 +43,32 @@ export function Select({
   placeholder = "Select...",
   disabled,
   className,
+  id,
+  name,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-required": ariaRequired,
+  "aria-label": ariaLabel,
 }: SelectProps) {
   const selected = options.find((opt) => opt.value === value);
   return (
     <BaseSelect.Root
       value={value}
+      name={name}
       disabled={disabled}
       onValueChange={(val) => {
         if (val !== null) onValueChange(String(val));
       }}
     >
       <BaseSelect.Trigger
+        id={id}
+        name={name}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
+        aria-labelledby={ariaLabelledBy}
+        aria-required={ariaRequired}
+        aria-label={ariaLabel}
         className={cn(
           "inline-flex h-9 max-md:h-11 items-center justify-between gap-2 rounded-control border border-border-hairline bg-field px-3 text-body max-md:text-base text-text-primary shadow-[var(--strut-shadow-well)] hover:border-border-strong focus:border-accent focus:bg-surface-elevated focus:shadow-[0_0_0_3px_var(--strut-accent-soft)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 transition-[background-color,border-color,box-shadow] duration-150 ease-out-strong",
           className,
