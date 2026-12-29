@@ -144,10 +144,54 @@ test("axe color-contrast and critical/serious audit", async ({
     `Expected 0 label-content-name-mismatch nodes on Settings > Access & security, got ${JSON.stringify(settingsMismatchNodes)}`,
   ).toEqual([]);
 
-  // Verify DataTablePagination Select on /dashboard/audit
+  // Verify DataTablePagination Select on /dashboard/audit with full axe analysis
   await page.goto("/dashboard/audit", { waitUntil: "networkidle" });
+  await page.evaluate((theme) => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem("strut-theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, mode);
+  await page.waitForFunction(
+    (theme) => document.documentElement.getAttribute("data-theme") === theme,
+    mode,
+  );
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const anims = document.getAnimations({ subtree: true });
+    await Promise.allSettled(
+      anims
+        .filter((a) => {
+          const timing = a.effect?.getComputedTiming();
+          return timing?.iterations !== Number.POSITIVE_INFINITY;
+        })
+        .map((a) => a.finished),
+    );
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+  });
   const pagerCombo = page.getByRole("combobox", { name: /Rows per page/i });
   await expect(pagerCombo).toBeVisible();
+  const auditFull = await new AxeBuilder({ page }).analyze();
+  const auditContrast = auditFull.violations.find(
+    (v) => v.id === "color-contrast",
+  );
+  expect(
+    auditContrast?.nodes.length ?? 0,
+    `Expected 0 color-contrast violations on /dashboard/audit in ${testInfo.project.name}`,
+  ).toBe(0);
+  const auditCriticalSerious = auditFull.violations.filter(
+    (v) => v.impact === "critical" || v.impact === "serious",
+  );
+  expect(
+    auditCriticalSerious.length,
+    `Expected 0 critical/serious violations on /dashboard/audit in ${testInfo.project.name}: ${JSON.stringify(auditCriticalSerious.map((v) => `${v.id}(${v.impact}:${v.nodes.length})`))}`,
+  ).toBe(0);
   const auditResults = await new AxeBuilder({ page })
     .withRules(["label-content-name-mismatch"])
     .analyze();

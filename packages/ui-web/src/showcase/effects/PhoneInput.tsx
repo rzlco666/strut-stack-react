@@ -19,10 +19,11 @@ export function PhoneInput({
   countryCodeLabel = "Country code",
   className,
 }: PhoneInputProps) {
+  const safeCountryCodeLabel = countryCodeLabel.trim() || "Country code";
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
       <Select
-        aria-label={countryCodeLabel}
+        aria-label={safeCountryCodeLabel}
         value={countryCode}
         onValueChange={onCountryCodeChange}
         className="w-24 shrink-0"

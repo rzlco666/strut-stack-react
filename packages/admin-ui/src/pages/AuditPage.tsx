@@ -236,7 +236,7 @@ export function AuditPage() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <CardContent className="overflow-x-auto p-0">
+          <CardContent tabIndex={0} className="overflow-x-auto p-0">
             <table className="w-full border-collapse text-xs">
               <thead className="border-b border-border-hairline bg-surface-secondary/60 text-left text-text-muted">
                 <tr>

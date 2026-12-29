@@ -25,6 +25,7 @@ export function DataTablePagination({
   onPageSizeChange,
 }: DataTablePaginationProps) {
   const rowsLabelId = useId();
+  const safeRowsLabel = rowsPerPageLabel.trim() || "Rows per page";
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 pt-3 text-xs text-text-muted tabular-nums">
       <span>
@@ -32,7 +33,7 @@ export function DataTablePagination({
       </span>
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
-          <span id={rowsLabelId}>{rowsPerPageLabel}</span>
+          <span id={rowsLabelId}>{safeRowsLabel}</span>
           <Select
             aria-labelledby={rowsLabelId}
             value={String(pageSize)}

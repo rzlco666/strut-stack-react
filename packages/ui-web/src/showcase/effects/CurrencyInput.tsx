@@ -21,10 +21,11 @@ export function CurrencyInput({
   currencyLabel = "Currency",
   className,
 }: CurrencyInputProps) {
+  const safeCurrencyLabel = currencyLabel.trim() || "Currency";
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
       <Select
-        aria-label={currencyLabel}
+        aria-label={safeCurrencyLabel}
         value={currency}
         onValueChange={(v) => onCurrencyChange(v as CurrencyCode)}
         className="w-24 shrink-0"
