@@ -14,6 +14,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "bun test --timeout 120000",
+    "test:a11y": "playwright test tests/e2e/a11y.play.ts",
     "check:hex": "bun run scripts/check-hex.ts",
     "check:security": "bun run scripts/check-security.ts",
     "check:all": "bun run lint && bun run typecheck && bun run check:hex && bun run check:security && bun run test && bun run mcp:test && bun run build",

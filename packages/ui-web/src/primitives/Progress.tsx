@@ -21,6 +21,8 @@ export interface ProgressBarProps {
   tone?: ProgressTone;
   size?: "sm" | "md";
   label?: string;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
   showValue?: boolean;
   className?: string;
 }
@@ -31,11 +33,14 @@ export function ProgressBar({
   tone = "accent",
   size = "sm",
   label,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
   showValue = false,
   className,
 }: ProgressBarProps) {
   const safeMax = max <= 0 ? 100 : max;
   const pct = Math.max(0, Math.min(100, Math.round((value / safeMax) * 100)));
+  const resolvedAriaLabel = ariaLabelledBy ? undefined : (ariaLabel ?? label);
 
   return (
     <div className={cn("space-y-1.5", className)}>
@@ -56,6 +61,8 @@ export function ProgressBar({
         aria-valuenow={value}
         aria-valuemin={0}
         aria-valuemax={safeMax}
+        aria-label={resolvedAriaLabel}
+        aria-labelledby={ariaLabelledBy}
         className={cn(
           "w-full overflow-hidden rounded-full bg-surface-tertiary",
           size === "sm" ? "h-1.5" : "h-2.5",

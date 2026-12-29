@@ -9,3 +9,6 @@ packages/cli/templates
 coverage
 *.log
 .DS_Store
+test-results/
+playwright-report/
+.data/
