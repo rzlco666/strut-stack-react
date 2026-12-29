@@ -145,7 +145,7 @@ export function GradientSpecimenCard({
               style={{ backgroundColor: s.oklch }}
               title={`${s.pos} · ${s.hex}`}
             >
-              <span className="rounded bg-black/40 px-1 py-0.5 text-white backdrop-blur-[2px]">
+              <span className="rounded bg-surface-elevated/92 px-1 py-0.5 text-text-primary backdrop-blur-[2px]">
                 {s.pos}
               </span>
             </div>

@@ -61,6 +61,8 @@ function resolveManualChunk(id: string): string | undefined {
   return undefined;
 }
 
+const API_PROXY_TARGET = `http://localhost:${process.env.STRUT_API_PORT ?? "3001"}`;
+
 export default defineConfig({
   plugins: [react(), tailwindcss(), productionCspPlugin()],
   resolve: {
@@ -73,7 +75,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": {
-        target: "http://localhost:3001",
+        target: API_PROXY_TARGET,
         changeOrigin: true,
       },
     },
@@ -82,7 +84,7 @@ export default defineConfig({
     port: 4173,
     proxy: {
       "/api": {
-        target: "http://localhost:3001",
+        target: API_PROXY_TARGET,
         changeOrigin: true,
       },
     },
