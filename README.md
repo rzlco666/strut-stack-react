@@ -47,6 +47,16 @@ bun run --filter @strut/db db:rls
 bun run db:seed
 ```
 
+### Environment Variables (Policy & A11y)
+
+- `APPROVAL_DECISION_POLICIES` — Optional JSON map keyed by target resource (e.g. `{"records":{"requireNoteOn":["rejected"],"noteMinLength":3}}`). Leave unset for no policy (existing behavior); malformed JSON or an invalid schema fails API startup (exit code 1).
+- `A11Y_BASE_URL` — Base URL for Playwright accessibility tests in `playwright.config.ts` (default: `http://localhost:5190`).
+- `A11Y_SKIP_WEBSERVER` — Set to `1` to skip Playwright starting the API/web dev servers in `playwright.config.ts`.
+- `A11Y_DEMO_EMAIL` — Login email used by `tests/e2e/a11y.play.ts` (default: `platform.admin@strut.dev`).
+- `A11Y_DEMO_PASSWORD` — Login password used by `tests/e2e/a11y.play.ts` (default: `Admin123!`).
+- `A11Y_BASELINE` — Set to `1` in `tests/e2e/a11y.play.ts` to log baseline axe counts without failing assertions; throws when `CI` is set.
+- `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` — Optional path to a Chromium executable passed to `launchOptions.executablePath` in `playwright.config.ts`.
+
 ### Monorepo Commands
 
 ```powershell
