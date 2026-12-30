@@ -38,10 +38,10 @@ export function RangeSlider({
           </span>
         </div>
       ) : null}
-      <span id={startId} className="sr-only">
+      <span id={startId} hidden>
         {label ? "start" : "Range start"}
       </span>
-      <span id={endId} className="sr-only">
+      <span id={endId} hidden>
         {label ? "end" : "Range end"}
       </span>
       <BaseSlider.Root

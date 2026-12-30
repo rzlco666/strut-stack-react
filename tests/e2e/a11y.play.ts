@@ -146,6 +146,29 @@ async function checkRoutePopup(
   };
 }
 
+async function checkCommandPaletteOverlay(
+  page: Page,
+  mode: "light" | "dark",
+): Promise<{ overlay: string; violations: string[]; contrastCount: number }> {
+  await page.goto("/dashboard", { waitUntil: "networkidle" });
+  await applyThemeAndSettle(page, mode);
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog").first();
+  await expect(dialog).toBeVisible({ timeout: 5_000 });
+  const nameRes = await new AxeBuilder({ page })
+    .withRules([...NAME_RULES])
+    .analyze();
+  const fullRes = await new AxeBuilder({ page }).analyze();
+  const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden({ timeout: 5_000 });
+  return {
+    overlay: "command-palette",
+    violations: nameRes.violations.map((v) => `${v.id}(${v.nodes.length})`),
+    contrastCount: contrast?.nodes.length ?? 0,
+  };
+}
+
 test("axe name rules, popup checks, and contrast across all router routes", async ({
   page,
 }, testInfo) => {
@@ -239,11 +262,24 @@ test("axe name rules, popup checks, and contrast across all router routes", asyn
     `Missing routes from axe run: ${JSON.stringify(missingRoutes)}`,
   ).toEqual([]);
 
+  const overlayStates = [await checkCommandPaletteOverlay(page, mode)];
+  const totalStates =
+    matrix.length +
+    matrix.filter((m) => m.popupChecked).length +
+    overlayStates.length;
+
   console.log(
-    `[axe:${IS_BASELINE ? "baseline:" : ""}${testInfo.project.name}] ${JSON.stringify(matrix)}`,
+    `[axe:${IS_BASELINE ? "baseline:" : ""}${testInfo.project.name}] ${JSON.stringify({ totalStates, overlayStates, matrix })}`,
   );
 
   if (IS_BASELINE) return;
+
+  for (const ov of overlayStates) {
+    expect(
+      ov.violations,
+      `Overlay name rule violations on ${ov.overlay} (${mode}): ${JSON.stringify(ov.violations)}`,
+    ).toEqual([]);
+  }
 
   for (const entry of matrix) {
     expect(
