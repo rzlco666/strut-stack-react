@@ -250,6 +250,8 @@ function SettingsGeneralForm({
   canManage: boolean;
 }) {
   const { hooks, t } = useAdminPageShell();
+  const allowSignUpLabelId = useId();
+  const maintenanceLabelId = useId();
   const defaultRoleLabelId = useId();
   const settingsQuery = hooks.useSettings();
   const rbacQuery = hooks.useRbac();
@@ -303,9 +305,11 @@ function SettingsGeneralForm({
             <>
               <SettingRow
                 title={t("settings.allowPublicSignUp")}
+                titleId={allowSignUpLabelId}
                 description="Allow new users to create accounts from the login page."
               >
                 <Switch
+                  aria-labelledby={allowSignUpLabelId}
                   checked={allowPublicSignUp}
                   disabled={!canManage}
                   onCheckedChange={setAllowPublicSignUp}
@@ -313,9 +317,11 @@ function SettingsGeneralForm({
               </SettingRow>
               <SettingRow
                 title="Maintenance mode"
+                titleId={maintenanceLabelId}
                 description="Display a workspace maintenance banner across all routes."
               >
                 <Switch
+                  aria-labelledby={maintenanceLabelId}
                   checked={maintenanceMode}
                   disabled={!canManage}
                   onCheckedChange={setMaintenanceMode}

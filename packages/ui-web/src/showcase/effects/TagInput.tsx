@@ -32,7 +32,7 @@ export function TagInput({
   return (
     <div
       className={cn(
-        "flex min-h-9 flex-wrap items-center gap-1.5 rounded-control border border-border-hairline bg-field px-2.5 py-1.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20",
+        "flex min-h-9 flex-wrap items-center gap-1.5 rounded-control border border-border-control bg-field px-2.5 py-1.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20",
         className,
       )}
     >

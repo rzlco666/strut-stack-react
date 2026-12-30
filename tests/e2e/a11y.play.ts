@@ -14,6 +14,7 @@ if (IS_BASELINE && process.env.CI) {
 const NAME_RULES = [
   "button-name",
   "aria-input-field-name",
+  "aria-toggle-field-name",
   "label",
   "label-content-name-mismatch",
 ] as const;

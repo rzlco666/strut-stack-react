@@ -4,6 +4,7 @@ import { expect, type Page } from "@playwright/test";
 export const NAME_RULES = [
   "button-name",
   "aria-input-field-name",
+  "aria-toggle-field-name",
   "label",
   "label-content-name-mismatch",
 ] as const;

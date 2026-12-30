@@ -55,7 +55,7 @@ export function Slider({
           </BaseSlider.Track>
           <BaseSlider.Thumb
             aria-labelledby={label ? labelId : undefined}
-            className="block h-4 w-4 rounded-full border border-border-strong bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none focus-visible:shadow-[0_0_0_3px_var(--strut-accent-soft)]"
+            className="block h-4 w-4 rounded-full border border-border-control bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none focus-visible:shadow-[0_0_0_3px_var(--strut-accent-soft)] has-[:focus-visible]:shadow-[0_0_0_3px_var(--strut-accent-soft)] data-[focused]:shadow-[0_0_0_3px_var(--strut-accent-soft)]"
           />
         </BaseSlider.Control>
       </BaseSlider.Root>
