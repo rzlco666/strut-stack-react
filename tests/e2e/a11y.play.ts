@@ -98,8 +98,7 @@ async function applyThemeAndSettle(page: Page, mode: "light" | "dark") {
 const EXPECTED_POPUP_ROUTES = new Set([
   "/dashboard/audit",
   "/dashboard/data",
-  // /dashboard/design-system is temporarily excluded: known gap, its Select
-  // popup is not currently reached by this harness (see PR #2 known gap).
+  "/dashboard/design-system",
   "/dashboard/rbac",
   "/dashboard/settings",
 ]);
@@ -115,19 +114,19 @@ async function checkRoutePopup(
       await page.waitForTimeout(150);
     }
   }
+  let combo = page.locator('[role="combobox"]').first();
   if (route === "/dashboard/design-system") {
     const formsBtn = page.getByRole("button", { name: /Forms & pickers/i });
-    if ((await formsBtn.count()) > 0) {
-      await formsBtn.click();
-      await page.waitForTimeout(150);
-    }
+    await expect(formsBtn).toBeVisible();
+    await formsBtn.click();
+    combo = page.locator("#ds-status");
+    await expect(combo).toBeVisible({ timeout: 15_000 });
   }
   if (route === "/dashboard/audit") {
     await expect(
       page.getByRole("combobox", { name: /Rows per page/i }),
     ).toBeVisible();
   }
-  const combo = page.locator('[role="combobox"]').first();
   if (!((await combo.count()) > 0 && (await combo.isVisible()))) {
     return { popupChecked: false, popupViolations: [] };
   }
