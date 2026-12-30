@@ -234,4 +234,55 @@ describe("tokens.css WCAG AA contrast matrix", () => {
     );
     expect(failures).toEqual([]);
   });
+
+  test("Gate 3 control borders (TagInput, FileDropzone, Slider, RangeSlider) resolve to >= 3.0:1 in light and dark", () => {
+    const uiRoot = resolve(import.meta.dir, "../../../ui-web/src");
+    const controls: { name: string; file: string; bgToken: string }[] = [
+      {
+        name: "TagInput",
+        file: "showcase/effects/TagInput.tsx",
+        bgToken: "--strut-field",
+      },
+      {
+        name: "FileDropzone",
+        file: "showcase/effects/FileDropzone.tsx",
+        bgToken: "--strut-field",
+      },
+      {
+        name: "Slider thumb",
+        file: "showcase/primitives/Slider.tsx",
+        bgToken: "--strut-surface-elevated",
+      },
+      {
+        name: "RangeSlider thumb",
+        file: "showcase/effects/RangeSlider.tsx",
+        bgToken: "--strut-surface-elevated",
+      },
+    ];
+
+    for (const ctrl of controls) {
+      const src = readFileSync(resolve(uiRoot, ctrl.file), "utf8");
+      const m = src.match(/border-(border-[a-z-]+)/);
+      expect(
+        m,
+        `${ctrl.name} must declare a border-border-* token`,
+      ).not.toBeNull();
+      const borderToken = `--strut-${m?.[1]}`;
+      for (const mode of MODES) {
+        const vars = resolveThemeVars(css, mode, "default", "blue");
+        const fg = parseOklch(vars[borderToken] ?? "");
+        const bg = parseOklch(vars[ctrl.bgToken] ?? "");
+        expect(fg, `${borderToken} in ${mode}`).not.toBeNull();
+        expect(bg, `${ctrl.bgToken} in ${mode}`).not.toBeNull();
+        const ratio = contrastRatio(fg as Oklch, bg as Oklch);
+        console.log(
+          `[contrast:gate3] ${ctrl.name} (${mode}): ${borderToken} on ${ctrl.bgToken} = ${ratio.toFixed(2)}:1`,
+        );
+        expect(
+          ratio,
+          `${ctrl.name} (${mode}): ${borderToken} on ${ctrl.bgToken} must be >= 3.0:1`,
+        ).toBeGreaterThanOrEqual(3.0);
+      }
+    }
+  });
 });
