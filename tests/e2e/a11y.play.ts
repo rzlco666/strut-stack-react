@@ -164,7 +164,10 @@ async function checkCommandPaletteOverlay(
   await expect(dialog).toBeHidden({ timeout: 5_000 });
   return {
     overlay: "command-palette",
-    violations: nameRes.violations.map((v) => `${v.id}(${v.nodes.length})`),
+    violations: nameRes.violations.map(
+      (v) =>
+        `${v.id}(${v.nodes.length}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+    ),
     contrastCount: contrast?.nodes.length ?? 0,
   };
 }
