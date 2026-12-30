@@ -6,7 +6,7 @@ import {
   Select,
   StatusPill,
 } from "@strut/ui-web";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useAdminPageShell } from "../runtime";
 
 export function RbacPolicySimulator({
@@ -15,8 +15,6 @@ export function RbacPolicySimulator({
   permissions: { code: string }[];
 }) {
   const { hooks, t } = useAdminPageShell();
-  const userLabelId = useId();
-  const permLabelId = useId();
   const usersQuery = hooks.useUsers({ page: 1, pageSize: 20 });
   const simMut = hooks.useSimulateRbac();
 
@@ -33,15 +31,9 @@ export function RbacPolicySimulator({
     <Card>
       <CardContent className="space-y-4 p-5">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-48 flex-1 space-y-1.5">
-            <span
-              id={userLabelId}
-              className="block text-xs font-medium text-text-secondary"
-            >
-              User
-            </span>
+          <div className="min-w-48 flex-1">
             <Select
-              aria-labelledby={userLabelId}
+              label="User"
               value={userId}
               onValueChange={setUserId}
               options={users.map((u) => ({
@@ -50,15 +42,9 @@ export function RbacPolicySimulator({
               }))}
             />
           </div>
-          <div className="min-w-48 flex-1 space-y-1.5">
-            <span
-              id={permLabelId}
-              className="block text-xs font-medium text-text-secondary"
-            >
-              Permission
-            </span>
+          <div className="min-w-48 flex-1">
             <Select
-              aria-labelledby={permLabelId}
+              label="Permission"
               value={permission}
               onValueChange={setPermission}
               options={permissions.map((p) => ({

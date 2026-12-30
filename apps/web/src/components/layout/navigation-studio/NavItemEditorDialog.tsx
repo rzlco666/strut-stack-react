@@ -6,7 +6,7 @@ import {
 } from "@strut/core";
 import { Button, Input, Select } from "@strut/ui-web";
 import { Dialog } from "@strut/ui-web/overlays";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { strutHooks } from "../../../lib/api-client";
 import { useT } from "../../../lib/preferences";
 import { IconPickerPopover } from "./IconPickerPopover";
@@ -71,8 +71,6 @@ export function NavItemEditorDialog({
   nested = true,
 }: NavItemEditorDialogProps) {
   const { t } = useT();
-  const permLabelId = useId();
-  const toneLabelId = useId();
   const mode = initialValue?.mode ?? "link";
   const [label, setLabel] = useState("");
   const [to, setTo] = useState("/dashboard");
@@ -200,11 +198,8 @@ export function NavItemEditorDialog({
               <IconPickerPopover value={icon} onChange={setIcon} />
             </div>
             <div className="flex-1">
-              <span id={permLabelId} className="mb-1 block text-xs font-medium">
-                Required permission
-              </span>
               <Select
-                aria-labelledby={permLabelId}
+                label="Required permission"
                 value={permission}
                 onValueChange={setPermission}
                 options={permOptions}
@@ -223,11 +218,8 @@ export function NavItemEditorDialog({
               />
             </div>
             <div className="w-32">
-              <span id={toneLabelId} className="mb-1 block text-xs font-medium">
-                Badge tone
-              </span>
               <Select
-                aria-labelledby={toneLabelId}
+                label="Badge tone"
                 value={badgeTone}
                 onValueChange={(v) => setBadgeTone(v as NavBadgeTone)}
                 options={TONE_OPTIONS}

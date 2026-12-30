@@ -95,6 +95,15 @@ async function applyThemeAndSettle(page: Page, mode: "light" | "dark") {
   });
 }
 
+const EXPECTED_POPUP_ROUTES = new Set([
+  "/dashboard/audit",
+  "/dashboard/data",
+  // /dashboard/design-system is temporarily excluded: known gap, its Select
+  // popup is not currently reached by this harness (see PR #2 known gap).
+  "/dashboard/rbac",
+  "/dashboard/settings",
+]);
+
 async function checkRoutePopup(
   page: Page,
   route: string,
@@ -103,6 +112,13 @@ async function checkRoutePopup(
     const accessTab = page.getByRole("tab", { name: /Access & security/i });
     if ((await accessTab.count()) > 0) {
       await accessTab.click();
+      await page.waitForTimeout(150);
+    }
+  }
+  if (route === "/dashboard/design-system") {
+    const formsBtn = page.getByRole("button", { name: /Forms & pickers/i });
+    if ((await formsBtn.count()) > 0) {
+      await formsBtn.click();
       await page.waitForTimeout(150);
     }
   }
@@ -239,5 +255,11 @@ test("axe name rules, popup checks, and contrast across all router routes", asyn
       entry.popupViolations,
       `Popup name rule violations on ${entry.route} (${entry.theme}): ${JSON.stringify(entry.popupViolations)}`,
     ).toEqual([]);
+    if (EXPECTED_POPUP_ROUTES.has(entry.route)) {
+      expect(
+        entry.popupChecked,
+        `Expected popupChecked=true on ${entry.route} (${entry.theme})`,
+      ).toBe(true);
+    }
   }
 });
