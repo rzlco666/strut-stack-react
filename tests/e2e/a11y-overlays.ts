@@ -63,24 +63,21 @@ export async function checkDesignSystemSearchOverlay(
 
 export async function checkMobileNavOverlay(
   page: Page,
-): Promise<OverlayAuditResult | null> {
+): Promise<OverlayAuditResult> {
   await page.goto("/dashboard", { waitUntil: "networkidle" });
-  const menuBtn = page
-    .getByRole("button", { name: /menu|navigation/i })
-    .first();
-  if (!((await menuBtn.count()) > 0 && (await menuBtn.isVisible()))) {
-    return null;
-  }
+  const menuBtn = page.getByRole("button", {
+    name: "Collapse sidebar",
+    exact: true,
+  });
+  await expect(menuBtn).toBeVisible({ timeout: 5_000 });
   await menuBtn.click();
-  await page.waitForTimeout(150);
-  const closeBtn = page.getByRole("button", { name: /close/i }).first();
+  const aside = page.locator("aside").first();
+  await expect(aside).toHaveClass(/translate-x-0/, { timeout: 5_000 });
+  const backdrop = page.getByRole("button", { name: "Close", exact: true });
+  await expect(backdrop).toBeVisible({ timeout: 5_000 });
   return auditOpenOverlay(page, "mobile-nav", async () => {
-    if ((await closeBtn.count()) > 0 && (await closeBtn.isVisible())) {
-      await closeBtn.click();
-      await page.waitForTimeout(150);
-    } else {
-      await page.keyboard.press("Escape");
-    }
+    await backdrop.click();
+    await expect(backdrop).toBeHidden({ timeout: 5_000 });
   });
 }
 
