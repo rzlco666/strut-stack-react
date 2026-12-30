@@ -48,6 +48,24 @@ export interface DataTableProps<TData> {
   onRowClick?: (row: TData) => void;
 }
 
+function stopClickProp(e: { stopPropagation: () => void }) {
+  e.stopPropagation();
+}
+
+function stopSpaceProp(e: { key: string; stopPropagation: () => void }) {
+  if (e.key === " ") e.stopPropagation();
+}
+
+const SELECT_HANDLERS = {
+  onClick: stopClickProp,
+  onKeyDown: stopSpaceProp,
+  onKeyUp: stopSpaceProp,
+};
+
+function getCellHandlers(columnId: string) {
+  return columnId === "select" ? SELECT_HANDLERS : {};
+}
+
 export function DataTable<TData>({
   data,
   columns,
@@ -167,6 +185,7 @@ export function DataTable<TData>({
                           <td
                             key={cell.id}
                             style={{ left: leftOffset }}
+                            {...getCellHandlers(cell.column.id)}
                             className={cn(
                               "px-3.5 py-2",
                               cellIdx === 0

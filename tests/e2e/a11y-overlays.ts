@@ -37,18 +37,19 @@ async function auditOpenOverlay(
   });
   const sel = scopeSelector ?? '[role="dialog"]';
   const scope = page.locator(sel).first();
-  const hasScope = (await scope.count()) > 0 && (await scope.isVisible());
-  const scannedNodes = await (hasScope ? scope : page)
+  await expect(
+    scope,
+    `Overlay ${overlay} scope (${sel}) must be visible`,
+  ).toBeVisible({ timeout: 5_000 });
+  const scannedNodes = await scope
     .locator(
       'button, a, input, select, textarea, [role="switch"], [role="combobox"], [role="menuitem"], [role="option"]',
     )
     .count();
-  const builder = new AxeBuilder({ page }).withRules([...NAME_RULES]);
-  const fullBuilder = new AxeBuilder({ page });
-  if (hasScope) {
-    builder.include(sel);
-    fullBuilder.include(sel);
-  }
+  const builder = new AxeBuilder({ page })
+    .withRules([...NAME_RULES])
+    .include(sel);
+  const fullBuilder = new AxeBuilder({ page }).include(sel);
   const nameRes = await builder.analyze();
   const fullRes = await fullBuilder.analyze();
   const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
@@ -58,8 +59,8 @@ async function auditOpenOverlay(
     nameRes.incomplete.reduce((s, v) => s + v.nodes.length, 0);
   expect(
     scannedNodes,
-    `Overlay ${overlay} must contain interactive nodes`,
-  ).toBeGreaterThan(0);
+    `Overlay ${overlay} must contain at least 2 interactive nodes`,
+  ).toBeGreaterThanOrEqual(2);
   expect(
     axeNodes,
     `Overlay ${overlay} must produce axe result nodes`,
