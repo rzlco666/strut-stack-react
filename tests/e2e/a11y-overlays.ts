@@ -65,6 +65,37 @@ async function auditOpenOverlay(
     axeNodes,
     `Overlay ${overlay} must produce axe result nodes`,
   ).toBeGreaterThan(0);
+  if (overlay === "customizer-drawer") {
+    const targets = [
+      ...nameRes.passes,
+      ...nameRes.violations,
+      ...nameRes.incomplete,
+    ]
+      .filter((r) => r.id === "aria-toggle-field-name")
+      .flatMap((r) => r.nodes.map((n) => n.target.map(String).join(" ")));
+    for (const labelText of ["Optical refraction", "Press squash & stretch"]) {
+      const sw = scope
+        .getByText(labelText, { exact: true })
+        .locator("xpath=..")
+        .locator('[role="switch"]');
+      expect(await sw.count(), `Switch next to "${labelText}"`).toBe(1);
+      const matched = await sw.evaluate(
+        (el, sels) =>
+          sels.some((s) => {
+            try {
+              return document.querySelector(s) === el;
+            } catch {
+              return false;
+            }
+          }),
+        targets,
+      );
+      expect(
+        matched,
+        `Axe aria-toggle-field-name results must include switch next to "${labelText}" (targets: ${JSON.stringify(targets)})`,
+      ).toBe(true);
+    }
+  }
   await close();
   return {
     overlay,
