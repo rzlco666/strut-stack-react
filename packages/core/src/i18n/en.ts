@@ -235,6 +235,8 @@ export const en = {
   "records.colAmount": "Amount",
   "records.colOwner": "Owner",
   "records.colCreated": "Created",
+  "records.selectAll": "Select all rows",
+  "records.selectRow": "Select row",
   "overview.totalRecords": "Total records",
   "overview.activeRecords": "Active records",
   "overview.archivedRecords": "Archived records",

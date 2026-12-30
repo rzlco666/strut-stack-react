@@ -241,6 +241,8 @@ export const id: Record<TranslationKey, string> = {
   "records.colAmount": "Jumlah",
   "records.colOwner": "Pemilik",
   "records.colCreated": "Dibuat",
+  "records.selectAll": "Pilih semua baris",
+  "records.selectRow": "Pilih baris",
   "overview.totalRecords": "Total rekaman",
   "overview.activeRecords": "Rekaman aktif",
   "overview.archivedRecords": "Rekaman diarsipkan",

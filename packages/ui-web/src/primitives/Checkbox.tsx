@@ -9,6 +9,7 @@ export interface CheckboxProps {
   indeterminate?: boolean;
   disabled?: boolean;
   label?: string;
+  "aria-label"?: string;
   className?: string;
 }
 
@@ -18,6 +19,7 @@ export function Checkbox({
   indeterminate,
   disabled,
   label,
+  "aria-label": ariaLabel,
   className,
 }: CheckboxProps) {
   const id = useId();
@@ -36,7 +38,7 @@ export function Checkbox({
         indeterminate={indeterminate}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
-        aria-label={label}
+        aria-label={ariaLabel ?? label}
         className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border border-border-strong bg-field text-accent-foreground data-[checked]:bg-accent data-[checked]:border-accent"
       >
         <BaseCheckbox.Indicator>
