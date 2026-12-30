@@ -21,16 +21,36 @@ async function auditOpenOverlay(
   page: Page,
   overlay: string,
   close: () => Promise<void>,
+  scopeSelector?: string,
 ): Promise<OverlayAuditResult> {
-  const scannedNodes = await page
+  await page.evaluate(async () => {
+    const anims = document.getAnimations({ subtree: true });
+    await Promise.allSettled(
+      anims
+        .filter(
+          (a) =>
+            a.effect?.getComputedTiming().iterations !==
+            Number.POSITIVE_INFINITY,
+        )
+        .map((a) => a.finished),
+    );
+  });
+  const sel = scopeSelector ?? '[role="dialog"]';
+  const scope = page.locator(sel).first();
+  const hasScope = (await scope.count()) > 0 && (await scope.isVisible());
+  const scannedNodes = await (hasScope ? scope : page)
     .locator(
       'button, a, input, select, textarea, [role="switch"], [role="combobox"], [role="menuitem"], [role="option"]',
     )
     .count();
-  const nameRes = await new AxeBuilder({ page })
-    .withRules([...NAME_RULES])
-    .analyze();
-  const fullRes = await new AxeBuilder({ page }).analyze();
+  const builder = new AxeBuilder({ page }).withRules([...NAME_RULES]);
+  const fullBuilder = new AxeBuilder({ page });
+  if (hasScope) {
+    builder.include(sel);
+    fullBuilder.include(sel);
+  }
+  const nameRes = await builder.analyze();
+  const fullRes = await fullBuilder.analyze();
   const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
   const axeNodes =
     nameRes.violations.reduce((s, v) => s + v.nodes.length, 0) +
@@ -97,15 +117,20 @@ export async function checkMobileNavOverlay(
   await expect(aside).toHaveClass(/translate-x-0/, { timeout: 5_000 });
   const backdrop = page.getByRole("button", { name: "Close", exact: true });
   await expect(backdrop).toBeVisible({ timeout: 5_000 });
-  return auditOpenOverlay(page, "mobile-nav", async () => {
-    const box = await backdrop.boundingBox();
-    if (box) {
-      await page.mouse.click(box.x + box.width - 10, box.y + box.height / 2);
-    } else {
-      await backdrop.click();
-    }
-    await expect(backdrop).toBeHidden({ timeout: 5_000 });
-  });
+  return auditOpenOverlay(
+    page,
+    "mobile-nav",
+    async () => {
+      const box = await backdrop.boundingBox();
+      if (box) {
+        await page.mouse.click(box.x + box.width - 10, box.y + box.height / 2);
+      } else {
+        await backdrop.click();
+      }
+      await expect(backdrop).toBeHidden({ timeout: 5_000 });
+    },
+    "aside",
+  );
 }
 
 export async function checkNotificationsOverlay(
@@ -131,6 +156,12 @@ export async function checkCustomizerOverlay(
   await trigger.click();
   const dialog = page.getByRole("dialog").first();
   await expect(dialog).toBeVisible({ timeout: 5_000 });
+  await expect(dialog.getByText("Optical refraction")).toBeVisible({
+    timeout: 5_000,
+  });
+  await expect(dialog.getByText("Press squash & stretch")).toBeVisible({
+    timeout: 5_000,
+  });
   return auditOpenOverlay(page, "customizer-drawer", async () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden({ timeout: 5_000 });

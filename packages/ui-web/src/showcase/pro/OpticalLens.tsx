@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { cn } from "../../foundation/cn";
 import { Button } from "../../primitives/Button";
 import { Switch } from "../../primitives/Switch";
@@ -19,6 +19,8 @@ const BACKDROPS = [
 ] as const;
 
 export function OpticalLens({ className }: { className?: string }) {
+  const refractionId = useId();
+  const pressId = useId();
   const stageRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: 78, y: 50 });
   const [dragging, setDragging] = useState(false);
@@ -207,26 +209,26 @@ export function OpticalLens({ className }: { className?: string }) {
         />
         <div className="flex items-center justify-between border-t border-border-hairline pt-2.5">
           <span
-            id="lens-refraction-label"
+            id={refractionId}
             className="text-meta font-medium text-text-secondary"
           >
             SVG optical refraction
           </span>
           <Switch
-            aria-labelledby="lens-refraction-label"
+            aria-labelledby={refractionId}
             checked={refraction}
             onCheckedChange={setRefraction}
           />
         </div>
         <div className="flex items-center justify-between">
           <span
-            id="lens-press-label"
+            id={pressId}
             className="text-meta font-medium text-text-secondary"
           >
             Press squash &amp; stretch
           </span>
           <Switch
-            aria-labelledby="lens-press-label"
+            aria-labelledby={pressId}
             checked={pressStretch}
             onCheckedChange={setPressStretch}
           />
