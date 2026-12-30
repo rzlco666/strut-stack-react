@@ -45,6 +45,7 @@ export function buildRecordColumns(opts: {
       ),
       cell: ({ row }) => (
         <Checkbox
+          stopPropagation
           aria-label={`${t("records.selectRow")} ${row.original.title}`}
           checked={row.getIsSelected()}
           onCheckedChange={(v) => row.toggleSelected(v)}

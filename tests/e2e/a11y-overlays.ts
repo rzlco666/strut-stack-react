@@ -13,6 +13,8 @@ export interface OverlayAuditResult {
   overlay: string;
   violations: string[];
   contrastCount: number;
+  scannedNodes: number;
+  axeNodes: number;
 }
 
 async function auditOpenOverlay(
@@ -20,11 +22,28 @@ async function auditOpenOverlay(
   overlay: string,
   close: () => Promise<void>,
 ): Promise<OverlayAuditResult> {
+  const scannedNodes = await page
+    .locator(
+      'button, a, input, select, textarea, [role="switch"], [role="combobox"], [role="menuitem"], [role="option"]',
+    )
+    .count();
   const nameRes = await new AxeBuilder({ page })
     .withRules([...NAME_RULES])
     .analyze();
   const fullRes = await new AxeBuilder({ page }).analyze();
   const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
+  const axeNodes =
+    nameRes.violations.reduce((s, v) => s + v.nodes.length, 0) +
+    nameRes.passes.reduce((s, v) => s + v.nodes.length, 0) +
+    nameRes.incomplete.reduce((s, v) => s + v.nodes.length, 0);
+  expect(
+    scannedNodes,
+    `Overlay ${overlay} must contain interactive nodes`,
+  ).toBeGreaterThan(0);
+  expect(
+    axeNodes,
+    `Overlay ${overlay} must produce axe result nodes`,
+  ).toBeGreaterThan(0);
   await close();
   return {
     overlay,
@@ -33,6 +52,8 @@ async function auditOpenOverlay(
         `${v.id}(${v.nodes.length}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
     ),
     contrastCount: contrast?.nodes.length ?? 0,
+    scannedNodes,
+    axeNodes,
   };
 }
 

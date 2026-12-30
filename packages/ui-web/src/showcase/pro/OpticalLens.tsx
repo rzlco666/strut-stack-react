@@ -206,16 +206,30 @@ export function OpticalLens({ className }: { className?: string }) {
           onValueChange={setFrost}
         />
         <div className="flex items-center justify-between border-t border-border-hairline pt-2.5">
-          <span className="text-meta font-medium text-text-secondary">
+          <span
+            id="lens-refraction-label"
+            className="text-meta font-medium text-text-secondary"
+          >
             SVG optical refraction
           </span>
-          <Switch checked={refraction} onCheckedChange={setRefraction} />
+          <Switch
+            aria-labelledby="lens-refraction-label"
+            checked={refraction}
+            onCheckedChange={setRefraction}
+          />
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-meta font-medium text-text-secondary">
+          <span
+            id="lens-press-label"
+            className="text-meta font-medium text-text-secondary"
+          >
             Press squash &amp; stretch
           </span>
-          <Switch checked={pressStretch} onCheckedChange={setPressStretch} />
+          <Switch
+            aria-labelledby="lens-press-label"
+            checked={pressStretch}
+            onCheckedChange={setPressStretch}
+          />
         </div>
         <p className="rounded-control bg-surface-secondary px-2.5 py-1.5 font-mono text-[10px] text-text-muted">
           --lg-blur:{frost}px · --lg-bend:{bend} · --lg-depth:{depth} ·
