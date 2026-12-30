@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cn } from "../../foundation/cn";
 
 export interface TagInputProps {
+  id?: string;
   values: string[];
   onValuesChange: (values: string[]) => void;
   placeholder?: string;
@@ -11,6 +12,7 @@ export interface TagInputProps {
 }
 
 export function TagInput({
+  id,
   values,
   onValuesChange,
   placeholder = "Add tag...",
@@ -51,6 +53,7 @@ export function TagInput({
         </span>
       ))}
       <input
+        id={id}
         type="text"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}

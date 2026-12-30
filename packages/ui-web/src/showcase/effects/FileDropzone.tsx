@@ -3,6 +3,7 @@ import { type DragEvent, useRef, useState } from "react";
 import { cn } from "../../foundation/cn";
 
 export interface FileDropzoneProps {
+  id?: string;
   files: File[];
   onFilesChange: (files: File[]) => void;
   accept?: string;
@@ -20,6 +21,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function FileDropzone({
+  id,
   files,
   onFilesChange,
   accept,
@@ -47,6 +49,7 @@ export function FileDropzone({
   return (
     <div className={cn("space-y-2.5", className)}>
       <input
+        id={id}
         ref={inputRef}
         type="file"
         accept={accept}
