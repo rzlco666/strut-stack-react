@@ -1,0 +1,178 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page } from "@playwright/test";
+
+export const NAME_RULES = [
+  "button-name",
+  "aria-input-field-name",
+  "label",
+  "label-content-name-mismatch",
+] as const;
+
+export interface OverlayAuditResult {
+  overlay: string;
+  violations: string[];
+  contrastCount: number;
+}
+
+async function auditOpenOverlay(
+  page: Page,
+  overlay: string,
+  close: () => Promise<void>,
+): Promise<OverlayAuditResult> {
+  const nameRes = await new AxeBuilder({ page })
+    .withRules([...NAME_RULES])
+    .analyze();
+  const fullRes = await new AxeBuilder({ page }).analyze();
+  const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
+  await close();
+  return {
+    overlay,
+    violations: nameRes.violations.map(
+      (v) =>
+        `${v.id}(${v.nodes.length}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+    ),
+    contrastCount: contrast?.nodes.length ?? 0,
+  };
+}
+
+export async function checkCommandPaletteOverlay(
+  page: Page,
+): Promise<OverlayAuditResult> {
+  await page.goto("/dashboard", { waitUntil: "networkidle" });
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog").first();
+  await expect(dialog).toBeVisible({ timeout: 5_000 });
+  return auditOpenOverlay(page, "command-palette", async () => {
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden({ timeout: 5_000 });
+  });
+}
+
+export async function checkDesignSystemSearchOverlay(
+  page: Page,
+): Promise<OverlayAuditResult> {
+  await page.goto("/dashboard/design-system", { waitUntil: "networkidle" });
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog").first();
+  await expect(dialog).toBeVisible({ timeout: 5_000 });
+  return auditOpenOverlay(page, "design-system-search", async () => {
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden({ timeout: 5_000 });
+  });
+}
+
+export async function checkMobileNavOverlay(
+  page: Page,
+): Promise<OverlayAuditResult | null> {
+  await page.goto("/dashboard", { waitUntil: "networkidle" });
+  const menuBtn = page
+    .getByRole("button", { name: /menu|navigation/i })
+    .first();
+  if (!((await menuBtn.count()) > 0 && (await menuBtn.isVisible()))) {
+    return null;
+  }
+  await menuBtn.click();
+  await page.waitForTimeout(150);
+  const closeBtn = page.getByRole("button", { name: /close/i }).first();
+  return auditOpenOverlay(page, "mobile-nav", async () => {
+    if ((await closeBtn.count()) > 0 && (await closeBtn.isVisible())) {
+      await closeBtn.click();
+      await page.waitForTimeout(150);
+    } else {
+      await page.keyboard.press("Escape");
+    }
+  });
+}
+
+export async function checkNotificationsOverlay(
+  page: Page,
+): Promise<OverlayAuditResult | null> {
+  await page.goto("/dashboard", { waitUntil: "networkidle" });
+  const bell = page.getByRole("button", { name: /notification/i }).first();
+  if (!((await bell.count()) > 0 && (await bell.isVisible()))) return null;
+  await bell.click();
+  await page.waitForTimeout(150);
+  return auditOpenOverlay(page, "notifications-popover", async () => {
+    await page.keyboard.press("Escape");
+  });
+}
+
+export async function checkCustomizerOverlay(
+  page: Page,
+): Promise<OverlayAuditResult | null> {
+  await page.goto("/dashboard", { waitUntil: "networkidle" });
+  const trigger = page.getByRole("button", { name: /customiz/i }).first();
+  if (!((await trigger.count()) > 0 && (await trigger.isVisible())))
+    return null;
+  await trigger.click();
+  const dialog = page.getByRole("dialog").first();
+  await expect(dialog).toBeVisible({ timeout: 5_000 });
+  return auditOpenOverlay(page, "customizer-drawer", async () => {
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden({ timeout: 5_000 });
+  });
+}
+
+export async function checkRouteDialogOverlay(
+  page: Page,
+  route: string,
+  buttonPattern: RegExp,
+  overlayName: string,
+): Promise<OverlayAuditResult | null> {
+  await page.goto(route, { waitUntil: "networkidle" });
+  const btn = page.getByRole("button", { name: buttonPattern }).first();
+  if (!((await btn.count()) > 0 && (await btn.isVisible()))) return null;
+  await btn.click();
+  const dialog = page.getByRole("dialog").first();
+  await expect(dialog).toBeVisible({ timeout: 5_000 });
+  return auditOpenOverlay(page, overlayName, async () => {
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden({ timeout: 5_000 });
+  });
+}
+
+export async function checkShellOverlays(
+  page: Page,
+  isMobile: boolean,
+): Promise<OverlayAuditResult[]> {
+  const results: OverlayAuditResult[] = [
+    await checkCommandPaletteOverlay(page),
+    await checkDesignSystemSearchOverlay(page),
+  ];
+  if (isMobile) {
+    const mobileNav = await checkMobileNavOverlay(page);
+    if (mobileNav) results.push(mobileNav);
+  }
+  const optional = [
+    await checkNotificationsOverlay(page),
+    await checkCustomizerOverlay(page),
+    await checkRouteDialogOverlay(
+      page,
+      "/dashboard/workspaces",
+      /new workspace/i,
+      "workspaces-new-dialog",
+    ),
+    await checkRouteDialogOverlay(
+      page,
+      "/dashboard/rbac",
+      /new role|create role/i,
+      "rbac-role-sheet",
+    ),
+    await checkRouteDialogOverlay(
+      page,
+      "/dashboard/data",
+      /new record|create record|add record/i,
+      "records-form-sheet",
+    ),
+    await checkRouteDialogOverlay(
+      page,
+      "/dashboard/webhooks",
+      /new webhook|create webhook|add endpoint/i,
+      "webhooks-dialog",
+    ),
+  ];
+  for (const r of optional) {
+    if (r) results.push(r);
+  }
+  return results;
+}

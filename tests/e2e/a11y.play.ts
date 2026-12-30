@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { checkShellOverlays } from "./a11y-overlays";
 
 const DEMO_EMAIL = process.env.A11Y_DEMO_EMAIL ?? "platform.admin@strut.dev";
 const DEMO_PASSWORD = process.env.A11Y_DEMO_PASSWORD ?? "Admin123!";
@@ -146,36 +147,10 @@ async function checkRoutePopup(
   };
 }
 
-async function checkCommandPaletteOverlay(
-  page: Page,
-  mode: "light" | "dark",
-): Promise<{ overlay: string; violations: string[]; contrastCount: number }> {
-  await page.goto("/dashboard", { waitUntil: "networkidle" });
-  await applyThemeAndSettle(page, mode);
-  await page.keyboard.press("Control+k");
-  const dialog = page.getByRole("dialog").first();
-  await expect(dialog).toBeVisible({ timeout: 5_000 });
-  const nameRes = await new AxeBuilder({ page })
-    .withRules([...NAME_RULES])
-    .analyze();
-  const fullRes = await new AxeBuilder({ page }).analyze();
-  const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden({ timeout: 5_000 });
-  return {
-    overlay: "command-palette",
-    violations: nameRes.violations.map(
-      (v) =>
-        `${v.id}(${v.nodes.length}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
-    ),
-    contrastCount: contrast?.nodes.length ?? 0,
-  };
-}
-
 test("axe name rules, popup checks, and contrast across all router routes", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   expect(
     ALL_ROUTES.length,
     "Router manifest must yield routes",
@@ -265,7 +240,8 @@ test("axe name rules, popup checks, and contrast across all router routes", asyn
     `Missing routes from axe run: ${JSON.stringify(missingRoutes)}`,
   ).toEqual([]);
 
-  const overlayStates = [await checkCommandPaletteOverlay(page, mode)];
+  const isMobile = testInfo.project.name.includes("mobile");
+  const overlayStates = await checkShellOverlays(page, isMobile);
   const totalStates =
     matrix.length +
     matrix.filter((m) => m.popupChecked).length +
@@ -282,6 +258,10 @@ test("axe name rules, popup checks, and contrast across all router routes", asyn
       ov.violations,
       `Overlay name rule violations on ${ov.overlay} (${mode}): ${JSON.stringify(ov.violations)}`,
     ).toEqual([]);
+    expect(
+      ov.contrastCount,
+      `Overlay contrast violations on ${ov.overlay} (${mode}): ${ov.contrastCount}`,
+    ).toBe(0);
   }
 
   for (const entry of matrix) {
