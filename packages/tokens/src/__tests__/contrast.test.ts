@@ -235,6 +235,28 @@ describe("tokens.css WCAG AA contrast matrix", () => {
     expect(failures).toEqual([]);
   });
 
+  const assertTokenContrast = (
+    label: string,
+    fgToken: string,
+    bgToken: string,
+  ) => {
+    for (const mode of MODES) {
+      const vars = resolveThemeVars(css, mode, "default", "blue");
+      const fg = parseOklch(vars[fgToken] ?? "");
+      const bg = parseOklch(vars[bgToken] ?? "");
+      expect(fg, `${fgToken} in ${mode}`).not.toBeNull();
+      expect(bg, `${bgToken} in ${mode}`).not.toBeNull();
+      const ratio = contrastRatio(fg as Oklch, bg as Oklch);
+      console.log(
+        `[contrast:gate3] ${label} (${mode}): ${fgToken} on ${bgToken} = ${ratio.toFixed(2)}:1`,
+      );
+      expect(
+        ratio,
+        `${label} (${mode}): ${fgToken} on ${bgToken} must be >= 3.0:1`,
+      ).toBeGreaterThanOrEqual(3.0);
+    }
+  };
+
   test("Gate 3 control borders (TagInput, FileDropzone, Slider, RangeSlider) resolve to >= 3.0:1 in light and dark", () => {
     const uiRoot = resolve(import.meta.dir, "../../../ui-web/src");
     const controls: { name: string; file: string; bgToken: string }[] = [
@@ -262,26 +284,26 @@ describe("tokens.css WCAG AA contrast matrix", () => {
 
     for (const ctrl of controls) {
       const src = readFileSync(resolve(uiRoot, ctrl.file), "utf8");
-      const m = src.match(/border-(border-[a-z-]+)/);
-      expect(
-        m,
-        `${ctrl.name} must declare a border-border-* token`,
-      ).not.toBeNull();
-      const borderToken = `--strut-${m?.[1]}`;
-      for (const mode of MODES) {
-        const vars = resolveThemeVars(css, mode, "default", "blue");
-        const fg = parseOklch(vars[borderToken] ?? "");
-        const bg = parseOklch(vars[ctrl.bgToken] ?? "");
-        expect(fg, `${borderToken} in ${mode}`).not.toBeNull();
-        expect(bg, `${ctrl.bgToken} in ${mode}`).not.toBeNull();
-        const ratio = contrastRatio(fg as Oklch, bg as Oklch);
-        console.log(
-          `[contrast:gate3] ${ctrl.name} (${mode}): ${borderToken} on ${ctrl.bgToken} = ${ratio.toFixed(2)}:1`,
+      const borderMatches = [...src.matchAll(/border-(border-[a-z-]+)/g)];
+      expect(borderMatches.length, ctrl.name).toBeGreaterThan(0);
+      for (const m of borderMatches) {
+        assertTokenContrast(
+          `${ctrl.name} border`,
+          `--strut-${m[1]}`,
+          ctrl.bgToken,
         );
-        expect(
-          ratio,
-          `${ctrl.name} (${mode}): ${borderToken} on ${ctrl.bgToken} must be >= 3.0:1`,
-        ).toBeGreaterThanOrEqual(3.0);
+      }
+      if (!ctrl.file.includes("Slider.tsx")) continue;
+      const ringMatches = [
+        ...src.matchAll(/outline-\[var\((--strut-[a-z-]+)\)\]/g),
+      ];
+      expect(ringMatches.length, ctrl.name).toBeGreaterThan(0);
+      for (const rm of ringMatches) {
+        assertTokenContrast(
+          `${ctrl.name} focus-ring`,
+          rm[1] ?? "",
+          "--strut-surface",
+        );
       }
     }
   });

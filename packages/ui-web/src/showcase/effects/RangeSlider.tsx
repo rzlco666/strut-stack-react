@@ -63,12 +63,12 @@ export function RangeSlider({
           <BaseSlider.Thumb
             index={0}
             aria-labelledby={label ? `${labelId} ${startId}` : startId}
-            className="block h-4 w-4 rounded-full border border-border-control bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--strut-focus-ring)] data-[focused]:outline data-[focused]:outline-2 data-[focused]:outline-offset-2 data-[focused]:outline-[var(--strut-focus-ring)]"
+            className="block h-4 w-4 rounded-full border border-border-control bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--strut-accent)] data-[focused]:outline data-[focused]:outline-2 data-[focused]:outline-offset-2 data-[focused]:outline-[var(--strut-accent)]"
           />
           <BaseSlider.Thumb
             index={1}
             aria-labelledby={label ? `${labelId} ${endId}` : endId}
-            className="block h-4 w-4 rounded-full border border-border-control bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--strut-focus-ring)] data-[focused]:outline data-[focused]:outline-2 data-[focused]:outline-offset-2 data-[focused]:outline-[var(--strut-focus-ring)]"
+            className="block h-4 w-4 rounded-full border border-border-control bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--strut-accent)] data-[focused]:outline data-[focused]:outline-2 data-[focused]:outline-offset-2 data-[focused]:outline-[var(--strut-accent)]"
           />
         </BaseSlider.Control>
       </BaseSlider.Root>
