@@ -76,7 +76,12 @@ export async function checkMobileNavOverlay(
   const backdrop = page.getByRole("button", { name: "Close", exact: true });
   await expect(backdrop).toBeVisible({ timeout: 5_000 });
   return auditOpenOverlay(page, "mobile-nav", async () => {
-    await backdrop.click();
+    const box = await backdrop.boundingBox();
+    if (box) {
+      await page.mouse.click(box.x + box.width - 10, box.y + box.height / 2);
+    } else {
+      await backdrop.click();
+    }
     await expect(backdrop).toBeHidden({ timeout: 5_000 });
   });
 }
