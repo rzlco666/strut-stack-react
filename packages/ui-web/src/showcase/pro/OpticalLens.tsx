@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { cn } from "../../foundation/cn";
 import { Button } from "../../primitives/Button";
 import { Switch } from "../../primitives/Switch";
@@ -19,6 +19,8 @@ const BACKDROPS = [
 ] as const;
 
 export function OpticalLens({ className }: { className?: string }) {
+  const refractionId = useId();
+  const pressId = useId();
   const stageRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: 78, y: 50 });
   const [dragging, setDragging] = useState(false);
@@ -206,16 +208,30 @@ export function OpticalLens({ className }: { className?: string }) {
           onValueChange={setFrost}
         />
         <div className="flex items-center justify-between border-t border-border-hairline pt-2.5">
-          <span className="text-meta font-medium text-text-secondary">
+          <span
+            id={refractionId}
+            className="text-meta font-medium text-text-secondary"
+          >
             SVG optical refraction
           </span>
-          <Switch checked={refraction} onCheckedChange={setRefraction} />
+          <Switch
+            aria-labelledby={refractionId}
+            checked={refraction}
+            onCheckedChange={setRefraction}
+          />
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-meta font-medium text-text-secondary">
+          <span
+            id={pressId}
+            className="text-meta font-medium text-text-secondary"
+          >
             Press squash &amp; stretch
           </span>
-          <Switch checked={pressStretch} onCheckedChange={setPressStretch} />
+          <Switch
+            aria-labelledby={pressId}
+            checked={pressStretch}
+            onCheckedChange={setPressStretch}
+          />
         </div>
         <p className="rounded-control bg-surface-secondary px-2.5 py-1.5 font-mono text-[10px] text-text-muted">
           --lg-blur:{frost}px · --lg-bend:{bend} · --lg-depth:{depth} ·

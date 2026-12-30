@@ -269,7 +269,7 @@ export class ApprovalsService {
         before: { status: existing.status },
         after: {
           status: input.decision,
-          decisionNote: input.decisionNote,
+          decisionNote: normalizedInput.decisionNote,
         },
       },
     });

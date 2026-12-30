@@ -1,8 +1,8 @@
 import {
   type ApprovalDecisionKind,
   type ApprovalDecisionPolicies,
+  ApprovalDecisionPoliciesSchema,
   type ApprovalItem,
-  parseApprovalDecisionPolicies,
   type ResolvedDecisionPolicy,
   resolveApprovalDecisionPolicy,
 } from "@strut/core";
@@ -281,6 +281,27 @@ export function ApprovalInspector({
   );
 }
 
+function parseServerPoliciesBody(
+  body: unknown,
+): ApprovalDecisionPolicies | null {
+  if (!body || typeof body !== "object" || !("policies" in body)) return null;
+  const checked = ApprovalDecisionPoliciesSchema.safeParse(body.policies);
+  if (!checked.success) return null;
+  const out: Record<string, ApprovalDecisionPolicies[string]> =
+    Object.create(null);
+  for (const [key, value] of Object.entries(checked.data)) {
+    const entry: ApprovalDecisionPolicies[string] = {};
+    if (value.requireNoteOn !== undefined) {
+      entry.requireNoteOn = value.requireNoteOn;
+    }
+    if (value.noteMinLength !== undefined) {
+      entry.noteMinLength = value.noteMinLength;
+    }
+    out[key] = entry;
+  }
+  return out;
+}
+
 export function ApprovalsPage() {
   const { hooks, useHasPermission, resolveErrorMessage, t } =
     useAdminPageShell();
@@ -313,13 +334,9 @@ export function ApprovalsPage() {
     void fetch("/api/approvals/policies", { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then((body: unknown) => {
-        if (!(active && body) || typeof body !== "object") return;
-        if ("policies" in body) {
-          const parsed = parseApprovalDecisionPolicies(
-            (body as { policies?: ApprovalDecisionPolicies }).policies,
-          );
-          setServerPolicies(parsed);
-        }
+        if (!active) return;
+        const parsed = parseServerPoliciesBody(body);
+        if (parsed) setServerPolicies(parsed);
       })
       .catch(() => {
         // Server remains authoritative on fetch failure.

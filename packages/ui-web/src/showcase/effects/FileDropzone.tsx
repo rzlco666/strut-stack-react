@@ -3,6 +3,7 @@ import { type DragEvent, useRef, useState } from "react";
 import { cn } from "../../foundation/cn";
 
 export interface FileDropzoneProps {
+  id?: string;
   files: File[];
   onFilesChange: (files: File[]) => void;
   accept?: string;
@@ -20,6 +21,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function FileDropzone({
+  id,
   files,
   onFilesChange,
   accept,
@@ -47,6 +49,7 @@ export function FileDropzone({
   return (
     <div className={cn("space-y-2.5", className)}>
       <input
+        id={id}
         ref={inputRef}
         type="file"
         accept={accept}
@@ -69,7 +72,7 @@ export function FileDropzone({
           "flex w-full flex-col items-center justify-center gap-1.5 rounded-card border border-dashed px-4 py-6 text-center transition-colors duration-150 focus:outline-none focus-visible:shadow-[0_0_0_3px_var(--strut-accent-soft)] disabled:cursor-not-allowed disabled:opacity-60",
           dragging
             ? "border-accent bg-accent-soft/30"
-            : "border-border-strong bg-field hover:border-accent/60 hover:bg-surface-secondary/40",
+            : "border-border-control bg-field hover:border-accent/60 hover:bg-surface-secondary/40",
         )}
       >
         <ArrowUpToLine className="h-5 w-5 text-text-muted" />

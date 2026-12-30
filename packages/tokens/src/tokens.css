@@ -98,13 +98,13 @@
   --strut-accent-soft: oklch(0.51 0.22 268 / 0.11);
   --strut-accent-foreground: oklch(0.99 0 0);
   --strut-focus-ring: color-mix(in srgb, var(--strut-accent) 45%, transparent);
-  --strut-destructive: oklch(0.58 0.22 25);
+  --strut-destructive: oklch(0.48 0.21 25);
   --strut-destructive-soft: oklch(0.58 0.22 25 / 0.1);
-  --strut-success: oklch(0.56 0.17 150);
+  --strut-success: oklch(0.44 0.15 150);
   --strut-success-soft: oklch(0.56 0.17 150 / 0.11);
-  --strut-warning: oklch(0.66 0.16 72);
+  --strut-warning: oklch(0.46 0.13 72);
   --strut-warning-soft: oklch(0.66 0.16 72 / 0.12);
-  --strut-info: oklch(0.57 0.17 254);
+  --strut-info: oklch(0.47 0.17 254);
   --strut-info-soft: oklch(0.57 0.17 254 / 0.11);
   --strut-shadow-card:
     inset 0 1px 0 0 rgb(255 255 255 / 0.9), 0 0 0 1px rgb(15 23 42 / 0.08),
@@ -147,13 +147,13 @@
   --strut-accent-soft: oklch(0.64 0.21 268 / 0.18);
   --strut-accent-foreground: oklch(0.99 0 0);
   --strut-focus-ring: color-mix(in srgb, var(--strut-accent) 50%, transparent);
-  --strut-destructive: oklch(0.66 0.2 25);
+  --strut-destructive: oklch(0.78 0.17 25);
   --strut-destructive-soft: oklch(0.66 0.2 25 / 0.16);
-  --strut-success: oklch(0.73 0.18 150);
+  --strut-success: oklch(0.78 0.16 150);
   --strut-success-soft: oklch(0.73 0.18 150 / 0.16);
-  --strut-warning: oklch(0.8 0.15 76);
+  --strut-warning: oklch(0.83 0.14 76);
   --strut-warning-soft: oklch(0.8 0.15 76 / 0.16);
-  --strut-info: oklch(0.68 0.17 254);
+  --strut-info: oklch(0.76 0.15 254);
   --strut-info-soft: oklch(0.68 0.17 254 / 0.16);
   --strut-chart-1: var(--strut-accent);
   --strut-chart-2: oklch(0.68 0.16 162);

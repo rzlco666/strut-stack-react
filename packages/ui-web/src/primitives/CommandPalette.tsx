@@ -181,7 +181,7 @@ export function CommandPalette({
                 <Xmark className="h-3.5 w-3.5" />
               </button>
             ) : null}
-            <BaseDialog.Close aria-label="Close">
+            <BaseDialog.Close aria-label="Close Esc">
               <Kbd>Esc</Kbd>
             </BaseDialog.Close>
           </div>

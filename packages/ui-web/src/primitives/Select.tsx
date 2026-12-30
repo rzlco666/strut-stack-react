@@ -1,6 +1,6 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { Check, ChevronDown } from "@gravity-ui/icons";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "../foundation/cn";
 import type { BadgeTone } from "./Badge";
 
@@ -20,7 +20,7 @@ export interface SelectOption {
   icon?: ReactNode;
 }
 
-export interface SelectProps {
+export interface SelectBaseProps {
   value: string;
   onValueChange: (value: string) => void;
   options: SelectOption[];
@@ -31,9 +31,81 @@ export interface SelectProps {
   name?: string;
   "aria-invalid"?: boolean | "true" | "false" | "grammar" | "spelling";
   "aria-describedby"?: string;
-  "aria-labelledby"?: string;
   "aria-required"?: boolean | "true" | "false";
-  "aria-label"?: string;
+}
+
+export type SelectNameProps =
+  | { label: ReactNode; "aria-label"?: never; "aria-labelledby"?: never }
+  | { "aria-labelledby": string; label?: never; "aria-label"?: never }
+  | { "aria-label": string; label?: never; "aria-labelledby"?: never };
+
+export type SelectProps = SelectBaseProps & SelectNameProps;
+
+function getNodeEnv(): string | undefined {
+  return typeof process !== "undefined" ? process.env?.NODE_ENV : undefined;
+}
+
+function checkLabelledBy(
+  ariaLabelledBy: string,
+  doc: Document | null | undefined,
+): string | null {
+  const ids = ariaLabelledBy.trim().split(/\s+/).filter(Boolean);
+  if (ids.length === 0) {
+    return "Select: aria-labelledby must not be empty or whitespace.";
+  }
+  if (!doc) return null;
+  const missing: string[] = [];
+  let combinedText = "";
+  for (const targetId of ids) {
+    const el = doc.getElementById(targetId);
+    if (!el) missing.push(targetId);
+    else combinedText += el.textContent ?? "";
+  }
+  if (missing.length > 0) {
+    return `Select: aria-labelledby target element(s) not found: ${missing.join(", ")}.`;
+  }
+  if (combinedText.trim().length === 0) {
+    return "Select: aria-labelledby target element(s) have empty or whitespace text content.";
+  }
+  return null;
+}
+
+function getAccessibleNameError(params: {
+  ariaLabel?: string | undefined;
+  ariaLabelledBy?: string | undefined;
+  hasLabelProp: boolean;
+  labelEl?: HTMLElement | null | undefined;
+  doc?: Document | null | undefined;
+}): string | null {
+  if (params.hasLabelProp) {
+    return (params.labelEl?.textContent ?? "").trim().length === 0
+      ? "Select: rendered label must not be empty or whitespace."
+      : null;
+  }
+  if (params.ariaLabelledBy !== undefined) {
+    return checkLabelledBy(params.ariaLabelledBy, params.doc);
+  }
+  if (params.ariaLabel !== undefined) {
+    return params.ariaLabel.trim().length === 0
+      ? "Select: aria-label must not be empty or whitespace."
+      : null;
+  }
+  return "Select: requires exactly one of label, aria-labelledby, or aria-label.";
+}
+
+export function assertSelectAccessibleName(params: {
+  ariaLabel?: string | undefined;
+  ariaLabelledBy?: string | undefined;
+  hasLabelProp: boolean;
+  labelEl?: HTMLElement | null | undefined;
+  doc?: Document | null | undefined;
+}): void {
+  const env = getNodeEnv();
+  if (env === "production") return;
+  const errorMessage = getAccessibleNameError(params);
+  if (!errorMessage) return;
+  if (env === "test") throw new Error(errorMessage);
+  console.error(errorMessage);
 }
 
 export function Select({
@@ -45,14 +117,32 @@ export function Select({
   className,
   id,
   name,
+  label,
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
   "aria-labelledby": ariaLabelledBy,
   "aria-required": ariaRequired,
   "aria-label": ariaLabel,
 }: SelectProps) {
+  const generatedId = useId();
+  const generatedLabelId = useId();
+  const labelRef = useRef<HTMLLabelElement>(null);
+  const hasLabelProp = label !== undefined;
+  const triggerId = id ?? (hasLabelProp ? generatedId : undefined);
+  const resolvedLabelledBy = hasLabelProp ? generatedLabelId : ariaLabelledBy;
   const selected = options.find((opt) => opt.value === value);
-  return (
+
+  useEffect(() => {
+    assertSelectAccessibleName({
+      ariaLabel,
+      ariaLabelledBy,
+      hasLabelProp,
+      labelEl: labelRef.current,
+      doc: typeof document !== "undefined" ? document : null,
+    });
+  }, [ariaLabel, ariaLabelledBy, hasLabelProp]);
+
+  const control = (
     <BaseSelect.Root
       value={value}
       name={name}
@@ -62,12 +152,12 @@ export function Select({
       }}
     >
       <BaseSelect.Trigger
-        id={id}
+        id={triggerId}
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
-        aria-labelledby={ariaLabelledBy}
+        aria-labelledby={resolvedLabelledBy}
         aria-required={ariaRequired}
-        aria-label={ariaLabel}
+        aria-label={hasLabelProp ? undefined : ariaLabel}
         className={cn(
           "inline-flex h-9 max-md:h-11 items-center justify-between gap-2 rounded-control border border-border-control bg-field px-3 text-body max-md:text-base text-text-primary shadow-[var(--strut-shadow-well)] hover:border-accent focus:border-accent focus:bg-surface-elevated focus:shadow-[0_0_0_3px_var(--strut-accent-soft)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 transition-[background-color,border-color,box-shadow] duration-150 ease-out-strong",
           className,
@@ -126,4 +216,22 @@ export function Select({
       </BaseSelect.Portal>
     </BaseSelect.Root>
   );
+
+  if (hasLabelProp) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <label
+          ref={labelRef}
+          id={generatedLabelId}
+          htmlFor={triggerId}
+          className="text-caption font-medium text-text-secondary"
+        >
+          {label}
+        </label>
+        {control}
+      </div>
+    );
+  }
+
+  return control;
 }

@@ -185,11 +185,13 @@ export function PageHeader({
 
 export function SettingRow({
   title,
+  titleId,
   description,
   children,
   className,
 }: {
   title: string;
+  titleId?: string;
   description?: string;
   children: ReactNode;
   className?: string;
@@ -202,7 +204,9 @@ export function SettingRow({
       )}
     >
       <div className="min-w-0">
-        <p className="text-body font-medium text-text-primary">{title}</p>
+        <p id={titleId} className="text-body font-medium text-text-primary">
+          {title}
+        </p>
         {description ? (
           <p className="mt-0.5 text-meta leading-relaxed text-text-muted">
             {description}

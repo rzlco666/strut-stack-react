@@ -10,7 +10,7 @@ export type BadgeTone =
 
 const toneStyles: Record<BadgeTone, string> = {
   neutral: "bg-surface-secondary text-text-secondary border-border-hairline",
-  accent: "bg-accent-soft text-accent border-accent/20",
+  accent: "bg-accent-soft text-text-primary border-accent/25",
   success: "bg-success-soft text-success border-success/20",
   warning: "bg-warning-soft text-warning border-warning/20",
   destructive: "bg-destructive-soft text-destructive border-destructive/20",

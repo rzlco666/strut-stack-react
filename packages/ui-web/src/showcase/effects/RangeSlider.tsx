@@ -1,4 +1,5 @@
 import { Slider as BaseSlider } from "@base-ui/react/slider";
+import { useId } from "react";
 import { cn } from "../../foundation/cn";
 
 export interface RangeSliderProps {
@@ -22,16 +23,27 @@ export function RangeSlider({
   formatValue,
   className,
 }: RangeSliderProps) {
+  const labelId = useId();
+  const startId = useId();
+  const endId = useId();
   return (
     <div className={cn("space-y-2", className)}>
       {label ? (
         <div className="flex items-center justify-between text-meta">
-          <span className="font-medium text-text-secondary">{label}</span>
+          <span id={labelId} className="font-medium text-text-secondary">
+            {label}
+          </span>
           <span className="font-mono tabular-nums text-text-primary">
             {formatValue ? formatValue(value) : `${value[0]} – ${value[1]}`}
           </span>
         </div>
       ) : null}
+      <span id={startId} hidden>
+        {label ? "start" : "Range start"}
+      </span>
+      <span id={endId} hidden>
+        {label ? "end" : "Range end"}
+      </span>
       <BaseSlider.Root
         value={value}
         min={min}
@@ -50,11 +62,13 @@ export function RangeSlider({
           </BaseSlider.Track>
           <BaseSlider.Thumb
             index={0}
-            className="block h-4 w-4 rounded-full border border-border-strong bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none focus-visible:shadow-[0_0_0_3px_var(--strut-accent-soft)]"
+            aria-labelledby={label ? `${labelId} ${startId}` : startId}
+            className="block h-4 w-4 rounded-full border border-border-control bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--strut-accent)] data-[focused]:outline data-[focused]:outline-2 data-[focused]:outline-offset-2 data-[focused]:outline-[var(--strut-accent)]"
           />
           <BaseSlider.Thumb
             index={1}
-            className="block h-4 w-4 rounded-full border border-border-strong bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none focus-visible:shadow-[0_0_0_3px_var(--strut-accent-soft)]"
+            aria-labelledby={label ? `${labelId} ${endId}` : endId}
+            className="block h-4 w-4 rounded-full border border-border-control bg-surface-elevated shadow-[var(--strut-shadow-button)] transition-transform hover:scale-110 focus:outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--strut-accent)] data-[focused]:outline data-[focused]:outline-2 data-[focused]:outline-offset-2 data-[focused]:outline-[var(--strut-accent)]"
           />
         </BaseSlider.Control>
       </BaseSlider.Root>

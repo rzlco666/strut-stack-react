@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { parseApprovalDecisionPolicies } from "@strut/core";
+import {
+  ApprovalDecisionPolicySchema,
+  parseApprovalDecisionPolicies,
+  parseApprovalDecisionPoliciesEnv,
+  validateApprovalDecisionNote,
+} from "@strut/core";
 import { ApprovalsService } from "../modules/approvals/application/approvals.service";
 import type { ApprovalsRepository } from "../modules/approvals/domain/approvals.port";
 import type {
@@ -190,6 +195,145 @@ describe("ApprovalsService server-side approvalDecisionPolicies", () => {
       expect(valid.data.decisionNote).toBe("Incomplete docs");
     }
     expect(env.auditEvents.length).toBe(1);
+    const auditEvent = env.auditEvents[0] as {
+      metadata?: { after?: { decisionNote?: string } };
+    };
+    expect(auditEvent.metadata?.after?.decisionNote).toBe("Incomplete docs");
+  });
+
+  test("enforces noteMinLength >= 3, rejects unknown keys (.strict()), and ignores inherited prototype keys", () => {
+    expect(
+      ApprovalDecisionPolicySchema.safeParse({ noteMinLength: 1 }).success,
+    ).toBe(false);
+    expect(
+      ApprovalDecisionPolicySchema.safeParse({ noteMinLength: 2 }).success,
+    ).toBe(false);
+    expect(
+      ApprovalDecisionPolicySchema.safeParse({ noteMinLength: 3 }).success,
+    ).toBe(true);
+
+    expect(
+      ApprovalDecisionPolicySchema.safeParse({
+        noteMinLength: 3,
+        extraKey: true,
+      }).success,
+    ).toBe(false);
+
+    const policies = parseApprovalDecisionPolicies({
+      admissions: { requireNoteOn: ["rejected"], noteMinLength: 3 },
+    });
+    expect(
+      validateApprovalDecisionNote(policies, "constructor", "rejected", "")
+        .valid,
+    ).toBe(true);
+    expect(
+      validateApprovalDecisionNote(policies, "__proto__", "rejected", "").valid,
+    ).toBe(true);
+  });
+
+  test("rejects raw JSON containing __proto__ key and preserves toString/hasOwnProperty in null-prototype map", () => {
+    const rawWithProto =
+      '{"__proto__":{"requireNoteOn":["rejected"],"noteMinLength":5},"toString":{"requireNoteOn":["rejected"],"noteMinLength":5}}';
+    expect(() => parseApprovalDecisionPoliciesEnv(rawWithProto)).toThrow(
+      'Forbidden policy resource key "__proto__"',
+    );
+    expect(({} as Record<string, unknown>).requireNoteOn).toBeUndefined();
+
+    const rawSafe =
+      '{"toString":{"requireNoteOn":["rejected"],"noteMinLength":5},"hasOwnProperty":{"requireNoteOn":["rejected"],"noteMinLength":4}}';
+    const envParsed = parseApprovalDecisionPoliciesEnv(rawSafe);
+    expect(Object.getPrototypeOf(envParsed)).toBeNull();
+    expect(
+      validateApprovalDecisionNote(envParsed, "toString", "rejected", "abcd")
+        .valid,
+    ).toBe(false);
+    expect(
+      validateApprovalDecisionNote(envParsed, "toString", "rejected", "abcde")
+        .valid,
+    ).toBe(true);
+    expect(
+      validateApprovalDecisionNote(
+        envParsed,
+        "hasOwnProperty",
+        "rejected",
+        "abc",
+      ).valid,
+    ).toBe(false);
+    expect(
+      validateApprovalDecisionNote(
+        envParsed,
+        "hasOwnProperty",
+        "rejected",
+        "abcd",
+      ).valid,
+    ).toBe(true);
+    expect(
+      validateApprovalDecisionNote(envParsed, "valueOf", "rejected", "").valid,
+    ).toBe(true);
+  });
+
+  test("policy resource keys are case-sensitive (Records does not apply to records)", () => {
+    const envParsed = parseApprovalDecisionPoliciesEnv(
+      '{"Records":{"requireNoteOn":["rejected"],"noteMinLength":4}}',
+    );
+    expect(
+      validateApprovalDecisionNote(envParsed, "records", "rejected", "").valid,
+    ).toBe(true);
+    expect(
+      validateApprovalDecisionNote(envParsed, "Records", "rejected", "abc")
+        .valid,
+    ).toBe(false);
+    expect(
+      validateApprovalDecisionNote(envParsed, "Records", "rejected", "abcd")
+        .valid,
+    ).toBe(true);
+  });
+
+  test("enforces requireNoteOn for approved and changes_requested", async () => {
+    const env = makeInMemoryApprovalsEnv();
+    env.seed("5", "ws_1", "user_requester");
+    env.seed("6", "ws_1", "user_requester");
+    const policy = parseApprovalDecisionPolicies({
+      admissions: {
+        requireNoteOn: ["approved", "changes_requested"],
+        noteMinLength: 3,
+      },
+    });
+    const service = new ApprovalsService(
+      env.repo,
+      env.audit,
+      env.notifications,
+      undefined,
+      undefined,
+      undefined,
+      policy,
+    );
+
+    const badApproved = await service.decide(env.actor, "5", {
+      decision: "approved",
+      decisionNote: "ok",
+    });
+    expect(badApproved.ok).toBe(false);
+    if (!badApproved.ok)
+      expect(badApproved.error.type).toBe("VALIDATION_ERROR");
+
+    const okApproved = await service.decide(env.actor, "5", {
+      decision: "approved",
+      decisionNote: "  Approved with note  ",
+    });
+    expect(okApproved.ok).toBe(true);
+
+    const badChanges = await service.decide(env.actor, "6", {
+      decision: "changes_requested",
+    });
+    expect(badChanges.ok).toBe(false);
+    if (!badChanges.ok) expect(badChanges.error.type).toBe("VALIDATION_ERROR");
+
+    const okChanges = await service.decide(env.actor, "6", {
+      decision: "changes_requested",
+      decisionNote: "  Needs revision  ",
+    });
+    expect(okChanges.ok).toBe(true);
   });
 
   test("preserves legacy behavior when no policy is configured and keeps self-decision/tenant isolation intact", async () => {

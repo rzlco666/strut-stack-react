@@ -69,7 +69,7 @@ function getBoolFlag(
 const HELP_TEXT = `Strut Stack CLI (@strut/cli)
 
 Usage:
-  strut create <dir> [--name "App Name"] [--slug app-slug] [--version "^0.2.0"] [--local-tarballs <dir>] [--registry <url>]
+  strut create <dir> [--name "App Name"] [--slug app-slug] [--version "^0.4.0"] [--local-tarballs <dir>] [--registry <url>]
   strut gen:crud <slug> --fields "title:string,amount:money" [--dry-run] [--remove]
   strut db:rls [--dry-run] [--role strut_app]
   strut eject [page] <pageKey> [--dry-run]

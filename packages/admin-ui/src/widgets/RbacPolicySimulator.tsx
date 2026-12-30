@@ -31,11 +31,9 @@ export function RbacPolicySimulator({
     <Card>
       <CardContent className="space-y-4 p-5">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-48 flex-1 space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              User
-            </span>
+          <div className="min-w-48 flex-1">
             <Select
+              label="User"
               value={userId}
               onValueChange={setUserId}
               options={users.map((u) => ({
@@ -44,11 +42,9 @@ export function RbacPolicySimulator({
               }))}
             />
           </div>
-          <div className="min-w-48 flex-1 space-y-1.5">
-            <span className="block text-xs font-medium text-text-secondary">
-              Permission
-            </span>
+          <div className="min-w-48 flex-1">
             <Select
+              label="Permission"
               value={permission}
               onValueChange={setPermission}
               options={permissions.map((p) => ({

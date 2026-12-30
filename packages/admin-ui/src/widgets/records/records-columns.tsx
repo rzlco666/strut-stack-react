@@ -37,6 +37,7 @@ export function buildRecordColumns(opts: {
       enableHiding: false,
       header: ({ table }) => (
         <Checkbox
+          aria-label={t("records.selectAll")}
           checked={table.getIsAllPageRowsSelected()}
           indeterminate={table.getIsSomePageRowsSelected()}
           onCheckedChange={(v) => table.toggleAllPageRowsSelected(v)}
@@ -44,6 +45,8 @@ export function buildRecordColumns(opts: {
       ),
       cell: ({ row }) => (
         <Checkbox
+          stopPropagation
+          aria-label={`${t("records.selectRow")} ${row.original.title}`}
           checked={row.getIsSelected()}
           onCheckedChange={(v) => row.toggleSelected(v)}
         />

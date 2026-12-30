@@ -179,7 +179,7 @@ export function createStrutAppProject(
   const targetDir = resolve(options.targetDir);
   const appName = options.appName.trim() || basename(targetDir) || "Strut App";
   const slug = deriveSlug(options.slug ?? appName);
-  const strutVersion = options.strutVersion?.trim() || "^0.2.0";
+  const strutVersion = options.strutVersion?.trim() || "^0.4.0";
   const templateDir = resolveTemplateDir(options.templateDir);
   const localTarballs = options.localTarballsDir
     ? findLocalTarballs(options.localTarballsDir)

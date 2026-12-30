@@ -198,6 +198,7 @@ export function ProfilePage() {
                 description="Your public name across the workspace."
               >
                 <Input
+                  aria-label={t("profile.displayName")}
                   required
                   minLength={2}
                   value={name}
@@ -210,6 +211,7 @@ export function ProfilePage() {
                 description="Primary account email address."
               >
                 <Input
+                  aria-label={t("auth.email")}
                   value={me?.user.email ?? ""}
                   disabled
                   className="max-w-sm"
@@ -308,6 +310,7 @@ function ProfileSecurityCard({
         >
           <SettingRow title={t("profile.currentPassword")}>
             <Input
+              aria-label={t("profile.currentPassword")}
               type="password"
               required
               value={currentPassword}
@@ -321,6 +324,7 @@ function ProfileSecurityCard({
           >
             <div className="max-w-sm space-y-2">
               <Input
+                aria-label={t("profile.newPassword")}
                 type="password"
                 required
                 minLength={8}

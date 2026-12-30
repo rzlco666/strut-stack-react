@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "../../foundation/cn";
 import { Input } from "../../primitives/Input";
 import { Select } from "../../primitives/Select";
@@ -7,6 +8,7 @@ export interface PhoneInputProps {
   onCountryCodeChange: (code: string) => void;
   phone: string;
   onPhoneChange: (phone: string) => void;
+  countryCodeLabel?: string;
   className?: string;
 }
 
@@ -15,11 +17,18 @@ export function PhoneInput({
   onCountryCodeChange,
   phone,
   onPhoneChange,
+  countryCodeLabel = "Country code",
   className,
 }: PhoneInputProps) {
+  const labelId = useId();
+  const safeCountryCodeLabel = countryCodeLabel.trim() || "Country code";
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
+      <span id={labelId} hidden>
+        {safeCountryCodeLabel}
+      </span>
       <Select
+        aria-labelledby={labelId}
         value={countryCode}
         onValueChange={onCountryCodeChange}
         className="w-24 shrink-0"

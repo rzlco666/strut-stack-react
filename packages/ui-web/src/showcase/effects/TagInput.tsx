@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cn } from "../../foundation/cn";
 
 export interface TagInputProps {
+  id?: string;
   values: string[];
   onValuesChange: (values: string[]) => void;
   placeholder?: string;
@@ -11,6 +12,7 @@ export interface TagInputProps {
 }
 
 export function TagInput({
+  id,
   values,
   onValuesChange,
   placeholder = "Add tag...",
@@ -30,7 +32,7 @@ export function TagInput({
   return (
     <div
       className={cn(
-        "flex min-h-9 flex-wrap items-center gap-1.5 rounded-control border border-border-hairline bg-field px-2.5 py-1.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20",
+        "flex min-h-9 flex-wrap items-center gap-1.5 rounded-control border border-border-control bg-field px-2.5 py-1.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20",
         className,
       )}
     >
@@ -51,6 +53,7 @@ export function TagInput({
         </span>
       ))}
       <input
+        id={id}
         type="text"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}

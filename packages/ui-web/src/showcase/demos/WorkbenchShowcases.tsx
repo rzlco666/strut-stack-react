@@ -65,7 +65,7 @@ import {
 } from "@strut/ui-web/showcase";
 import type { ColumnDef } from "@tanstack/react-table";
 import { m } from "motion/react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AlertDialog } from "../../primitives/AlertDialog";
 import { Dialog } from "../../primitives/Dialog";
 import { StatusIsland } from "../../primitives/StatusIsland";
@@ -459,6 +459,9 @@ function FormsShowcase() {
   const [rating, setRating] = useState(4);
   const [gridDate, setGridDate] = useState("2026-12-02");
   const [budget, setBudget] = useState<[number, number]>([20, 75]);
+  const attachmentsId = useId();
+  const passwordId = useId();
+  const tagsId = useId();
 
   return (
     <Card>
@@ -482,17 +485,17 @@ function FormsShowcase() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
-          <FormField label="Status">
-            <Select
-              value={status}
-              onValueChange={setStatus}
-              className="w-full"
-              options={[
-                { value: "active", label: "Active", dotTone: "success" },
-                { value: "draft", label: "Draft", dotTone: "warning" },
-              ]}
-            />
-          </FormField>
+          <Select
+            label="Status"
+            id="ds-status"
+            value={status}
+            onValueChange={setStatus}
+            className="w-full"
+            options={[
+              { value: "active", label: "Active", dotTone: "success" },
+              { value: "draft", label: "Draft", dotTone: "warning" },
+            ]}
+          />
           <FormField label="Primary role">
             <Combobox
               options={ROLE_OPTIONS}
@@ -543,13 +546,18 @@ function FormsShowcase() {
           <Textarea rows={2} placeholder="Operational context..." />
         </FormField>
 
-        <FormField label="Attachments">
-          <FileDropzone files={files} onFilesChange={setFiles} />
+        <FormField label="Attachments" htmlFor={attachmentsId}>
+          <FileDropzone
+            id={attachmentsId}
+            files={files}
+            onFilesChange={setFiles}
+          />
         </FormField>
 
         <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
-          <FormField label="Password">
+          <FormField label="Password" htmlFor={passwordId}>
             <PasswordInput
+              id={passwordId}
               value={pw}
               onChange={(e) => setPw(e.target.value)}
               showStrength
@@ -563,8 +571,8 @@ function FormsShowcase() {
           </FormField>
         </div>
 
-        <FormField label="Tags">
-          <TagInput values={tags} onValuesChange={setTags} />
+        <FormField label="Tags" htmlFor={tagsId}>
+          <TagInput id={tagsId} values={tags} onValuesChange={setTags} />
         </FormField>
 
         <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">

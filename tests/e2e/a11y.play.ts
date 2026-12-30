@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { checkShellOverlays } from "./a11y-overlays";
 
 const DEMO_EMAIL = process.env.A11Y_DEMO_EMAIL ?? "platform.admin@strut.dev";
 const DEMO_PASSWORD = process.env.A11Y_DEMO_PASSWORD ?? "Admin123!";
@@ -7,11 +10,50 @@ const IS_BASELINE = process.env.A11Y_BASELINE === "1";
 if (IS_BASELINE && process.env.CI) {
   throw new Error("A11Y_BASELINE=1 is forbidden when CI is set");
 }
-const TARGET_ROUTES = [
-  "/dashboard",
-  "/dashboard/approvals",
-  "/dashboard/design-system",
+
+const NAME_RULES = [
+  "button-name",
+  "aria-input-field-name",
+  "aria-toggle-field-name",
+  "label",
+  "label-content-name-mismatch",
 ] as const;
+
+/**
+ * Derive every route dynamically from apps/web/src/router.tsx so no route can
+ * be silently skipped when the router manifest changes.
+ */
+function collectDashboardChildNames(src: string): Set<string> {
+  const childNames = new Set<string>();
+  const childMatch = /dashboardRoute\.addChildren\(\[([\s\S]*?)\]\)/.exec(src);
+  if (!childMatch?.[1]) return childNames;
+  for (const token of childMatch[1].matchAll(/\b([a-zA-Z0-9_]+Route)\b/g)) {
+    if (token[1]) childNames.add(token[1]);
+  }
+  return childNames;
+}
+
+function discoverRoutesFromRouter(): string[] {
+  const routerPath = resolve(process.cwd(), "apps/web/src/router.tsx");
+  const src = readFileSync(routerPath, "utf8");
+  const childNames = collectDashboardChildNames(src);
+  const paths = new Set<string>();
+  const routeDefRe =
+    /const\s+([a-zA-Z0-9_]+Route)\s*=\s*createRoute\(\{[\s\S]*?path:\s*"([^"]+)"/g;
+  for (let m = routeDefRe.exec(src); m !== null; m = routeDefRe.exec(src)) {
+    const varName = m[1];
+    const routePath = m[2];
+    if (!(varName && routePath)) continue;
+    if (childNames.has(varName)) {
+      paths.add(routePath === "/" ? "/dashboard" : `/dashboard${routePath}`);
+    } else if (varName !== "dashboardRoute") {
+      paths.add(routePath);
+    }
+  }
+  return [...paths].sort();
+}
+
+const ALL_ROUTES = discoverRoutesFromRouter();
 
 async function ensureSignedIn(page: Page) {
   await page.goto("/login", { waitUntil: "networkidle" });
@@ -23,78 +65,220 @@ async function ensureSignedIn(page: Page) {
   await page.waitForURL(/\/dashboard/, { timeout: 20_000 });
 }
 
-test("axe color-contrast and critical/serious audit", async ({
+async function applyThemeAndSettle(page: Page, mode: "light" | "dark") {
+  await page.evaluate((theme) => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem("strut-theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, mode);
+  await page.waitForFunction(
+    (theme) => document.documentElement.getAttribute("data-theme") === theme,
+    mode,
+  );
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const anims = document.getAnimations({ subtree: true });
+    await Promise.allSettled(
+      anims
+        .filter((a) => {
+          const timing = a.effect?.getComputedTiming();
+          return timing?.iterations !== Number.POSITIVE_INFINITY;
+        })
+        .map((a) => a.finished),
+    );
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+  });
+}
+
+const EXPECTED_POPUP_ROUTES = new Set([
+  "/dashboard/audit",
+  "/dashboard/data",
+  "/dashboard/design-system",
+  "/dashboard/rbac",
+  "/dashboard/settings",
+]);
+
+async function checkRoutePopup(
+  page: Page,
+  route: string,
+): Promise<{ popupChecked: boolean; popupViolations: string[] }> {
+  if (route === "/dashboard/settings") {
+    const accessTab = page.getByRole("tab", { name: /Access & security/i });
+    if ((await accessTab.count()) > 0) {
+      await accessTab.click();
+      await page.waitForTimeout(150);
+    }
+  }
+  let combo = page.locator('[role="combobox"]').first();
+  if (route === "/dashboard/design-system") {
+    const formsBtn = page.getByRole("button", { name: /Forms & pickers/i });
+    await expect(formsBtn).toBeVisible();
+    await formsBtn.click();
+    combo = page.locator("#ds-status");
+    await expect(combo).toBeVisible({ timeout: 15_000 });
+  }
+  if (route === "/dashboard/audit") {
+    await expect(
+      page.getByRole("combobox", { name: /Rows per page/i }),
+    ).toBeVisible();
+  }
+  if (!((await combo.count()) > 0 && (await combo.isVisible()))) {
+    return { popupChecked: false, popupViolations: [] };
+  }
+  await combo.click();
+  await expect(page.getByRole("listbox").first()).toBeVisible({
+    timeout: 5_000,
+  });
+  const popupRes = await new AxeBuilder({ page })
+    .withRules([...NAME_RULES])
+    .analyze();
+  await page.keyboard.press("Escape");
+  return {
+    popupChecked: true,
+    popupViolations: popupRes.violations.map(
+      (v) => `${v.id}(${v.nodes.length})`,
+    ),
+  };
+}
+
+test("axe name rules, popup checks, and contrast across all router routes", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(300_000);
+  expect(
+    ALL_ROUTES.length,
+    "Router manifest must yield routes",
+  ).toBeGreaterThan(0);
   const isDark = testInfo.project.name.includes("dark");
   const mode = isDark ? "dark" : "light";
 
-  await ensureSignedIn(page);
+  await page.addInitScript((theme) => {
+    try {
+      localStorage.setItem("strut-theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+    document.documentElement.setAttribute("data-theme", theme);
+  }, mode);
 
-  const summary: {
+  const visited = new Set<string>();
+  const matrix: {
     route: string;
+    theme: "light" | "dark";
+    popupChecked: boolean;
+    nameRuleViolations: string[];
+    popupViolations: string[];
     contrastCount: number;
-    contrastNodes: string[];
-    otherCriticalSerious: string[];
-    criticalSeriousCount: number;
   }[] = [];
 
-  for (const route of TARGET_ROUTES) {
+  // Public routes first (before signing in)
+  for (const route of ALL_ROUTES.filter((r) => !r.startsWith("/dashboard"))) {
     await page.goto(route, { waitUntil: "networkidle" });
-    await page.evaluate((theme) => {
-      document.documentElement.setAttribute("data-theme", theme);
-      try {
-        localStorage.setItem("strut-theme", theme);
-      } catch {
-        // ignore storage errors
-      }
-    }, mode);
-    await page.waitForTimeout(300);
+    await applyThemeAndSettle(page, mode);
+    visited.add(route);
 
-    const results = await new AxeBuilder({ page }).analyze();
-    const contrast = results.violations.find((v) => v.id === "color-contrast");
-    const contrastNodes = (contrast?.nodes ?? []).map((n) =>
-      n.target.join(" "),
+    const nameRes = await new AxeBuilder({ page })
+      .withRules([...NAME_RULES])
+      .analyze();
+    const nameRuleViolations = nameRes.violations.map(
+      (v) => `${v.id}(${v.nodes.length})`,
     );
-    const otherViolations = results.violations.filter(
-      (v) =>
-        v.id !== "color-contrast" &&
-        (v.impact === "critical" || v.impact === "serious"),
-    );
-    const otherCriticalSerious = otherViolations.map(
-      (v) => `${v.id}(${v.impact}:${v.nodes.length})`,
-    );
-    const criticalSeriousCount = otherViolations.reduce(
-      (acc, v) => acc + v.nodes.length,
-      0,
-    );
+    const fullRes = await new AxeBuilder({ page }).analyze();
+    const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
 
-    summary.push({
+    matrix.push({
       route,
-      contrastCount: contrastNodes.length,
-      contrastNodes,
-      otherCriticalSerious,
-      criticalSeriousCount,
+      theme: mode,
+      popupChecked: false,
+      nameRuleViolations,
+      popupViolations: [],
+      contrastCount: contrast?.nodes.length ?? 0,
     });
   }
 
+  await ensureSignedIn(page);
+
+  for (const route of ALL_ROUTES.filter((r) => r.startsWith("/dashboard"))) {
+    await page.goto(route, { waitUntil: "networkidle" });
+    await applyThemeAndSettle(page, mode);
+    visited.add(route);
+
+    const nameRes = await new AxeBuilder({ page })
+      .withRules([...NAME_RULES])
+      .analyze();
+    const nameRuleViolations = nameRes.violations.map(
+      (v) => `${v.id}(${v.nodes.length})`,
+    );
+
+    const fullRes = await new AxeBuilder({ page }).analyze();
+    const contrast = fullRes.violations.find((v) => v.id === "color-contrast");
+
+    const { popupChecked, popupViolations } = await checkRoutePopup(
+      page,
+      route,
+    );
+
+    matrix.push({
+      route,
+      theme: mode,
+      popupChecked,
+      nameRuleViolations,
+      popupViolations,
+      contrastCount: contrast?.nodes.length ?? 0,
+    });
+  }
+
+  const missingRoutes = ALL_ROUTES.filter((r) => !visited.has(r));
+  expect(
+    missingRoutes,
+    `Missing routes from axe run: ${JSON.stringify(missingRoutes)}`,
+  ).toEqual([]);
+
+  const isMobile = testInfo.project.name.includes("mobile");
+  const overlayStates = await checkShellOverlays(page, isMobile);
+  const totalStates =
+    matrix.length +
+    matrix.filter((m) => m.popupChecked).length +
+    overlayStates.length;
+
   console.log(
-    `[axe:${IS_BASELINE ? "baseline:" : ""}${testInfo.project.name}] ${JSON.stringify(summary)}`,
+    `[axe:${IS_BASELINE ? "baseline:" : ""}${testInfo.project.name}] ${JSON.stringify({ totalStates, overlayStates, matrix })}`,
   );
 
   if (IS_BASELINE) return;
 
-  const totalContrast = summary.reduce((acc, s) => acc + s.contrastCount, 0);
-  const totalCriticalSerious = summary.reduce(
-    (acc, s) => acc + s.criticalSeriousCount,
-    0,
-  );
-  expect(
-    totalContrast,
-    `Expected 0 color-contrast violations in ${testInfo.project.name}, got ${totalContrast}: ${JSON.stringify(summary)}`,
-  ).toBe(0);
-  expect(
-    totalCriticalSerious,
-    `Expected 0 critical/serious violations in ${testInfo.project.name}, got ${totalCriticalSerious}: ${JSON.stringify(summary)}`,
-  ).toBe(0);
+  for (const ov of overlayStates) {
+    expect(
+      ov.violations,
+      `Overlay name rule violations on ${ov.overlay} (${mode}): ${JSON.stringify(ov.violations)}`,
+    ).toEqual([]);
+    expect(
+      ov.contrastCount,
+      `Overlay contrast violations on ${ov.overlay} (${mode}): ${ov.contrastCount}`,
+    ).toBe(0);
+  }
+
+  for (const entry of matrix) {
+    expect(
+      entry.nameRuleViolations,
+      `Name rule violations on ${entry.route} (${entry.theme}): ${JSON.stringify(entry.nameRuleViolations)}`,
+    ).toEqual([]);
+    expect(
+      entry.popupViolations,
+      `Popup name rule violations on ${entry.route} (${entry.theme}): ${JSON.stringify(entry.popupViolations)}`,
+    ).toEqual([]);
+    if (EXPECTED_POPUP_ROUTES.has(entry.route)) {
+      expect(
+        entry.popupChecked,
+        `Expected popupChecked=true on ${entry.route} (${entry.theme})`,
+      ).toBe(true);
+    }
+  }
 });

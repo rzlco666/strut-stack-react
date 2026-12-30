@@ -21,6 +21,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -249,6 +250,9 @@ function SettingsGeneralForm({
   canManage: boolean;
 }) {
   const { hooks, t } = useAdminPageShell();
+  const allowSignUpLabelId = useId();
+  const maintenanceLabelId = useId();
+  const defaultRoleLabelId = useId();
   const settingsQuery = hooks.useSettings();
   const rbacQuery = hooks.useRbac();
   const updateMut = hooks.useUpdateSettings();
@@ -264,6 +268,7 @@ function SettingsGeneralForm({
               >
                 <Input
                   id="set-name"
+                  aria-label={t("settings.appName")}
                   disabled={!canManage}
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}
@@ -275,6 +280,7 @@ function SettingsGeneralForm({
               >
                 <Textarea
                   id="set-tagline"
+                  aria-label={t("settings.tagline")}
                   disabled={!canManage}
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
@@ -299,9 +305,11 @@ function SettingsGeneralForm({
             <>
               <SettingRow
                 title={t("settings.allowPublicSignUp")}
+                titleId={allowSignUpLabelId}
                 description="Allow new users to create accounts from the login page."
               >
                 <Switch
+                  aria-labelledby={allowSignUpLabelId}
                   checked={allowPublicSignUp}
                   disabled={!canManage}
                   onCheckedChange={setAllowPublicSignUp}
@@ -309,9 +317,11 @@ function SettingsGeneralForm({
               </SettingRow>
               <SettingRow
                 title="Maintenance mode"
+                titleId={maintenanceLabelId}
                 description="Display a workspace maintenance banner across all routes."
               >
                 <Switch
+                  aria-labelledby={maintenanceLabelId}
                   checked={maintenanceMode}
                   disabled={!canManage}
                   onCheckedChange={setMaintenanceMode}
@@ -319,9 +329,11 @@ function SettingsGeneralForm({
               </SettingRow>
               <SettingRow
                 title={t("settings.defaultSignupRole")}
+                titleId={defaultRoleLabelId}
                 description="Role automatically assigned to newly registered users."
               >
                 <Select
+                  aria-labelledby={defaultRoleLabelId}
                   value={defaultSignupRoleId}
                   onValueChange={setDefaultSignupRoleId}
                   options={(rbacQuery.data?.roles ?? []).map((r) => ({

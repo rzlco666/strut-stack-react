@@ -32,7 +32,7 @@ export function SearchInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         className={cn(
-          "h-9 max-md:h-11 w-full rounded-control border border-border-hairline bg-field pl-9 text-body max-md:text-base text-text-primary placeholder:text-text-muted shadow-[var(--strut-shadow-well)] hover:border-border-strong focus:border-accent focus:bg-surface-elevated focus:shadow-[0_0_0_3px_var(--strut-accent-soft)] focus:outline-none transition-[background-color,border-color,box-shadow] duration-150 ease-out-strong",
+          "h-9 max-md:h-11 w-full rounded-control border border-border-control bg-field pl-9 text-body max-md:text-base text-text-primary placeholder:text-text-muted shadow-[var(--strut-shadow-well)] hover:border-accent focus:border-accent focus:bg-surface-elevated focus:shadow-[0_0_0_3px_var(--strut-accent-soft)] focus:outline-none transition-[background-color,border-color,box-shadow] duration-150 ease-out-strong",
           showShortcut ? "pr-14" : "pr-8",
         )}
         {...props}

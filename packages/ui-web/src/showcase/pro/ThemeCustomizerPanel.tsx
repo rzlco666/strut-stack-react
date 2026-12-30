@@ -23,7 +23,7 @@ import {
   type ThemeMode,
   type ThemePreset,
 } from "@strut/tokens";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { cn } from "../../foundation/cn";
 import { Button } from "../../primitives/Button";
 import { Switch } from "../../primitives/Switch";
@@ -132,6 +132,9 @@ export function ThemeCustomizerPanel({
   const [tab, setTab] = useState<"appearance" | "typography" | "layout">(
     "appearance",
   );
+  const refractionId = useId();
+  const pressStretchId = useId();
+  const notchBarId = useId();
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const L = (k: string, fb: string) => labels[k] ?? fb;
@@ -261,20 +264,28 @@ export function ThemeCustomizerPanel({
           </div>
 
           <div className="flex items-center justify-between gap-3">
-            <span className="text-meta font-medium text-text-secondary">
+            <span
+              id={refractionId}
+              className="text-meta font-medium text-text-secondary"
+            >
               {L("refraction", "Optical refraction")}
             </span>
             <Switch
+              aria-labelledby={refractionId}
               checked={values.refraction}
               onCheckedChange={onChangeRefraction}
             />
           </div>
 
           <div className="flex items-center justify-between gap-3">
-            <span className="text-meta font-medium text-text-secondary">
+            <span
+              id={pressStretchId}
+              className="text-meta font-medium text-text-secondary"
+            >
               {L("pressStretch", "Press squash & stretch")}
             </span>
             <Switch
+              aria-labelledby={pressStretchId}
               checked={values.pressStretch}
               onCheckedChange={onChangePressStretch}
             />
@@ -368,10 +379,14 @@ export function ThemeCustomizerPanel({
             />
           </div>
           <div className="flex items-center justify-between gap-3 pt-1">
-            <span className="text-meta font-medium text-text-secondary">
+            <span
+              id={notchBarId}
+              className="text-meta font-medium text-text-secondary"
+            >
               {L("notchBar", "Bottom notch toolbar")}
             </span>
             <Switch
+              aria-labelledby={notchBarId}
               checked={values.notchBarEnabled}
               onCheckedChange={onChangeNotchBarEnabled}
             />

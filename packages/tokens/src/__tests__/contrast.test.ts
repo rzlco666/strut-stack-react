@@ -6,6 +6,7 @@ interface Oklch {
   L: number;
   C: number;
   h: number;
+  alpha: number;
 }
 
 function parseOklch(raw: string): Oklch | null {
@@ -15,7 +16,24 @@ function parseOklch(raw: string): Oklch | null {
       /^oklch\(\s*([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\s*\)$/,
     );
   if (!m) return null;
-  return { L: Number(m[1]), C: Number(m[2]), h: Number(m[3]) };
+  return {
+    L: Number(m[1]),
+    C: Number(m[2]),
+    h: Number(m[3]),
+    alpha: m[4] !== undefined ? Number(m[4]) : 1,
+  };
+}
+
+function blendLinear(
+  fg: { r: number; g: number; b: number },
+  bg: { r: number; g: number; b: number },
+  alpha: number,
+) {
+  return {
+    r: fg.r * alpha + bg.r * (1 - alpha),
+    g: fg.g * alpha + bg.g * (1 - alpha),
+    b: fg.b * alpha + bg.b * (1 - alpha),
+  };
 }
 
 function oklchToLinearSrgb({ L, C, h }: Oklch): {
@@ -116,6 +134,12 @@ const TEXT_SURFACE_PAIRS: readonly (readonly [string, string, number])[] = [
   ["--strut-accent", "--strut-surface-elevated", 3.0],
   ["--strut-accent", "--strut-field", 3.0],
   ["--strut-text-muted", "--strut-surface-tertiary", 3.0],
+  // Badge tone pairs (WCAG AA text >= 4.5:1)
+  ["--strut-text-secondary", "--strut-surface-secondary", 4.5],
+  ["--strut-text-primary", "--strut-accent-soft", 4.5],
+  ["--strut-success", "--strut-success-soft", 4.5],
+  ["--strut-warning", "--strut-warning-soft", 4.5],
+  ["--strut-destructive", "--strut-destructive-soft", 4.5],
 ];
 
 function resolveThemeVars(
@@ -167,7 +191,26 @@ function checkThemeCombo(
       );
       continue;
     }
-    const ratio = contrastRatio(fg, bg);
+    let ratio: number;
+    if (bg.alpha < 1) {
+      const surface = parseOklch(vars["--strut-surface"] ?? "");
+      if (!surface) {
+        failures.push(
+          `${preset}/${mode}/${accent}: missing --strut-surface to blend ${bgKey}`,
+        );
+        continue;
+      }
+      const blended = blendLinear(
+        oklchToLinearSrgb(bg),
+        oklchToLinearSrgb(surface),
+        bg.alpha,
+      );
+      const l1 = relativeLuminance(oklchToLinearSrgb(fg));
+      const l2 = relativeLuminance(blended);
+      ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    } else {
+      ratio = contrastRatio(fg, bg);
+    }
     if (ratio < minRatio) {
       failures.push(
         `${preset}/${mode}/${accent}: ${fgKey} on ${bgKey} = ${ratio.toFixed(2)}:1 (< ${minRatio}:1)`,
@@ -190,5 +233,78 @@ describe("tokens.css WCAG AA contrast matrix", () => {
       ),
     );
     expect(failures).toEqual([]);
+  });
+
+  const assertTokenContrast = (
+    label: string,
+    fgToken: string,
+    bgToken: string,
+  ) => {
+    for (const mode of MODES) {
+      const vars = resolveThemeVars(css, mode, "default", "blue");
+      const fg = parseOklch(vars[fgToken] ?? "");
+      const bg = parseOklch(vars[bgToken] ?? "");
+      expect(fg, `${fgToken} in ${mode}`).not.toBeNull();
+      expect(bg, `${bgToken} in ${mode}`).not.toBeNull();
+      const ratio = contrastRatio(fg as Oklch, bg as Oklch);
+      console.log(
+        `[contrast:gate3] ${label} (${mode}): ${fgToken} on ${bgToken} = ${ratio.toFixed(2)}:1`,
+      );
+      expect(
+        ratio,
+        `${label} (${mode}): ${fgToken} on ${bgToken} must be >= 3.0:1`,
+      ).toBeGreaterThanOrEqual(3.0);
+    }
+  };
+
+  test("Gate 3 control borders (TagInput, FileDropzone, Slider, RangeSlider) resolve to >= 3.0:1 in light and dark", () => {
+    const uiRoot = resolve(import.meta.dir, "../../../ui-web/src");
+    const controls: { name: string; file: string; bgToken: string }[] = [
+      {
+        name: "TagInput",
+        file: "showcase/effects/TagInput.tsx",
+        bgToken: "--strut-field",
+      },
+      {
+        name: "FileDropzone",
+        file: "showcase/effects/FileDropzone.tsx",
+        bgToken: "--strut-field",
+      },
+      {
+        name: "Slider thumb",
+        file: "showcase/primitives/Slider.tsx",
+        bgToken: "--strut-surface-elevated",
+      },
+      {
+        name: "RangeSlider thumb",
+        file: "showcase/effects/RangeSlider.tsx",
+        bgToken: "--strut-surface-elevated",
+      },
+    ];
+
+    for (const ctrl of controls) {
+      const src = readFileSync(resolve(uiRoot, ctrl.file), "utf8");
+      const borderMatches = [...src.matchAll(/border-(border-[a-z-]+)/g)];
+      expect(borderMatches.length, ctrl.name).toBeGreaterThan(0);
+      for (const m of borderMatches) {
+        assertTokenContrast(
+          `${ctrl.name} border`,
+          `--strut-${m[1]}`,
+          ctrl.bgToken,
+        );
+      }
+      if (!ctrl.file.includes("Slider.tsx")) continue;
+      const ringMatches = [
+        ...src.matchAll(/outline-\[var\((--strut-[a-z-]+)\)\]/g),
+      ];
+      expect(ringMatches.length, ctrl.name).toBeGreaterThan(0);
+      for (const rm of ringMatches) {
+        assertTokenContrast(
+          `${ctrl.name} focus-ring`,
+          rm[1] ?? "",
+          "--strut-surface",
+        );
+      }
+    }
   });
 });
